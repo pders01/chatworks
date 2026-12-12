@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
-import { expect, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import { GcChatView } from "@jpahd/chatworks/chat-view";
 import {
   createStoryChatHost,
@@ -51,6 +51,43 @@ export default meta;
 type Story = StoryObj<ChatArgs>;
 
 export const Interactive: Story = {};
+
+export const CallerEmptyState: Story = {
+  render: () => {
+    const chat = createStoryChatHost();
+    const repo = createStoryRepoHost();
+    chat.summarizeActivity = fn(async () => ({ summary: "", suggestions: [] }));
+    repo.listCommits = fn(repo.listCommits);
+    repo.listRepos = fn(repo.listRepos);
+    return html`<cw-story-host .chatHost=${chat} .repoHost=${repo}>
+      <div style="height:680px;display:flex">
+        <cw-chat-view .repoId=${"storybook"}>
+          <p slot="empty-state">Choose a conversation or start a new one.</p>
+        </cw-chat-view>
+      </div>
+    </cw-story-host>`;
+  },
+  play: async ({ canvasElement }) => {
+    const { chatHost, repoHost } = canvasElement.querySelector("cw-story-host")!;
+    const view = canvasElement.querySelector<GcChatView>("cw-chat-view")!;
+    const root = view.shadowRoot!;
+    const message = view.querySelector("p")!;
+    await waitFor(() => expect(message.checkVisibility()).toBe(true));
+    const sidebar = root.querySelector("cw-session-sidebar")!;
+    await sidebar.updateComplete;
+    sidebar.shadowRoot!.querySelector<HTMLButtonElement>(".sess")!.click();
+    await waitFor(() => expect(root.querySelector("cw-message-list")).not.toBeNull());
+    expect(message.checkVisibility()).toBe(false);
+    sidebar.shadowRoot!.querySelector<HTMLButtonElement>(".new")!.click();
+    await waitFor(() => expect(message.checkVisibility()).toBe(true));
+    expect(repoHost.listCommits).not.toHaveBeenCalled();
+    expect(repoHost.listRepos).not.toHaveBeenCalled();
+    expect(chatHost.summarizeActivity).not.toHaveBeenCalled();
+    message.remove();
+    expect(root.querySelector('slot[name="empty-state"]')!.textContent).toBe("");
+    view.append(message);
+  },
+};
 
 export const NarrowPanel: Story = {
   render: () => html`<cw-story-host

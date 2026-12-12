@@ -53,8 +53,8 @@ stable provided objects. UI availability/read-only flags are not security contro
 
 ## RepoHost: optional read-only Git access
 
-Consumed by the composer (file/ref completion and previews), chat dashboard
-(commit suggestions) and chat view (inline diff markers). Without it, repository
+Consumed by the composer (file/ref completion and previews) and chat view
+(inline diff markers). Without it, repository
 features are omitted rather than replaced with ambient reads.
 
 | Method                                                | Semantics                                                                                  |
@@ -98,8 +98,21 @@ to `null` for no writes or `undefined` to inherit the chat host.
 Use `listSessions({ repoId })` for the sidebar and `getSession({ sessionId })`
 for the selected conversation and its messages. To change the list, implement
 `renameSession({ sessionId, title })`, `deleteSession({ sessionId })` and
-`pinSession({ sessionId, pinned })`. The dashboard uses
-`summarizeActivity({ repoId })` for a summary and suggested prompts.
+`pinSession({ sessionId, pinned })`.
+
+A loaded conversation with no messages leaves the transcript area blank.
+To display your own content, put a direct child in the `empty-state` slot:
+
+```html
+<cw-chat-view>
+  <p slot="empty-state">Choose a conversation or start a new one.</p>
+</cw-chat-view>
+```
+
+The view doesn't request commits or an activity summary for the empty state.
+The Connect adapter still provides `summarizeActivity({ repoId })` for
+applications that explicitly request a summary. This can invoke a model.
+Other chat hosts can omit the method.
 
 Return an async iterable from `sendMessage(req, { signal })`. A reply can
 include `started`, `token`, `thinking`, `toolCall`, `toolResult` and `cardHit`
@@ -159,9 +172,6 @@ const mockChat: ChatHost = {
   async renameSession() {},
   async deleteSession() {},
   async pinSession() {},
-  async summarizeActivity() {
-    return { summary: "", suggestions: [] };
-  },
 };
 ```
 

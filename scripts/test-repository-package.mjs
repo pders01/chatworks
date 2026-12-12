@@ -132,6 +132,8 @@ import * as repositoryUI from '@jpahd/chatworks/repository-ui';
 import type { AnnotationClient } from '@jpahd/source-annotations/contracts';
 import { RepoService as legacy } from '@jpahd/chatworks/proto/repo';
 import { RepoService } from '@jpahd/git-chat-protocol/repo';
+declare const adapter: import('@jpahd/chatworks').ConnectRpcHosts;
+void (() => adapter.chatHost.summarizeActivity({repoId:'packed'}));
 async function inspect(host: RepoHost) {
  const page = await host.listCommits({repoId:'packed',path:'source.ts',limit:25,offset:0});
  if (!host.getBlame) return page.hasMore;
@@ -253,6 +255,7 @@ assert.equal(customElements.get('source-annotation-panel'),SourceAnnotationPanel
 assert.equal(customElements.get('portable-commits-reader'),PortableCommitsReader);
 for(const tag of ['cw-attachment','cw-chat-turn','cw-thinking-disclosure','cw-tool-event','cw-message-list','cw-chat-view']) assert(customElements.get(tag),tag);
 for(const tag of ['cw-file-tabs','cw-file-picker','cw-source-preview','cw-repository-tree']) assert(customElements.get(tag),tag);
+assert.equal(customElements.get('cw-chat-dashboard'), undefined);
 assert(Object.keys(repositoryUI).length);
 console.log('Packed registrations and legacy descriptor identity passed (DOM shim; not browser behavior proof)');
 `,

@@ -197,12 +197,6 @@ export function createStoryChatHost(options: { sessions?: ChatSession[] } = {}):
         session.id === sessionId ? { ...session, pinned } : session,
       );
     },
-    async summarizeActivity() {
-      return {
-        summary: "The garden plan covers **planting**, watering, and volunteer handovers.",
-        suggestions: ["Review the planting plan", "Draft a watering rota"],
-      };
-    },
   };
 }
 

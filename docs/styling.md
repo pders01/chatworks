@@ -133,9 +133,9 @@ Common groups include:
   `loading`, and `error`.
 
 Composed components forward relevant nested parts with `exportparts`. Styling a
-part on `<cw-chat-view>` therefore reaches its built-in dashboard, session list,
-message list, and composer. Lower-level components can also be imported and
-styled directly.
+part on `<cw-chat-view>` therefore reaches its session list, message list, and
+composer. Style children in the `empty-state` slot in your own document.
+Lower-level components can also be imported and styled directly.
 
 For example, match a sidebar's search field to its surroundings and use
 tabular figures for message counts. The `selected` part is on the session

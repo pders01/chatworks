@@ -32,7 +32,7 @@ export interface CreateConnectRpcHostsOptions {
 
 export interface ConnectRpcHosts {
   repoHost: RepoHost;
-  chatHost: ChatHost;
+  chatHost: ChatHost & Required<Pick<ChatHost, "summarizeActivity">>;
   llmConfigHost: LlmConfigHost;
   authHost: AuthHost;
 }

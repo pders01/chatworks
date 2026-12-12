@@ -126,12 +126,6 @@ export interface ArmCommitDetail {
   sha: string;
 }
 
-// ── Dashboard ────────────────────────────────────────────────────
-
-export interface PrefillExampleDetail {
-  text: string;
-}
-
 // ── KB view ──────────────────────────────────────────────────────
 
 export interface NavigateBrowseDetail {
@@ -184,9 +178,6 @@ declare global {
     // commit log / calendar
     "gc:select-commit": CustomEvent<SelectCommitDetail>;
     "gc:arm-commit": CustomEvent<ArmCommitDetail>;
-
-    // dashboard
-    "gc:prefill-example": CustomEvent<PrefillExampleDetail>;
 
     // kb view
     "gc:navigate-browse": CustomEvent<NavigateBrowseDetail>;

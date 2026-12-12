@@ -43,7 +43,6 @@ import {
 } from "../../lib/chat-types.js";
 import { applyMessageChunk } from "../../lib/chunk.js";
 import "../primitives/loading-indicator.js";
-import "./chat-dashboard.js";
 import "../chat/session-sidebar.js";
 import "../chat/message-list.js";
 import { retryableReply, speakerName } from "../chat/turn-role.js";
@@ -103,6 +102,7 @@ function routeKey(r: RouteInfo): string {
   return JSON.stringify([r.backend, r.baseUrl, r.model, r.profileId]);
 }
 
+/** The `empty-state` slot displays caller content when a loaded conversation has no turns. */
 @customElement("cw-chat-view")
 export class GcChatView extends LitElement {
   @consume({ context: repoHostContext, subscribe: true })
@@ -1176,16 +1176,6 @@ export class GcChatView extends LitElement {
     this.turns = e.detail.updater(this.turns);
   };
 
-  private onPrefillExample = (e: CustomEvent<{ text: string }>) => {
-    const current = this.conversationGuard();
-    requestAnimationFrame(() => {
-      if (!current()) return;
-      const composer = this.getComposer();
-      composer?.setInput(e.detail.text);
-      composer?.focusInput();
-    });
-  };
-
   private onSidebarSelect = (e: CustomEvent<{ sessionId: string }>) => {
     void this.selectSession(e.detail.sessionId);
   };
@@ -1312,21 +1302,7 @@ export class GcChatView extends LitElement {
             : this.history === "loading"
               ? html`<cw-loading-banner heading="loading conversation…"></cw-loading-banner>`
               : this.turns.length === 0
-                ? html`<div class="dashboard-wrap" part="dashboard-wrap">
-                    <cw-chat-dashboard
-                      part="dashboard"
-                      exportparts="empty-chat, empty-title, empty-sub, empty-examples, example, example-head, example-body, recent-activity, recent-title, activity-text, loading"
-                      .repoId=${this.repoId}
-                      @gc:prefill-example=${this.onPrefillExample}
-                    >
-                      <slot name="empty-state" slot="empty-state">
-                        <div class="empty-title" part="empty-title">Ready when you are</div>
-                        <p class="empty-sub" part="empty-sub">
-                          Ask a question, describe a task, or attach context to begin.
-                        </p>
-                      </slot>
-                    </cw-chat-dashboard>
-                  </div>`
+                ? html`<slot name="empty-state"></slot>`
                 : html`<cw-message-list
                     part="message-list"
                     exportparts="messages, messages-inner, turn, user, assistant, system, turn-label, turn-model, turn-actions, turn-action, primary, body, md, cursor, turn-attachments, turn-warnings, turn-warning, token-info, thinking-block, is-streaming, thinking-head, thinking-label, thinking-caret, thinking-body, tool-events, tool-event, running, done, error, tool-event-head, tool-dot, tool-dot--running, tool-dot--done, tool-dot--error, tool-name, tool-summary, tool-caret, tool-body, tool-body-label, tool-body-pre, is-error, attachment, attachment-chip, is-image, is-file, attachment-thumb, attachment-glyph, attachment-meta, attachment-name, attachment-size, edit-input, edit-actions"
@@ -1510,22 +1486,11 @@ export class GcChatView extends LitElement {
       flex-wrap: wrap;
       overflow-wrap: anywhere;
     }
-    .dashboard-wrap {
-      display: grid;
+    slot[name="empty-state"] {
+      display: block;
       flex: 1;
       min-height: 0;
-      align-items: center;
-      overflow-y: auto;
-      padding: var(--space-6, 1.5rem) var(--space-7, 2rem) var(--space-4, 1rem);
-    }
-    .empty-title {
-      margin-bottom: var(--space-2, 0.5rem);
-      font-size: 1.25em;
-      font-weight: 650;
-    }
-    .empty-sub {
-      margin: 0;
-      color: var(--_cw-muted);
+      overflow: auto;
     }
     cw-message-list {
       flex: 1;

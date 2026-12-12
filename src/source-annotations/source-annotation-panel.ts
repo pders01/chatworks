@@ -23,6 +23,15 @@ import { panelStyles } from "./styles.js";
 const categories: AnnotationCategory[] = ["explanation", "invariant", "review", "question"];
 type CategoryFilter = AnnotationCategory | "all";
 
+// The select's value binding runs before Lit inserts dynamic options.
+// Set selectedness on the options themselves, including on draft restoration.
+function categoryOptions(selected: CategoryFilter) {
+  return categories.map(
+    (category) =>
+      html`<option value=${category} .selected=${live(selected === category)}>${category}</option>`,
+  );
+}
+
 // The owner may temporarily unmount a hidden pane while changing views. Keep
 // drafts outside the element instance, but key them by the complete scope so a
 // draft can never appear under another client, host scope, file, or snapshot.
@@ -954,18 +963,11 @@ export class SourceAnnotationPanel<
               </button>
               <label class="filter"
                 >Show
-                <select
-                  aria-label="Annotation category filter"
-                  .value=${this.filter}
-                  @change=${this.changeFilter}
-                >
-                  <option value="all" .selected=${this.filter === "all"}>all annotations</option>
-                  ${categories.map(
-                    (category) =>
-                      html`<option value=${category} .selected=${this.filter === category}>
-                        ${category}
-                      </option>`,
-                  )}
+                <select aria-label="Annotation category filter" @change=${this.changeFilter}>
+                  <option value="all" .selected=${live(this.filter === "all")}>
+                    all annotations
+                  </option>
+                  ${categoryOptions(this.filter)}
                 </select></label
               >
             </div>`
@@ -1143,15 +1145,9 @@ export class SourceAnnotationPanel<
             </button>
             <label class="filter"
               >Read
-              <select
-                aria-label="Annotation category filter"
-                .value=${this.filter}
-                @change=${this.changeFilter}
-              >
-                <option value="all">all categories</option>
-                ${categories.map(
-                  (category) => html`<option value=${category}>${category}</option>`,
-                )}
+              <select aria-label="Annotation category filter" @change=${this.changeFilter}>
+                <option value="all" .selected=${live(this.filter === "all")}>all categories</option>
+                ${categoryOptions(this.filter)}
               </select>
             </label>
           </div>
@@ -1222,14 +1218,13 @@ export class SourceAnnotationPanel<
             >Category
             <select
               ?disabled=${busy}
-              .value=${live(edit.category)}
               @change=${this.renderedAction((event: Event) => {
                 this.setEditDraft(scope, annotation.id, {
                   category: (event.target as HTMLSelectElement).value as AnnotationCategory,
                 });
               })}
             >
-              ${categories.map((category) => html`<option value=${category}>${category}</option>`)}
+              ${categoryOptions(edit.category)}
             </select></label
           >`
       : annotationBody(annotation.body);
@@ -1343,14 +1338,13 @@ export class SourceAnnotationPanel<
           <select
             aria-label="New annotation category"
             ?disabled=${Boolean(this.busyId)}
-            .value=${live(draft.category)}
             @change=${this.renderedAction((event: Event) =>
               this.setDraft({
                 category: (event.target as HTMLSelectElement).value as AnnotationCategory,
               }),
             )}
           >
-            ${categories.map((category) => html`<option value=${category}>${category}</option>`)}
+            ${categoryOptions(draft.category)}
           </select></label
         >
         <label
@@ -1432,14 +1426,13 @@ export class SourceAnnotationPanel<
         <select
           aria-label="New annotation category"
           ?disabled=${Boolean(this.busyId)}
-          .value=${live(draft.category)}
           @change=${this.renderedAction((event: Event) =>
             this.setDraft({
               category: (event.target as HTMLSelectElement).value as AnnotationCategory,
             }),
           )}
         >
-          ${categories.map((category) => html`<option value=${category}>${category}</option>`)}
+          ${categoryOptions(draft.category)}
         </select></label
       >
       <label

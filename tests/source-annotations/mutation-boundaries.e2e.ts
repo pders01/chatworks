@@ -67,7 +67,12 @@ function annotation(overrides: Partial<SourceAnnotation> = {}): SourceAnnotation
 async function mount(
   page: Page,
   sourceView: boolean,
-  options: { mismatch?: boolean; resolved?: boolean; deferList?: boolean } = {},
+  options: {
+    mismatch?: boolean;
+    resolved?: boolean;
+    deferList?: boolean;
+    category?: SourceAnnotation["category"];
+  } = {},
 ): Promise<void> {
   await page.goto("/fixture.html");
   await page.evaluate(
@@ -136,7 +141,10 @@ async function mount(
     },
     {
       sourceView,
-      note: annotation({ state: options.resolved ? "resolved" : "open" }),
+      note: annotation({
+        state: options.resolved ? "resolved" : "open",
+        category: options.category ?? "explanation",
+      }),
       ref: REF_A,
       path: PATH,
       options,
@@ -283,6 +291,25 @@ for (const sourceView of [false, true]) {
     });
   }
 
+  test(`${view}: edit shows the stored category before any input and saves the chosen category`, async ({
+    page,
+  }) => {
+    await mount(page, sourceView, { category: "question" });
+    await openDetails(page, sourceView);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const category = page.getByRole("combobox", { name: "Category", exact: true });
+    await expect(category).toHaveValue("question");
+    await category.selectOption("invariant");
+    await page.getByLabel("Edit annotation", { exact: true }).fill("Changed body");
+    await expect(category).toHaveValue("invariant");
+    await page.getByRole("button", { name: "Save edit", exact: true }).click();
+    expect((await mutations(page))[0].params).toMatchObject({
+      category: "invariant",
+      body: "Changed body",
+      expectedRevision: 7,
+    });
+  });
+
   test(`${view}: stale create inputs and submit cannot overwrite the new authority's draft`, async ({
     page,
   }) => {
@@ -291,6 +318,8 @@ for (const sourceView of [false, true]) {
     await compose(page, sourceView, "Preserve B creation draft");
     await switchAuthority(page, "a");
     await compose(page, sourceView, "Preserve A creation draft");
+    if (sourceView) await page.getByText("Advanced settings", { exact: true }).click();
+    await page.getByLabel("New annotation category", { exact: true }).selectOption("review");
     await page.evaluate(() => {
       const panel = document.querySelector("source-annotation-panel") as Panel;
       const root = panel.shadowRoot!;
@@ -328,6 +357,7 @@ for (const sourceView of [false, true]) {
     await expect(page.getByLabel("New annotation body", { exact: true })).toHaveValue(
       "Preserve A creation draft",
     );
+    await expect(page.getByLabel("New annotation category", { exact: true })).toHaveValue("review");
   });
 
   test(`${view}: stale edit input and Cancel cannot erase the new authority's edit draft`, async ({

@@ -35,7 +35,7 @@ import { applyMessageChunk } from "../../lib/chunk.js";
 import "../primitives/loading-indicator.js";
 import "../chat/session-sidebar.js";
 import "../chat/message-list.js";
-import { retryableReply, speakerName } from "../chat/turn-role.js";
+import { retryableReply } from "../chat/turn-role.js";
 import "../chat/composer.js";
 import { ConversationDrafts } from "./conversation-drafts.js";
 import type { ComposerDraft, GcComposer } from "../chat/composer.js";
@@ -466,24 +466,6 @@ export class GcChatView extends LitElement {
         return "";
       }
     };
-  }
-
-  private exportSession() {
-    if (this.turns.length === 0) return;
-    const lines: string[] = [];
-    for (const t of this.turns) {
-      const model = t.role === MessageRole.ASSISTANT ? ` (${t.model || "?"})` : "";
-      const role = `**${speakerName(t.role)}**${model}`;
-      lines.push(`${role}\n\n${t.content}\n\n---\n`);
-    }
-    const md = lines.join("\n");
-    const blob = new Blob([md], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `chat-export-${new Date().toISOString().slice(0, 10)}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   private async handleDeleteSession(sessionId: string) {
@@ -1218,25 +1200,11 @@ export class GcChatView extends LitElement {
         </aside>
 
         <section class="pane" part="pane" ?inert=${this.drawerOpen}>
-          <div class="pane-hd" part="pane-hd">
-            ${this.sessionTokensIn || this.sessionTokensOut
-              ? html`<span class="session-tokens" part="session-tokens"
-                  >${fmtNum(this.sessionTokensIn)} in · ${fmtNum(this.sessionTokensOut)} out</span
-                >`
-              : nothing}
-            ${s.selected
-              ? html`<button
-                  class="export-btn"
-                  part="export-btn"
-                  @click=${() => this.exportSession()}
-                  title="Export as markdown"
-                  aria-label="Export session"
-                >
-                  ↓ export
-                </button>`
-              : nothing}
-          </div>
-
+          ${this.sessionTokensIn || this.sessionTokensOut
+            ? html`<span class="session-tokens" part="session-tokens"
+                >${fmtNum(this.sessionTokensIn)} in · ${fmtNum(this.sessionTokensOut)} out</span
+              >`
+            : nothing}
           ${this.history === "failed" && s.selected
             ? html`<div class="boot" part="boot">
                 <p role="alert">${this.error}</p>
@@ -1346,18 +1314,9 @@ export class GcChatView extends LitElement {
       min-width: 0;
       position: relative;
     }
-    .pane-hd {
-      display: flex;
-      gap: var(--space-1, 0.25rem);
-      min-height: 3rem;
-      align-items: center;
-      justify-content: flex-end;
+    .session-tokens {
       padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
       border-block-end: 1px solid var(--_cw-border);
-      flex-shrink: 0;
-    }
-    .session-tokens {
-      margin-right: auto;
     }
     /* Pre-send confirmation card. Rendered above the composer when the
        user submits a turn that would call a remote paid provider they
@@ -1480,7 +1439,7 @@ export class GcChatView extends LitElement {
         z-index: 0;
       }
       .sidebar,
-      .pane-hd {
+      .session-tokens {
         display: none;
       }
       .layout.drawer-open .sidebar {

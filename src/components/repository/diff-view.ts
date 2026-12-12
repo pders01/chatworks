@@ -251,6 +251,14 @@ export class CwDiffView extends LitElement {
       font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
       font-size: 0.875em;
       line-height: 1.5;
+      padding-block-end: 0.5rem;
+    }
+    .word-add,
+    .word-del {
+      color: inherit;
+      background: color-mix(in srgb, currentColor 12%, transparent);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
     }
     .error {
       margin: 0;
@@ -336,9 +344,11 @@ export class CwDiffView extends LitElement {
       width: max-content;
       min-width: 100%;
       gap: var(--space-3, 0.75rem);
-      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+      padding: 0.375rem var(--space-3, 0.75rem);
       box-sizing: border-box;
-      background: color-mix(in srgb, currentColor 8%, transparent);
+      color: var(--_cw-muted);
+      background: color-mix(in srgb, currentColor 6%, transparent);
+      margin-block-end: 0.25rem;
     }
     .hunk-range {
       flex: none;
@@ -366,6 +376,11 @@ export class CwDiffView extends LitElement {
       padding: 0.12rem var(--space-2, 0.5rem);
       box-sizing: border-box;
       user-select: none;
+    }
+    .gutter,
+    .ln-old,
+    .ln-new {
+      color: var(--_cw-muted);
     }
     .gutter {
       text-align: right;

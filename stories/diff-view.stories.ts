@@ -106,6 +106,18 @@ export const AssignAfterAppend: Story = {
     diff.rawDiff = patch;
     await waitFor(() => expect(diff.shadowRoot!.querySelector('[part="viewport"]')).not.toBeNull());
     expect(diff.shadowRoot!.textContent).toContain("wateringDays");
+
+    // Word edits should remain visible without relying on the browser's mark palette.
+    for (const split of [true, false]) {
+      diff.split = split;
+      await diff.updateComplete;
+      for (const part of ["word-add", "word-del"]) {
+        const word = diff.shadowRoot!.querySelector(`mark[part="${part}"]`)!;
+        const style = getComputedStyle(word);
+        expect(style.color).toBe(getComputedStyle(word.parentElement!).color);
+        expect(style.textDecorationLine).toContain("underline");
+      }
+    }
   },
 };
 

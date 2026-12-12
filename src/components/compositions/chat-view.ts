@@ -37,7 +37,6 @@ import {
   type ClientAttachment,
   type ViewState,
   MessageRole,
-  estimateCost,
   fmtNum,
   messageOf,
   turnFromMessage,
@@ -1270,8 +1269,7 @@ export class GcChatView extends LitElement {
           <div class="pane-hd" part="pane-hd">
             ${this.sessionTokensIn || this.sessionTokensOut
               ? html`<span class="session-tokens" part="session-tokens"
-                  >${fmtNum(this.sessionTokensIn)} in · ${fmtNum(this.sessionTokensOut)} out ·
-                  ${estimateCost("", this.sessionTokensIn, this.sessionTokensOut)}</span
+                  >${fmtNum(this.sessionTokensIn)} in · ${fmtNum(this.sessionTokensOut)} out</span
                 >`
               : nothing}
             ${s.selected

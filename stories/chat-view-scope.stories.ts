@@ -107,6 +107,38 @@ export const CheckBeforeSending: Story = {
   },
 };
 
+export const SessionBudget: Story = {
+  play: async ({ canvasElement }) => {
+    const { host, root, submit, confirmation, sent } = await remoteFixture(canvasElement);
+    const config = host.llmConfigHost;
+    const { providers } = await config.getProviderCatalog({});
+    // Synthetic rates: one input and one output token cost $0.60 together.
+    config.getProviderCatalog = async () => ({
+      providers: providers.map((provider) => ({
+        ...provider,
+        models: provider.models.map((model) => ({
+          ...model,
+          costPer1mIn: 300_000,
+          costPer1mOut: 300_000,
+        })),
+      })),
+    });
+    await submit("Plan");
+    const approve = await confirmation();
+    expect(sent).toEqual([]);
+    expect(root.querySelector(".presend-meta")).toHaveTextContent("~$0.600");
+    approve.click();
+    await waitFor(() =>
+      expect(root.querySelector('[part="session-tokens"]')).toHaveTextContent(/^1 in · 1 out$/),
+    );
+    await submit("Next");
+    await confirmation();
+    expect(root.querySelector(".presend-confirm")).toHaveTextContent("Session budget cap reached");
+    expect(root.querySelector(".presend-meta")).toHaveTextContent("$1.200");
+    expect(sent).toEqual(["Plan"]);
+  },
+};
+
 export const CancelRegeneration: Story = {
   play: async ({ canvasElement }) => {
     const { view, root, composer, choose, confirmation, sent } = await remoteFixture(canvasElement);
@@ -314,6 +346,7 @@ export const InitialSession: Story = {
       expect(root.querySelector("cw-message-list")?.turns).toHaveLength(storyMessages.length),
     );
     expect(sidebar.selected).toBe(storySessions[0].id);
+    expect(root.querySelector('[part="session-tokens"]')).toHaveTextContent(/^612 in · 184 out$/);
   },
 };
 

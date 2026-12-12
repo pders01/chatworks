@@ -38,6 +38,54 @@ async function fixture(canvas: HTMLElement) {
   return { host, view, root, sidebar, composer, choose, submit };
 }
 
+export const SessionDrafts: Story = {
+  play: async ({ canvasElement }) => {
+    const { view, root, composer, choose } = await fixture(canvasElement);
+    const attachment = {
+      filename: "garden.txt",
+      mimeType: "text/plain",
+      size: 1,
+      data: new Uint8Array([42]),
+    };
+    const draft = { text: "New conversation", attachments: [attachment] };
+    composer.restoreDraft(draft);
+    choose(0);
+    await waitFor(() =>
+      expect(root.querySelector("cw-message-list")?.turns.length).toBe(storyMessages.length),
+    );
+    expect(composer.draft).toEqual({ text: "", attachments: [] });
+    composer.setInput("  /diff main");
+    choose(1);
+    await waitFor(() => expect(composer.inert).toBe(false));
+    expect(composer.draft.text).toBe("");
+    composer.setInput("Review");
+    choose(0);
+    await waitFor(() =>
+      expect(composer.shadowRoot!.querySelector("textarea")!.value).toBe("  /diff main"),
+    );
+    expect(composer.draft.attachments).toHaveLength(0);
+    choose(0);
+    await composer.updateComplete;
+    expect(composer.draft).toEqual(draft);
+    expect(composer.shadowRoot!.querySelector("cw-attachment")?.attachment?.filename).toBe(
+      "garden.txt",
+    );
+    view.repoId = "another";
+    await view.updateComplete;
+    await waitFor(() => expect(root.querySelector("cw-composer")?.draft.text).toBe(""));
+    expect(root.querySelector("cw-composer")!.draft.attachments).toHaveLength(0);
+    expect(composer.draft.attachments).toHaveLength(0);
+    root
+      .querySelector("cw-session-sidebar")!
+      .shadowRoot!.querySelector<HTMLButtonElement>(".sess")!
+      .click();
+    await waitFor(() =>
+      expect(root.querySelector("cw-message-list")?.turns.length).toBe(storyMessages.length),
+    );
+    expect(root.querySelector("cw-composer")!.draft.text).toBe("");
+  },
+};
+
 export const DelayedHistory: Story = {
   play: async ({ canvasElement }) => {
     const { host, view, root, sidebar, choose } = await fixture(canvasElement);

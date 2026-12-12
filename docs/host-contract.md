@@ -113,6 +113,14 @@ history reads and pending send confirmations. An abort is a request to the
 host, not a guarantee that a remote operation has stopped. Return matching
 session IDs on history and stream messages.
 
+The view keeps unsent text and completed files in memory per session, with
+a separate draft for a new conversation. Switching discards unfinished file
+reads. Inactive drafts share a 20 MiB upload budget: newer file sets take
+priority. If a set no longer fits, the view keeps the text and reminds
+you to reattach the files when you return. Deleting a session
+drops its draft. Changing the chat host or repository, or disconnecting the
+view, drops all drafts. Use the standalone composer for other storage policies.
+
 `sendMessage` accepts sessionId, repoId, text, optional attachments and optional
 `replaceFromMessageId`. An empty repoId is valid for hosts without a repository
 concept; repository-routing hosts must define its default meaning explicitly.

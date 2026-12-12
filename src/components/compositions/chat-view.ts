@@ -48,7 +48,8 @@ import "./chat-dashboard.js";
 import "../chat/session-sidebar.js";
 import "../chat/message-list.js";
 import "../chat/composer.js";
-import type { GcComposer } from "../chat/composer.js";
+import { ConversationDrafts } from "./conversation-drafts.js";
+import type { ComposerDraft, GcComposer } from "../chat/composer.js";
 import type { GcMessageList } from "../chat/message-list.js";
 import type { GcSessionSidebar } from "../chat/session-sidebar.js";
 import { toast } from "../../lib/notify.js";
@@ -125,6 +126,8 @@ export class GcChatView extends LitElement {
   private owner?: { host: ChatHost; repoId: string };
   private listRequest = 0;
   private conversation = 0;
+  private drafts = new ConversationDrafts();
+  @state() private draftWarning = "";
   private sendRequest = 0;
   private announcementTimer?: ReturnType<typeof setTimeout>;
   @state() private focusMode: FocusMode = readFocus();
@@ -194,6 +197,7 @@ export class GcChatView extends LitElement {
       (changed.has("connection") || changed.has("repoId") || changed.has("chatHost"))
     ) {
       this.owner = this.chatHost ? { host: this.chatHost, repoId: this.repoId } : undefined;
+      this.clearDrafts();
       this.sessionCosts.clear();
       this.resetConversation();
       this.state = this.owner
@@ -219,12 +223,11 @@ export class GcChatView extends LitElement {
       this._lastPrefillNonce = this.pendingPrefill.nonce;
       const text = this.pendingPrefill.text;
       this.newChat();
+      this.restoreDraft({ text, attachments: [] });
       const current = this.conversationGuard();
       requestAnimationFrame(() => {
         if (!current()) return;
-        const composer = this.getComposer();
-        composer?.setInput(text);
-        composer?.focusInput();
+        this.getComposer()?.focusInput();
       });
     }
     if (this.pendingFileMention && this.pendingFileMention.nonce !== this._lastFileMentionNonce) {
@@ -291,6 +294,7 @@ export class GcChatView extends LitElement {
     super.disconnectedCallback();
     this.owner = undefined;
     this.chatHost = undefined;
+    this.clearDrafts();
     this.sessionCosts.clear();
     this.resetConversation();
     this.removeEventListener("keydown", this.onKeydownLocal);
@@ -387,8 +391,7 @@ export class GcChatView extends LitElement {
   private async selectSession(sessionId: string) {
     if (!this.chatHost || !this.owns() || this.state.phase !== "ready") return;
     const selected = this.state.selected === sessionId ? null : sessionId;
-    this.resetConversation();
-    this.state = { ...this.state, selected };
+    this.switchConversation(selected);
     if (!selected) {
       this.dispatchNav({ sessionId: undefined });
       return;
@@ -515,7 +518,9 @@ export class GcChatView extends LitElement {
       await owner.host.deleteSession({ sessionId });
       if (!this.owns(owner)) return;
       this.sessionCosts.delete(sessionId);
-      if (this.state.phase === "ready" && this.state.selected === sessionId) this.newChat();
+      this.drafts.take(sessionId);
+      if (this.state.phase === "ready" && this.state.selected === sessionId)
+        this.switchConversation(null, true);
       void this.refreshSessions();
     } catch (err) {
       if (this.owns(owner)) this.error = messageOf(err);
@@ -531,10 +536,34 @@ export class GcChatView extends LitElement {
     }
   }
 
-  private newChat() {
-    if (!this.owns() || this.state.phase !== "ready") return;
+  private clearDrafts() {
+    this.drafts = new ConversationDrafts();
+    this.restoreDraft();
+  }
+
+  private restoreDraft(draft?: ComposerDraft) {
+    this.draftWarning = "";
+    this.getComposer()?.restoreDraft(draft);
+    this.composerTextLength = draft?.text.length ?? 0;
+    this.composerAttachmentBytes = draft?.attachments.reduce((n, a) => n + a.size, 0) ?? 0;
+  }
+
+  private switchConversation(selected: string | null, deleted = false) {
+    if (this.state.phase !== "ready") return;
+    const previous = this.state.selected;
+    const draft = this.getComposer()?.draft;
+    const saved = this.drafts.take(selected);
+    if (!deleted && draft && previous !== selected) this.drafts.save(previous, draft);
     this.resetConversation();
-    this.state = { ...this.state, selected: null };
+    this.state = { ...this.state, selected };
+    this.restoreDraft(previous === selected ? draft : saved?.draft);
+    if (saved?.filesExpired)
+      this.draftWarning = "Draft file limit reached. Reattach files before sending.";
+  }
+
+  private newChat() {
+    if (!this.owns()) return;
+    this.switchConversation(null);
   }
 
   /** Route send() through pre-send consent for remote paid providers.
@@ -813,7 +842,7 @@ export class GcChatView extends LitElement {
     const { text, attachments, replaceFromMessageId } = this.pendingSend;
     this.pendingSend = null;
     void this.doSend({ text, attachments, replaceFromMessageId });
-    this.getComposer()?.clearAfterSend();
+    this.restoreDraft();
   }
 
   private cancelPendingSend() {
@@ -973,6 +1002,8 @@ export class GcChatView extends LitElement {
   private onComposerSend = async (
     e: CustomEvent<{ text: string; attachments: ClientAttachment[] }>,
   ) => {
+    const draft = this.getComposer()?.draft;
+    const current = this.conversationGuard();
     const dispatched = await this.send({
       text: e.detail.text,
       attachments: e.detail.attachments,
@@ -980,7 +1011,7 @@ export class GcChatView extends LitElement {
     // Only clear the composer if the turn actually went out. If we're
     // blocked on pre-send confirmation, keep the input so the user can
     // tweak it after cancelling without retyping.
-    if (dispatched) this.getComposer()?.clearAfterSend();
+    if (dispatched && current() && this.getComposer()?.draft === draft) this.restoreDraft();
   };
 
   private onComposerStop = () => this.stop();
@@ -996,6 +1027,7 @@ export class GcChatView extends LitElement {
   private onComposerInputChanged = (
     e: CustomEvent<{ textLength: number; attachmentBytes: number }>,
   ) => {
+    if (e.detail.attachmentBytes) this.draftWarning = "";
     this.composerTextLength = e.detail.textLength;
     this.composerAttachmentBytes = e.detail.attachmentBytes;
   };
@@ -1316,7 +1348,7 @@ export class GcChatView extends LitElement {
             exportparts="composer, drag-active, mention-open, composer-inner, input, attachment-strip, attachment, attachment-chip, is-image, is-file, removable, attachment-thumb, attachment-glyph, attachment-meta, attachment-name, attachment-size, attachment-remove, mention-picker, with-preview, mention-list, mention-item, active, mention-preview, preview-code, preview-state, preview-error, slash-list, arg-list, slash-item, arg-item, slash-label, slash-hint, slash-example, slash-category, arg-label, composer-row, composer-hint, err, dim, attach-input, attach-btn, send, stop, command-help, command-help-shell, command-help-header, command-help-kicker, command-help-close, command-help-toolbar, command-help-search, command-help-body, command-help-group, command-help-grid, command-help-item, command-help-copy, command-help-empty, command-help-footer, command-help-key"
             .repoId=${this.repoId}
             .sending=${this.sending}
-            .errorMsg=${this.history === "ready" ? this.error : ""}
+            .errorMsg=${this.history === "ready" ? this.error || this.draftWarning : ""}
             .placeholder=${this.composerPlaceholder}
             ?unfocused=${this.focusMode === "focus"}
             @gc:send=${this.onComposerSend}

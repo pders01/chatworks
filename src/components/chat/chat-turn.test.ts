@@ -79,6 +79,15 @@ describe("cw-chat-turn", () => {
     );
   });
 
+  test("preserves plain text whitespace without including template indentation", async () => {
+    const element = new CwChatTurn();
+    const content = "  First line\nSecond line";
+    element.turn = { id: "plain", role: MessageRole.ASSISTANT, content };
+    document.body.append(element);
+    await element.updateComplete;
+    expect(element.shadowRoot?.querySelector('[part="body"]')?.textContent).toBe(content);
+  });
+
   test("accepts caller-owned action and body slots", async () => {
     const element = new CwChatTurn();
     element.turn = {

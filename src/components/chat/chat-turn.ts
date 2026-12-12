@@ -41,13 +41,12 @@ export class CwChatTurn extends LitElement {
   }
 
   private renderBody(turn: Turn) {
-    return turn.role === MessageRole.ASSISTANT && !turn.streaming && turn.html
-      ? html`<div class="body md" part="body md">${unsafeHTML(turn.html)}</div>`
-      : html`<div class="body" part="body">
-          ${turn.content}${turn.streaming
-            ? html`<span class="cursor" part="cursor">▍</span>`
-            : nothing}
-        </div>`;
+    if (turn.role === MessageRole.ASSISTANT && !turn.streaming && turn.html) {
+      return html`<div class="body md" part="body md">${unsafeHTML(turn.html)}</div>`;
+    }
+    const cursor = turn.streaming ? html`<span class="cursor" part="cursor">▍</span>` : nothing;
+    // The body preserves whitespace, including any indentation in this template.
+    return html`<div class="body" part="body">${turn.content}${cursor}</div>`;
   }
 
   private renderAttachments(turn: Turn) {
@@ -117,12 +116,14 @@ export class CwChatTurn extends LitElement {
       part=${`turn ${roleClass}`}
       @click=${this.onContentClick}
     >
-      <div class="turn-label" part="turn-label">
-        ${label}${turn.role !== MessageRole.USER && turn.model
-          ? html`<span class="turn-model" part="turn-model">${turn.model.toLowerCase()}</span>`
-          : nothing}
+      <div class="turn-header">
+        <div class="turn-label" part="turn-label">
+          ${label}${turn.role !== MessageRole.USER && turn.model
+            ? html`<span class="turn-model" part="turn-model">${turn.model.toLowerCase()}</span>`
+            : nothing}
+        </div>
+        <slot class="turn-actions" part="turn-actions" name="actions"></slot>
       </div>
-      <slot class="turn-actions" part="turn-actions" name="actions"></slot>
       ${turn.role === MessageRole.USER
         ? html`${this.renderAttachments(turn)}<slot name="body">${body}</slot> ${turn.warnings
               ?.length
@@ -147,14 +148,20 @@ export class CwChatTurn extends LitElement {
       display: block;
       min-width: 0;
     }
-    .turn {
-      position: relative;
+    .turn-header,
+    .turn-actions,
+    .turn-label {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2, 0.5rem);
+      min-inline-size: 0;
+    }
+    .turn-header {
+      margin-block-end: var(--space-2, 0.5rem);
     }
     .turn-actions {
-      position: absolute;
-      top: 0;
-      right: 0;
-      display: flex;
+      margin-inline-start: auto;
       gap: 4px;
     }
     ::slotted([slot="actions"]) {
@@ -167,10 +174,7 @@ export class CwChatTurn extends LitElement {
       cursor: pointer;
     }
     .turn-label {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2, 0.5rem);
-      margin-bottom: var(--space-2, 0.5rem);
+      overflow-wrap: anywhere;
       font-weight: 650;
     }
     .turn-model {

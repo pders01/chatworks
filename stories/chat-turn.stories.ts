@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
+import { expect } from "storybook/test";
 import { CwChatTurn } from "@jpahd/chatworks/chat-turn";
 import { MessageRole, type Turn } from "@jpahd/chatworks/chat-types";
 
@@ -52,6 +53,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<{ turn: Turn }>;
 
+export const Readme: Story = {
+  args: { turn: { id: "review-1", role: MessageRole.ASSISTANT, content: "The README changed." } },
+  render: ({ turn }) => {
+    const showDetails = (event: Event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      const message = button.closest("cw-chat-turn")!;
+      message.turn = { ...turn, content: "README.md: one line added." };
+      button.remove();
+    };
+    return html`<div class="story-frame constrained centered">
+      <div class="story-panel" style="padding: 1rem">
+        <cw-chat-turn .turn=${turn}>
+          <button type="button" slot="actions" @click=${showDetails}>Show details</button>
+        </cw-chat-turn>
+      </div>
+    </div>`;
+  },
+};
+
 export const Assistant: Story = {};
 
 export const User: Story = {
@@ -73,9 +93,20 @@ export const User: Story = {
 };
 
 export const WithCallerActions: Story = {
+  play: async ({ canvasElement }) => {
+    const message = canvasElement.querySelector("cw-chat-turn")!;
+    await message.updateComplete;
+    const label = message.shadowRoot!.querySelector('[part="turn-label"]')!.getBoundingClientRect();
+    const actions = message
+      .shadowRoot!.querySelector('[part="turn-actions"]')!
+      .getBoundingClientRect();
+    expect(actions.left >= label.right || actions.top >= label.bottom).toBe(true);
+    const thinking = message.shadowRoot!.querySelector("cw-thinking-disclosure")!;
+    expect(thinking.getBoundingClientRect().top).toBeGreaterThanOrEqual(actions.bottom);
+  },
   render: (args) => html`
     <div class="story-frame constrained centered">
-      <div class="story-panel" style="width: 100%">
+      <div class="story-panel" style="width: 100%; padding: 1rem">
         <cw-chat-turn .turn=${args.turn}>
           <button slot="actions" type="button">copy</button>
           <button slot="actions" type="button">regenerate</button>

@@ -4,6 +4,7 @@ import { html } from "lit";
 import { MessageRole } from "@jpahd/chatworks/chat-types";
 import "@jpahd/chatworks/chat-turn";
 import "@jpahd/chatworks/commit-list";
+import "@jpahd/chatworks/file-tabs";
 import "@jpahd/chatworks/annotation-card";
 import { sampleNotes } from "../examples/source-annotations/memory-client.js";
 import "@jpahd/chatworks/message-input";
@@ -58,6 +59,14 @@ const meta = {
           },
         ]}
       ></cw-commit-list>
+      <cw-file-tabs
+        .tabs=${[
+          { id: "notes", label: "notes.md" },
+          { id: "rota", label: "rota.md" },
+        ]}
+      >
+        <p>Weekend volunteers check the beds at noon.</p>
+      </cw-file-tabs>
       <cw-annotation-card .item=${sampleNotes()[1]}></cw-annotation-card>
       <cw-message-input></cw-message-input>
       <cw-layout-preferences></cw-layout-preferences>

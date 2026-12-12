@@ -261,14 +261,12 @@ export class CwFilePicker extends LitElement {
       color: CanvasText;
       background: Canvas;
       border: 1px solid var(--_cw-border);
-      border-radius: 0.75rem;
-      box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 0.18);
     }
     dialog:modal {
       overscroll-behavior: contain;
     }
     dialog::backdrop {
-      background: rgb(0 0 0 / 0.55);
+      background: color-mix(in srgb, CanvasText 36%, transparent);
       overflow: hidden;
       overscroll-behavior: contain;
     }
@@ -280,7 +278,7 @@ export class CwFilePicker extends LitElement {
     }
     h2 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 1.25em;
     }
     p {
       margin: 0.5rem 0;
@@ -297,9 +295,6 @@ export class CwFilePicker extends LitElement {
       margin: 0.5rem 0;
     }
     button {
-      color: inherit;
-      background: transparent;
-      font: inherit;
       min-height: 2.75rem;
       cursor: pointer;
     }
@@ -307,47 +302,42 @@ export class CwFilePicker extends LitElement {
       height: min(20rem, 40dvh);
       overflow: auto;
       border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
       padding: 0.25rem;
     }
     [role="option"] {
       display: flex;
       flex-direction: column;
+      color: inherit;
+      background: transparent;
+      overflow-wrap: anywhere;
       width: 100%;
       padding: 0.625rem 0.75rem;
       border: 0;
-      border-radius: 0.25rem;
       text-align: left;
     }
     [role="option"] span {
-      font-size: 0.875rem;
+      font-size: 0.875em;
       overflow-wrap: anywhere;
       color: var(--_cw-muted);
     }
     [aria-selected="true"] {
-      background: color-mix(in srgb, CanvasText 7%, Canvas);
-      outline: 1px solid var(--_cw-border);
-      outline-offset: -1px;
+      background: Highlight;
+      color: HighlightText;
     }
-    :focus-visible {
-      outline: 2px solid var(--cw-repository-accent);
-      outline-offset: 2px;
+    [aria-selected="true"] span {
+      color: inherit;
     }
     strong {
       font-weight: 550;
     }
-    label,
     #context,
     small,
     [part="status"] {
       color: var(--_cw-muted);
-      font-size: 0.8125rem;
+      font-size: 0.875em;
     }
     [part="status"] {
       margin-block: 0.5rem;
-    }
-    code {
-      font-size: 0.8125rem;
     }
   `;
 }

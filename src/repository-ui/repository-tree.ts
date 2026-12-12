@@ -245,12 +245,8 @@ export class CwRepositoryTree extends LitElement {
     :host {
       display: block;
       min-width: 0;
-      color: CanvasText;
-      background: Canvas;
     }
     nav {
-      border: 1px solid var(--_cw-border);
-      border-radius: 0.75rem;
       padding: 0.75rem;
       max-height: var(--cw-repository-tree-height, 30rem);
       overflow: auto;
@@ -266,7 +262,7 @@ export class CwRepositoryTree extends LitElement {
       display: block;
       overflow-wrap: anywhere;
       color: var(--_cw-muted);
-      font-size: 0.8125rem;
+      font-size: 0.875em;
       margin-block: 0.25rem 0.75rem;
     }
     ul {
@@ -287,29 +283,23 @@ export class CwRepositoryTree extends LitElement {
       overflow-wrap: anywhere;
     }
     button {
-      color: inherit;
-      background: transparent;
-      border: 1px solid var(--_cw-border);
       max-width: 100%;
       text-align: left;
     }
     [part="file"] {
       background: transparent;
-      color: CanvasText;
-      border-color: transparent;
+      color: inherit;
+      border: 0;
     }
-    summary {
-      border-radius: 0.375rem;
-    }
+    [part="file"]:hover,
     summary:hover {
-      background: color-mix(in srgb, CanvasText 5%, Canvas);
+      background: color-mix(in srgb, currentColor 6%, transparent);
     }
     p {
       margin: 0.5rem;
       overflow-wrap: anywhere;
     }
     :focus-visible {
-      outline: 2px solid var(--cw-repository-accent);
       outline-offset: -2px;
     }
   `;

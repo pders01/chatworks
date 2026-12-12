@@ -164,8 +164,6 @@ export class CwSourcePreview extends LitElement {
     :host {
       display: block;
       min-width: 0;
-      color: CanvasText;
-      background: Canvas;
     }
     section {
       min-width: 0;
@@ -185,20 +183,16 @@ export class CwSourcePreview extends LitElement {
     }
     .actions {
       display: flex;
-      flex: 0 0 auto;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
     small {
       display: block;
       color: var(--_cw-muted);
-      font-size: 0.8125rem;
+      font-size: 0.875em;
     }
     button {
       min-height: 2.75rem;
-      font: inherit;
-      color: inherit;
-      background: transparent;
-      cursor: pointer;
     }
     .scroll {
       box-sizing: border-box;
@@ -208,15 +202,10 @@ export class CwSourcePreview extends LitElement {
     }
     pre {
       margin: 0;
-      padding: 0.75rem;
       white-space: pre;
       overflow: auto;
-      border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
-      background: color-mix(in srgb, CanvasText 2%, Canvas);
-      font:
-        0.875rem/1.6 ui-monospace,
-        monospace;
+      font-size: 0.875em;
+      line-height: 1.5;
     }
     p {
       margin: 0.5rem 0;
@@ -225,10 +214,6 @@ export class CwSourcePreview extends LitElement {
     [part="copy-status"] {
       padding-inline: 0.75rem;
       min-height: 1.5em;
-    }
-    :focus-visible {
-      outline: 2px solid var(--cw-repository-accent);
-      outline-offset: 2px;
     }
   `;
 }

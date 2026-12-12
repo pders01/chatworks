@@ -192,9 +192,7 @@ export const fileTabsStyles = css`
     max-width: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    border-bottom: 1px solid var(--border-default);
-    background: var(--surface-1);
-    scrollbar-width: thin;
+    border-bottom: 1px solid var(--_cw-border);
   }
   .file-tabs[data-reorderable="true"] {
     --_file-tab-grip-width: 1.5rem;
@@ -215,7 +213,7 @@ export const fileTabsStyles = css`
     min-width: 0;
     max-width: 22rem;
     padding-inline: var(--_file-tab-grip-width) var(--_file-tab-close-width);
-    border-right: 1px solid var(--border-default);
+    border-right: 1px solid var(--_cw-border);
     border-bottom: 2px solid transparent;
   }
   .file-tabs-actions {
@@ -231,17 +229,16 @@ export const fileTabsStyles = css`
     pointer-events: auto;
   }
   .file-tab[data-active="true"] {
-    background: var(--surface-2);
-    border-bottom-color: var(--accent-action);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    border-bottom-color: var(--cw-repository-accent, currentColor);
   }
   .file-tabs button {
     border: 0;
     border-radius: 0;
     background: transparent;
-    color: var(--text-muted);
+    color: var(--_cw-muted);
     cursor: pointer;
     font: inherit;
-    font-size: var(--text-xs);
     min-height: 2.5rem;
   }
   .file-tab-grip {
@@ -257,11 +254,24 @@ export const fileTabsStyles = css`
   .file-tab-actions[data-dragging="true"] {
     opacity: 0.5;
   }
-  .file-tab[data-drop-before="true"] {
-    box-shadow: inset 3px 0 var(--accent-action);
-  }
+  /* Mark the drop edge without changing the measured width, even in forced colors. */
+  .file-tab[data-drop-before="true"],
   .file-tabs[data-drop-end="true"] .file-tab:last-child {
-    box-shadow: inset -3px 0 var(--accent-action);
+    position: relative;
+  }
+  .file-tab[data-drop-before="true"]::before,
+  .file-tabs[data-drop-end="true"] .file-tab:last-child::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    border-left: 3px solid var(--cw-repository-accent, currentColor);
+    pointer-events: none;
+  }
+  .file-tab[data-drop-before="true"]::before {
+    left: 0;
+  }
+  .file-tabs[data-drop-end="true"] .file-tab:last-child::after {
+    right: 0;
   }
   .file-tabs-status {
     position: absolute;
@@ -295,13 +305,13 @@ export const fileTabsStyles = css`
   }
   .file-tab[data-active="true"] button,
   .file-tab-actions[data-active="true"] button {
-    color: var(--text);
+    color: inherit;
   }
   .file-tabs button:hover {
-    background: var(--surface-3);
+    background: color-mix(in srgb, currentColor 6%, transparent);
   }
   .file-tabs button:focus-visible {
-    outline: 2px solid var(--accent-action);
+    outline: 2px solid var(--cw-repository-accent, currentColor);
     outline-offset: -3px;
   }
   @media (max-width: 800px) {

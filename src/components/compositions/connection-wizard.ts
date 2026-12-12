@@ -7,6 +7,7 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
 import { classMap } from "lit/directives/class-map.js";
+import { live } from "lit/directives/live.js";
 import {
   llmConfigHostContext,
   type CatalogModel,
@@ -20,11 +21,20 @@ import "../primitives/combobox.js";
 import type { ComboboxOption } from "../primitives/combobox.js";
 import { browserStyles } from "../../styles.js";
 
+/** Only model discovery is needed to test an endpoint. */
+export type ModelDiscovery = Pick<LlmConfigHost, "discoverModels">;
+
+/** Proposed profile and activation intent. The profile may contain credentials. */
+export interface ProfileSaveDetail {
+  profile: LLMProfile;
+  activate: boolean;
+}
+
 type Step = "provider" | "auth" | "model" | "save";
 
 /**
- * Create or edit a provider profile. Supply an `LlmConfigHost` through Lit context
- * for discovery. The caller handles persistence and activation.
+ * Create or edit a provider profile. Discovery is optional. The caller
+ * handles persistence and activation.
  *
  * Listen for `gc-profile-save` with `{ profile, activate }` or `gc-profile-cancel`.
  * The save event can carry an API key; keep it within a trusted host and out of logs.
@@ -32,7 +42,23 @@ type Step = "provider" | "auth" | "model" | "save";
 @customElement("cw-connection-wizard")
 export class GcConnectionWizard extends LitElement {
   @consume({ context: llmConfigHostContext, subscribe: true })
-  private llmConfigHost!: LlmConfigHost;
+  @state()
+  private llmConfigHost?: LlmConfigHost;
+
+  /**
+   * Supply a discovery client directly, inherit the configuration host with
+   * `undefined`, or set `null` to prevent all discovery, including loopback.
+   * Replacing the client discards pending results and the entered API key.
+   */
+  @property({ attribute: false }) discovery?: ModelDiscovery | null;
+
+  private get client() {
+    return this.discovery === undefined ? this.llmConfigHost : this.discovery;
+  }
+
+  private activeClient?: ModelDiscovery | null;
+  private activeProfile?: LLMProfile | null;
+  private request = 0;
 
   /** Catalog providers for the combobox. */
   @property({ type: Array }) catalog: CatalogProvider[] = [];
@@ -40,7 +66,7 @@ export class GcConnectionWizard extends LitElement {
   /** Local discovered endpoints. */
   @property({ type: Array }) localEndpoints: LocalEndpoint[] = [];
 
-  /** Existing profile for editing (null = new). */
+  /** Replace the object to start a fresh draft. Null starts a new profile. */
   @property({ type: Object }) profile: LLMProfile | null = null;
 
   @state() private step: Step = "provider";
@@ -67,63 +93,84 @@ export class GcConnectionWizard extends LitElement {
   // without a live /v1/models probe.
   @state() private catalogModels: CatalogModel[] = [];
 
-  override connectedCallback() {
-    super.connectedCallback();
-    if (this.profile) {
-      this.name = this.profile.name ?? "";
-      this.backend = this.profile.backend ?? "openai";
-      this.baseUrl = this.profile.baseUrl ?? "";
-      this.model = this.profile.model ?? "";
-      this.apiKey = "";
-      this.temperature = this.profile.temperature ?? "";
-      this.maxTokens = this.profile.maxTokens ?? "";
-      this.systemPrompt = this.profile.systemPrompt ?? "";
-      // For editing, start at provider step but pre-fill.
+  override willUpdate(changed: Map<string, unknown>) {
+    const profileChanged = changed.has("profile");
+    const clientChanged =
+      changed.has("discovery") || (this.discovery === undefined && changed.has("llmConfigHost"));
+    if (!profileChanged && !clientChanged) return;
+
+    this.invalidateDiscovery();
+    this.activeClient = this.client;
+    this.activeProfile = this.profile;
+    this.apiKey = "";
+    this.discoveredModels = [];
+    if (profileChanged) {
       this.step = "provider";
-      // Seed the model dropdown from the catalog when the edited
-      // profile's base URL matches a known provider — same UX as the
-      // new-connection flow, no live probe required.
-      const prov = this.catalog.find(
-        (c) => c.defaultBaseUrl && this.baseUrl.startsWith(c.defaultBaseUrl),
-      );
-      if (prov?.models?.length) {
-        this.catalogModels = prov.models;
-        this.providerName = prov.name;
-      }
-      // Silent remote probes are banned (see PATTERNS.md §7). For
-      // localhost the auto-probe is fine (no cost, no leak). For a
-      // remote profile we leave the dropdown seeded from the catalog
-      // above; the user hits "test connection" to force a live probe
-      // that exercises the stored key.
-      if (this.baseUrl && isLocalhostURL(this.baseUrl)) {
-        this.discoverModelsForEdit();
-      }
+      this.manual = false;
+      this.name = this.profile?.name ?? "";
+      this.backend = this.profile?.backend ?? "openai";
+      this.baseUrl = this.profile?.baseUrl ?? "";
+      this.model = this.profile?.model ?? "";
+      this.temperature = this.profile?.temperature ?? "";
+      this.maxTokens = this.profile?.maxTokens ?? "";
+      this.systemPrompt = this.profile?.systemPrompt ?? "";
+    }
+    const provider = this.catalog.find((c) => {
+      const base = c.defaultBaseUrl?.replace(/\/+$/, "");
+      return base && (this.baseUrl === base || this.baseUrl.startsWith(base + "/"));
+    });
+    this.catalogModels = provider?.models ?? [];
+    this.providerName = provider?.name ?? "";
+  }
+
+  override updated(changed: Map<string, unknown>) {
+    if (changed.has("profile") && this.profile && isLocalhostURL(this.baseUrl)) {
+      void this.testConnection(true);
     }
   }
 
-  /**
-   * Silently discover models for an existing profile's base URL.
-   * Uses the saved API key (masked or not) — the server still holds
-   * the real key for profiles that were previously saved.
-   */
-  private async discoverModelsForEdit() {
-    try {
-      const resp = await this.llmConfigHost.discoverModels({
-        baseUrl: this.baseUrl,
-        apiKey: this.apiKey,
-      });
-      if (!resp.error) {
-        this.discoveredModels = resp.modelIds ?? [];
-        if (resp.providerName) this.providerName = resp.providerName;
-        // Fresh live results override the catalog seed — same rule as
-        // testConnection, so edit and new-connection flows stay aligned.
-        if (this.discoveredModels.length > 0) {
-          this.catalogModels = [];
-        }
-      }
-    } catch {
-      // Silent — editing can proceed without pre-populated models.
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.llmConfigHost = undefined;
+    this.invalidateDiscovery();
+    this.apiKey = "";
+  }
+
+  private get currentScope() {
+    return (
+      this.isConnected && this.activeProfile === this.profile && this.activeClient === this.client
+    );
+  }
+
+  private invalidateDiscovery() {
+    this.request++;
+    this.discovering = false;
+    this.discoverError = "";
+  }
+
+  private changeEndpoint(baseUrl: string, backend = this.backend) {
+    this.invalidateDiscovery();
+    if (baseUrl !== this.baseUrl || backend !== this.backend) {
+      this.apiKey = "";
+      this.model = "";
+      this.catalogModels = [];
+      this.discoveredModels = [];
+      this.providerName = "";
     }
+    this.baseUrl = baseUrl;
+    this.backend = backend;
+  }
+
+  private get savedKey() {
+    return this.profile?.baseUrl === this.baseUrl && this.profile.backend === this.backend
+      ? this.profile.apiKey
+      : "";
+  }
+
+  private changeKey(event: Event) {
+    this.invalidateDiscovery();
+    this.apiKey = (event.target as HTMLInputElement).value;
+    this.discoveredModels = [];
   }
 
   // ── Provider options ────────────────────────────────────────
@@ -163,15 +210,14 @@ export class GcConnectionWizard extends LitElement {
   // ── Actions ─────────────────────────────────────────────────
 
   private selectProvider(opt: ComboboxOption) {
-    // Reset catalog-derived state on every provider change so stale
-    // models from a previous selection don't leak into the model step.
+    if (!this.currentScope || this.manual || this.step !== "provider") return;
+    this.invalidateDiscovery();
     this.catalogModels = [];
     this.discoveredModels = [];
 
     if (opt.value.startsWith("local:")) {
       const url = opt.value.slice(6);
-      this.backend = "openai";
-      this.baseUrl = url;
+      this.changeEndpoint(url, "openai");
       this.providerName = opt.label;
       const ep = this.localEndpoints.find((e) => e.url === url);
       if (ep?.models?.length) {
@@ -182,8 +228,7 @@ export class GcConnectionWizard extends LitElement {
     } else {
       const prov = this.catalog.find((c) => c.id === opt.value);
       if (prov) {
-        this.backend = prov.type;
-        this.baseUrl = prov.defaultBaseUrl ?? "";
+        this.changeEndpoint(prov.defaultBaseUrl ?? "", prov.type);
         this.providerName = prov.name;
         this.model = prov.defaultModelId ?? "";
         // Catalog already carries the model list — no /v1/models probe
@@ -194,7 +239,7 @@ export class GcConnectionWizard extends LitElement {
           this.catalogModels = prov.models;
         }
       } else {
-        this.backend = opt.value;
+        this.changeEndpoint(this.baseUrl, opt.value);
         this.providerName = opt.label;
       }
     }
@@ -203,32 +248,41 @@ export class GcConnectionWizard extends LitElement {
     if (isLocalhostURL(this.baseUrl)) void this.testConnection();
   }
 
-  private async testConnection() {
-    this.discovering = true;
+  private async testConnection(seed = false) {
+    const client = this.client;
+    if (!client || !this.currentScope || this.manual || this.step !== (seed ? "provider" : "auth"))
+      return;
+    const request = ++this.request;
+    const current = () => request === this.request && this.currentScope;
+    const baseUrl = this.baseUrl;
+    this.discovering = !seed;
     this.discoverError = "";
     this.discoveredModels = [];
     try {
-      const resp = await this.llmConfigHost.discoverModels({
-        baseUrl: this.baseUrl,
-        apiKey: isLocalhostURL(this.baseUrl) ? "" : this.apiKey,
+      const result = await client.discoverModels({
+        baseUrl,
+        apiKey: isLocalhostURL(baseUrl) ? "" : this.apiKey,
       });
-      if (resp.error) {
-        this.discoverError = resp.error;
-      } else {
-        this.discoveredModels = resp.modelIds ?? [];
-        if (resp.providerName) this.providerName = resp.providerName;
-        if (this.discoveredModels.length > 0) {
-          // Live discovery succeeded — prefer it over the catalog snapshot,
-          // which may be stale (new models released since last refresh).
-          this.catalogModels = [];
-          this.step = "model";
-        }
+      if (!current()) return;
+      if (result.error || !result.modelIds.length) {
+        if (!seed) this.discoverError = result.error || "No models returned";
+        return;
       }
-    } catch (e: any) {
-      this.discoverError = e.message ?? "Connection failed";
+      this.discoveredModels = result.modelIds;
+      if (result.providerName) this.providerName = result.providerName;
+      this.catalogModels = [];
+      if (!seed) this.step = "model";
+    } catch (error) {
+      if (current() && !seed)
+        this.discoverError = error instanceof Error ? error.message : "Connection failed";
     } finally {
-      this.discovering = false;
+      if (current()) this.discovering = false;
     }
+  }
+
+  private navigate(step: Step) {
+    this.invalidateDiscovery();
+    this.step = step;
   }
 
   private goToSave() {
@@ -241,8 +295,9 @@ export class GcConnectionWizard extends LitElement {
   }
 
   private save(andActivate: boolean) {
+    if (!this.currentScope || (!this.manual && this.step !== "save")) return;
     this.dispatchEvent(
-      new CustomEvent("gc-profile-save", {
+      new CustomEvent<ProfileSaveDetail>("gc-profile-save", {
         detail: {
           profile: {
             id: this.profile?.id ?? "",
@@ -250,7 +305,7 @@ export class GcConnectionWizard extends LitElement {
             backend: this.backend,
             baseUrl: this.baseUrl,
             model: this.model,
-            apiKey: this.apiKey || this.profile?.apiKey || "",
+            apiKey: this.apiKey || this.savedKey || "",
             temperature: this.temperature,
             maxTokens: this.maxTokens,
             systemPrompt: this.systemPrompt,
@@ -264,6 +319,8 @@ export class GcConnectionWizard extends LitElement {
   }
 
   private cancel() {
+    this.invalidateDiscovery();
+    this.apiKey = "";
     this.dispatchEvent(new CustomEvent("gc-profile-cancel", { bubbles: true, composed: true }));
   }
 
@@ -277,7 +334,14 @@ export class GcConnectionWizard extends LitElement {
           <h4 class="wizard-title" part="wizard-title">
             ${this.profile ? "Edit Profile" : "New Connection"}
           </h4>
-          <button class="mode-toggle" part="mode-toggle" @click=${() => (this.manual = true)}>
+          <button
+            class="mode-toggle"
+            part="mode-toggle"
+            @click=${() => {
+              this.invalidateDiscovery();
+              this.manual = true;
+            }}
+          >
             manual entry
           </button>
         </div>
@@ -315,7 +379,7 @@ export class GcConnectionWizard extends LitElement {
             class=${classMap({ "step-dot": true, done: i <= current, active: this.step === s.id })}
             part="step-dot ${i <= current ? "done" : ""} ${this.step === s.id ? "active" : ""}"
             @click=${() => {
-              if (i <= current) this.step = s.id;
+              if (i < current) this.navigate(s.id);
             }}
             ?disabled=${i > current}
           >
@@ -378,12 +442,11 @@ export class GcConnectionWizard extends LitElement {
             placeholder="https://api.example.com/v1"
             .value=${this.baseUrl}
             @input=${(e: Event) => {
-              this.baseUrl = (e.target as HTMLInputElement).value;
+              this.changeEndpoint((e.target as HTMLInputElement).value);
             }}
             @keydown=${(e: KeyboardEvent) => {
-              if (e.key === "Enter" && this.baseUrl) {
-                this.providerName = "";
-                this.step = "auth";
+              if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && this.baseUrl) {
+                this.navigate("auth");
               }
             }}
           />
@@ -392,10 +455,7 @@ export class GcConnectionWizard extends LitElement {
           ? html`<button
               class="btn primary"
               part="btn primary"
-              @click=${() => {
-                this.providerName = "";
-                this.step = "auth";
-              }}
+              @click=${() => this.navigate("auth")}
             >
               next
             </button>`
@@ -430,34 +490,38 @@ export class GcConnectionWizard extends LitElement {
                   class="input"
                   part="input"
                   autocomplete="off"
-                  placeholder=${this.profile?.apiKey === "••••••••"
-                    ? "current key preserved"
-                    : "sk-..."}
-                  .value=${this.apiKey}
-                  @input=${(e: Event) => {
-                    this.apiKey = (e.target as HTMLInputElement).value;
-                  }}
+                  placeholder=${this.savedKey === "••••••••" ? "current key preserved" : "sk-..."}
+                  .value=${live(this.apiKey)}
+                  @input=${this.changeKey}
                 />
               </label>
             `
           : nothing}
         <div class="auth-actions" part="auth-actions">
-          <button
-            class="btn primary"
-            part="btn primary"
-            ?disabled=${this.discovering}
-            @click=${() => this.testConnection()}
-          >
-            ${this.discovering ? "connecting…" : "test connection"}
-          </button>
+          ${this.client
+            ? html`<button
+                class="btn primary"
+                part="btn primary"
+                ?disabled=${this.discovering}
+                @click=${() => this.testConnection()}
+              >
+                ${this.discovering ? "connecting…" : "test connection"}
+              </button>`
+            : this.catalogModels.length
+              ? nothing
+              : html`<button
+                  class="btn primary"
+                  part="btn primary"
+                  @click=${() => this.navigate("model")}
+                >
+                  enter model ID
+                </button>`}
           ${this.catalogModels.length > 0
             ? html`<button
                 class="btn secondary"
                 part="btn secondary"
                 type="button"
-                @click=${() => {
-                  this.step = "model";
-                }}
+                @click=${() => this.navigate("model")}
                 title="Skip validation — pick from the ${this.catalogModels.length} catalog models"
               >
                 use catalog models (${this.catalogModels.length})
@@ -609,10 +673,10 @@ export class GcConnectionWizard extends LitElement {
               .value=${this.backend}
               label="Backend"
               @gc-select=${(e: CustomEvent) => {
-                this.backend = e.detail.value;
+                this.changeEndpoint(this.baseUrl, e.detail.value);
               }}
               @gc-input=${(e: CustomEvent) => {
-                this.backend = e.detail;
+                this.changeEndpoint(this.baseUrl, e.detail);
               }}
             ></cw-combobox>
           </label>
@@ -624,7 +688,7 @@ export class GcConnectionWizard extends LitElement {
               part="input"
               .value=${this.baseUrl}
               @input=${(e: Event) => {
-                this.baseUrl = (e.target as HTMLInputElement).value;
+                this.changeEndpoint((e.target as HTMLInputElement).value);
               }}
             />
           </label>
@@ -647,11 +711,9 @@ export class GcConnectionWizard extends LitElement {
               class="input"
               part="input"
               autocomplete="off"
-              placeholder=${this.profile?.apiKey === "••••••••" ? "current key preserved" : ""}
-              .value=${this.apiKey}
-              @input=${(e: Event) => {
-                this.apiKey = (e.target as HTMLInputElement).value;
-              }}
+              placeholder=${this.savedKey === "••••••••" ? "current key preserved" : ""}
+              .value=${live(this.apiKey)}
+              @input=${this.changeKey}
             />
           </label>
           <label class="field" part="field"
@@ -708,7 +770,7 @@ export class GcConnectionWizard extends LitElement {
   private goBack() {
     const order: Step[] = ["provider", "auth", "model", "save"];
     const i = order.indexOf(this.step);
-    if (i > 0) this.step = order[i - 1];
+    if (i > 0) this.navigate(order[i - 1]);
   }
 
   static override styles = css`
@@ -894,5 +956,9 @@ export class GcConnectionWizard extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     "cw-connection-wizard": GcConnectionWizard;
+  }
+  interface HTMLElementEventMap {
+    "gc-profile-save": CustomEvent<ProfileSaveDetail>;
+    "gc-profile-cancel": CustomEvent<null>;
   }
 }

@@ -67,7 +67,26 @@ can handle just the session list. Renaming and pinning use the chat host.
 
 Use [`/connection-wizard`](/api/connection-wizard/overview/) to configure
 one profile without mounting [`/settings-panel`](/api/settings-panel/overview/).
-Provide a configuration host for discovery. Handle `gc-profile-save` to
+To try the wizard with no server, supply just the connection test. This
+example returns a fixed list for a synthetic endpoint.
+
+```ts
+import "@jpahd/chatworks/connection-wizard";
+
+const wizard = document.createElement("cw-connection-wizard");
+wizard.discovery = {
+  async discoverModels({ baseUrl }) {
+    return baseUrl === "https://garden.example/v1"
+      ? { providerName: "Garden", modelIds: ["orchard"], error: "" }
+      : { providerName: "", modelIds: [], error: "Use https://garden.example/v1" };
+  },
+};
+document.body.append(wizard);
+```
+
+Paste `https://garden.example/v1`, choose **next**, then **test connection**.
+Set `wizard.discovery = null` to skip discovery entirely, or leave it
+`undefined` to use an inherited host. Handle `gc-profile-save` to
 persist the profile and `gc-profile-cancel` to dismiss the wizard. Don't log
 the save event: it can contain a key.
 

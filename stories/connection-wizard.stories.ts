@@ -141,6 +141,65 @@ export const ExplicitRemoteDiscovery: Story = {
   },
 };
 
+export const DiscoveryOnly: Story = {
+  render: () => html`<div class="story-frame constrained">
+    <cw-connection-wizard
+      .discovery=${{
+        async discoverModels() {
+          return { modelIds: ["orchard"], providerName: "Garden", error: "" };
+        },
+      }}
+    ></cw-connection-wizard>
+  </div>`,
+  play: async ({ canvasElement }) => {
+    await openConnectionResult(canvasElement, "success");
+    const wizard = canvasElement.querySelector("cw-connection-wizard")!;
+    expect(wizard.shadowRoot!.querySelector("cw-combobox")!.options.map((o) => o.value)).toEqual([
+      "orchard",
+    ]);
+  },
+};
+
+export const Offline: Story = {
+  render: () => {
+    const host = createStoryLlmConfigHost();
+    host.discoverModels = fn(host.discoverModels);
+    return html`<cw-story-host .llmConfigHost=${host}>
+      <div class="story-frame constrained">
+        <cw-connection-wizard
+          .discovery=${null}
+          .localEndpoints=${[{ name: "Garden", url: "http://localhost:9000/v1", models: [] }]}
+        ></cw-connection-wizard>
+      </div>
+    </cw-story-host>`;
+  },
+  play: async ({ canvasElement }) => {
+    const wizard = canvasElement.querySelector("cw-connection-wizard")!;
+    await wizard.updateComplete;
+    const root = wizard.shadowRoot!;
+    findButton(root, "Garden").click();
+    await wizard.updateComplete;
+    expect(root.textContent).not.toContain("test connection");
+    findButton(root, "enter model ID").click();
+    await wizard.updateComplete;
+    const field = root.querySelector("cw-combobox")!;
+    await field.updateComplete;
+    const input = field.shadowRoot!.querySelector("input")!;
+    input.value = "orchard";
+    input.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+    await wizard.updateComplete;
+    findButton(root, "next").click();
+    await wizard.updateComplete;
+    const saved: string[] = [];
+    wizard.addEventListener("gc-profile-save", (e) => saved.push(e.detail.profile.model));
+    findButton(root, "save").click();
+    expect(saved).toEqual(["orchard"]);
+    expect(
+      canvasElement.querySelector("cw-story-host")!.llmConfigHost.discoverModels,
+    ).not.toHaveBeenCalled();
+  },
+};
+
 export const ModelsDiscovered: Story = {
   play: ({ canvasElement }) => openConnectionResult(canvasElement, "success"),
 };

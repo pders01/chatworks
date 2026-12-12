@@ -70,7 +70,7 @@ try {
   await writeFile(join(consumer.directory, "docs-example-paths.ts"), steps[3]);
   const choices = await readFile(join(root, "docs/site/src/content/docs/components.md"), "utf8");
   const examples = [...choices.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
-  for (const entry of ["catalog", "layout-preferences"]) {
+  for (const entry of ["catalog", "layout-preferences", "connection-wizard"]) {
     const example = examples.find((code) => code.includes(`"@jpahd/chatworks/${entry}"`));
     assert(example, `Missing ${entry} example`);
     await writeFile(join(consumer.directory, `docs-example-${entry}.ts`), example);

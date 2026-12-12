@@ -159,6 +159,15 @@ receives `{ profile, activate }` and decides whether to persist and activate
 it. This event can carry an API key: use a trusted container and don't log
 its detail. On `gc-profile-cancel`, dismiss the wizard without saving.
 
+For just the connection test, set `wizard.discovery` to an object with a
+`discoverModels` method. Leave it `undefined` to inherit the configuration
+host, or use `null` to disable discovery even inside a host. Without a
+client, users can pick catalog models or enter an ID without testing it.
+Replacing the profile starts a fresh draft. Changing the endpoint or backend
+clears the entered key; the wizard only falls back to the profile's key for
+the original endpoint and backend. The host must enforce that same boundary
+when deciding how to interpret an empty or masked key.
+
 - **Configuration.** `getConfig({})` returns effective values, defaults,
   descriptions and groups. Write overrides with `updateConfig({ key, value })`.
 - **Profiles.** `listProfiles({})` returns saved profiles and the active ID.

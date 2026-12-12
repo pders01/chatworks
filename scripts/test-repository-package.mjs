@@ -73,13 +73,17 @@ try {
     "utf8",
   );
   const browsing = [...conversations.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
-  assert.equal(browsing.length, 4, "Missing conversation examples");
+  assert.equal(browsing.length, 5, "Missing conversation examples");
   await writeFile(
     join(consumer.directory, "docs-example-sessions.ts"),
     browsing.slice(0, 2).join("\n"),
   );
   await writeFile(join(consumer.directory, "docs-example-transcript.ts"), browsing[2]);
-  await writeFile(join(consumer.directory, "docs-example-conversations.ts"), browsing.join("\n"));
+  await writeFile(join(consumer.directory, "docs-example-stream.ts"), browsing[3]);
+  await writeFile(
+    join(consumer.directory, "docs-example-conversations.ts"),
+    [...browsing.slice(0, 3), browsing[4]].join("\n"),
+  );
   const choices = await readFile(join(root, "docs/site/src/content/docs/components.md"), "utf8");
   const examples = [...choices.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
   for (const entry of ["catalog", "layout-preferences", "connection-wizard"]) {

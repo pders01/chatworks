@@ -114,6 +114,43 @@ property for the standard controls, or name just the ones you support:
 
 These are requests to the parent. The list never sends a message itself.
 
+## Render a streamed reply
+
+The [chunk helpers](/api/chunk/overview/) also work without a chat view.
+This independent example uses a short synthetic stream. For a live reply,
+use the async iterable returned by your chat host instead of `stream`.
+
+```ts
+import "@jpahd/chatworks/message-list";
+import { applyMessageChunk, chunk, type TurnPair } from "@jpahd/chatworks/chunk";
+import { MessageRole } from "@jpahd/chatworks/chat-types";
+
+const transcript = document.createElement("cw-message-list");
+transcript.actions = ["copy"];
+document.body.append(transcript);
+
+let pair: TurnPair = {
+  user: { id: "local-u", role: MessageRole.USER, content: "When should we plant?" },
+  assistant: { id: "local-a", role: MessageRole.ASSISTANT, content: "", streaming: true },
+};
+const stream = [
+  chunk.token("After the "), chunk.token("last frost."),
+  chunk.done({
+    sessionId: "beds", userMessageId: "u", assistantMessageId: "a",
+    tokenCountIn: 5, tokenCountOut: 5, model: "garden", error: "",
+  }),
+];
+for await (const part of stream) {
+  pair = applyMessageChunk(pair, part);
+  transcript.turns = [pair.user, pair.assistant];
+}
+```
+
+The helper returns a new pair when content changes. It doesn't start a
+request or know which session is visible. Stop applying chunks when the
+request is superseded. Handle transport errors separately from a terminal
+`done` chunk that reports an error.
+
 ## Keep a draft for each session
 
 Combine the sidebar and transcript examples above with a

@@ -82,6 +82,7 @@ test("a host-backed note moves with committed source without rewriting its ancho
     await panel.getByLabel("New annotation body").fill("A note on the original value.");
     await panel.getByRole("button", { name: "Save explanation", exact: true }).click();
     await expect(inline).toContainText("A note on the original value.");
+    await expect(inline.locator("button")).toHaveCount(0);
     const [created] = (await service.export(root)).annotations;
     expect(created.target).toMatchObject({ commit: original, path: originalPath, startLine: 2 });
 
@@ -110,15 +111,9 @@ async function mount(page: Page) {
   await page.evaluate(async () => {
     const entry = "/compiled-entry.js";
     await import(entry);
-    const client: AnnotationClient = {
+    const client: Pick<AnnotationClient, "list" | "create"> = {
       list: window.listFixtureAnnotations,
       create: window.createFixtureAnnotation,
-      update: async () => {
-        throw new Error("Update is not part of this fixture");
-      },
-      delete: async () => {
-        throw new Error("Delete is not part of this fixture");
-      },
     };
     const panel = document.createElement("source-annotation-panel");
     Object.assign(panel, {

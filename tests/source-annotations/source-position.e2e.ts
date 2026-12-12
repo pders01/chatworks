@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "playwright/test";
 import type {
+  AnnotationPanelClient,
   AnnotationSourcePosition,
   SourceAnnotationPanel,
 } from "@jpahd/chatworks/source-annotations";
@@ -11,10 +12,10 @@ const DRAFT = "Keep this explanation and its selected range while switching file
 type ScopeField = "client" | "scopeKey" | "path" | "ref" | "requestedRef";
 
 interface SourcePositionHarness {
-  panel: SourceAnnotationPanel;
-  primaryClient: SourceAnnotationPanel["client"];
-  makeClient(): SourceAnnotationPanel["client"];
-  makePanel(): SourceAnnotationPanel;
+  panel: SourceAnnotationPanel<AnnotationPanelClient>;
+  primaryClient: AnnotationPanelClient;
+  makeClient(): AnnotationPanelClient;
+  makePanel(): SourceAnnotationPanel<AnnotationPanelClient>;
   settle(): Promise<void>;
   saved?: AnnotationSourcePosition;
   lateRestore?: Promise<void>;
@@ -38,16 +39,20 @@ async function mount(page: Page): Promise<void> {
       const panelUrl = "/compiled-entry.js";
       await import(panelUrl);
       const requests: SourcePositionHarness["requests"] = [];
-      const makeClient = () =>
-        ({
-          async list(params: { ref: string }) {
-            requests.push({ method: "list", params });
-            return { repositoryId: "position-repo", ref: params.ref, items: [] };
-          },
-        }) as unknown as SourceAnnotationPanel["client"];
+      const makeClient = (): AnnotationPanelClient => ({
+        async list(params) {
+          requests.push({ method: "list", params: { ...params } });
+          return { repositoryId: "position-repo", ref: params.ref ?? ref, items: [] };
+        },
+        async create(params) {
+          requests.push({ method: "create", params: { ...params } });
+          throw new Error("Restoring a composer must not save its draft.");
+        },
+      });
       const primaryClient = makeClient();
       const makePanel = () => {
-        const panel = document.createElement("source-annotation-panel") as SourceAnnotationPanel;
+        const panel: SourceAnnotationPanel<AnnotationPanelClient> =
+          document.createElement("source-annotation-panel");
         Object.assign(panel, {
           client: primaryClient,
           scopeKey: "position-session",
@@ -82,7 +87,7 @@ async function mount(page: Page): Promise<void> {
         async settle() {
           const panel = window.sourcePositionHarness.panel;
           while (!(await panel.updateComplete)) {
-            /* Scope setup schedules another Lit update. */
+            /* Drain pending renders. */
           }
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         },

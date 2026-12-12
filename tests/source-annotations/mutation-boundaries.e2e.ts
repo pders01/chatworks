@@ -466,6 +466,40 @@ for (const sourceView of [false, true]) {
     }
   }
 
+  test(`${view}: write methods are optional and cannot be borrowed from an earlier client`, async ({
+    page,
+  }) => {
+    await mount(page, sourceView);
+    const panel = page.locator("source-annotation-panel");
+    await panel.evaluate(async (el) => {
+      const element = el as Panel;
+      const button = element.shadowRoot!.querySelector<HTMLButtonElement>(".danger")!;
+      const { list } = element.client;
+      Object.assign(element, { client: { list } });
+      button.click();
+      await element.updateComplete;
+    });
+    await expect(panel.getByText("Read only", { exact: true })).toBeVisible();
+    await expect(panel.locator("[data-annotation-id]")).toHaveCount(1);
+    if (sourceView) await panel.getByRole("button", { name: "Select line 1", exact: true }).click();
+    await expect(panel.locator("textarea, .actions, .selection-tools")).toHaveCount(0);
+    expect(await mutations(page)).toEqual([]);
+    await panel.evaluate((el) => {
+      const { list, update } = window.mutationBoundariesHarness.clients.a;
+      Object.assign(el, { client: { list, update } });
+    });
+    await expect(panel.locator("[data-annotation-id]")).toHaveCount(1);
+    await openDetails(page, sourceView);
+    await expect(panel.getByRole("button", { name: "Edit", exact: true })).toBeEnabled();
+    await expect(panel.locator(".danger, .create, .selection-tools")).toHaveCount(0);
+    await panel.getByRole("button", { name: "Resolve", exact: true }).click();
+    expect(await mutations(page)).toMatchObject([
+      { method: "update", params: { expectedRevision: 7, state: "resolved" } },
+    ]);
+    await finish(page, "update", annotation({ state: "resolved", revision: 8 }));
+    await expect(panel.getByRole("button", { name: "Reopen" })).toBeVisible();
+  });
+
   test(`${view}: synchronous read-only change rejects an old enabled mutation button`, async ({
     page,
   }) => {

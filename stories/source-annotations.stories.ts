@@ -10,7 +10,15 @@ import {
   REF,
 } from "../examples/source-annotations/memory-client.js";
 
-type State = "loaded" | "unbound" | "loading" | "empty" | "empty-file" | "error" | "read-only";
+type State =
+  | "list-only"
+  | "loaded"
+  | "unbound"
+  | "loading"
+  | "empty"
+  | "empty-file"
+  | "error"
+  | "read-only";
 type Args = { state: State };
 const meta = {
   title: "Repository/Experimental source reading/Source annotations",
@@ -22,7 +30,16 @@ const meta = {
       description: "Synthetic injected-client scenario, not a component property.",
       table: { category: "Fixture" },
       control: "select",
-      options: ["loaded", "unbound", "loading", "empty", "empty-file", "error", "read-only"],
+      options: [
+        "loaded",
+        "list-only",
+        "unbound",
+        "loading",
+        "empty",
+        "empty-file",
+        "error",
+        "read-only",
+      ],
     },
   },
   parameters: {
@@ -45,10 +62,16 @@ const meta = {
         <p>
           ${state === "unbound"
             ? "No annotation client bound: source remains readable, authoring is unavailable."
-            : "Synthetic immutable source and private reference notes. Select a line to inspect authoring."}
+            : state === "list-only"
+              ? "This client only lists notes. Filter them or inspect an original quote."
+              : "Synthetic immutable source and private reference notes. Select a line to inspect authoring."}
         </p>
         <source-annotation-panel
-          .client=${state === "unbound" ? undefined : client}
+          .client=${state === "unbound"
+            ? undefined
+            : state === "list-only"
+              ? { list: client.list.bind(client) }
+              : client}
           .scopeKey=${"story:synthetic-garden/account-a"}
           .path=${PATH}
           .ref=${REF}
@@ -127,6 +150,20 @@ export const Loading = stateStory("loading", "Loading annotations…");
 export const Empty = stateStory("empty", "No notes yet.");
 export const EmptyFile = stateStory("empty-file", "Empty file.");
 export const Error = stateStory("error", "Notes could not be loaded.");
+export const ListOnly: Story = {
+  args: { state: "list-only" },
+  play: async ({ canvasElement }) => {
+    const panel = canvasElement.querySelector("source-annotation-panel")!;
+    const root = panel.shadowRoot!;
+    await waitFor(() => expect(root.querySelectorAll(".virtual-annotation")).toHaveLength(2));
+    expect(root.textContent).toContain("Read only");
+    await userEvent.click(root.querySelector<HTMLButtonElement>('[aria-label="Select line 5"]')!);
+    await panel.updateComplete;
+    expect(root.querySelector(".selection-tools, textarea, .actions")).toBeNull();
+    await userEvent.selectOptions(root.querySelector<HTMLSelectElement>("select")!, "invariant");
+    await waitFor(() => expect(root.querySelectorAll(".virtual-annotation")).toHaveLength(1));
+  },
+};
 export const ReadOnly: Story = {
   args: { state: "read-only" },
   play: async ({ canvasElement }) => {

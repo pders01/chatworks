@@ -5,6 +5,7 @@
  */
 export { SourceAnnotationPanel } from "./source-annotation-panel.js";
 export type {
+  AnnotationPanelClient,
   AnnotationSourcePosition,
   SourceAnnotationsChangedDetail,
 } from "./source-annotation-panel.js";

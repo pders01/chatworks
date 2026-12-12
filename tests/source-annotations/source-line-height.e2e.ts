@@ -34,6 +34,9 @@ for (const highlighted of [false, true]) {
           : [],
         scopeKey: "line-metrics",
         client: {
+          async create() {
+            throw new Error("Measuring a composer must not submit it.");
+          },
           async list() {
             return {
               ref,

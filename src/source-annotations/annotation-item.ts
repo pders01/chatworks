@@ -39,7 +39,7 @@ export function originalQuote(quote?: { exact: string }) {
 export function annotationItem(
   { annotation, placement }: AnnotationCardItem,
   body: TemplateResult,
-  actions: TemplateResult,
+  actions: TemplateResult | typeof nothing,
 ) {
   return html`<article
     class="item ${annotation.state}"

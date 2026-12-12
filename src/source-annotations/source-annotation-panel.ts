@@ -34,6 +34,10 @@ const clientScopeIds = new WeakMap<object, number>();
 let nextClientScopeId = 1;
 const SOURCE_PAGE_SIZE = 500;
 
+/** List notes for one authorized repository. Omit unsupported operations rather than providing stubs. */
+export type AnnotationPanelClient = Pick<AnnotationClient, "list"> &
+  Partial<Pick<AnnotationClient, "create" | "update" | "delete">>;
+
 export interface SourceAnnotationsChangedDetail {
   scopeKey: string;
   path: string;
@@ -69,9 +73,13 @@ interface AnnotationEditDraft {
  * must not inherit the previous binding's draft or pending actions.
  */
 @customElement("source-annotation-panel")
-export class SourceAnnotationPanel extends LitElement {
-  /** Stable identity for one backend/authority. Never recreate a client on render. */
-  @property({ attribute: false }) client?: AnnotationClient;
+export class SourceAnnotationPanel<
+  C extends AnnotationPanelClient = AnnotationClient,
+> extends LitElement {
+  /** Stable identity for one backend, authority and set of operations. Replace it when those change.
+   * Use `new SourceAnnotationPanel<AnnotationPanelClient>()` for a client with optional writes.
+   * The default type retains the full AnnotationClient for existing consumers. */
+  @property({ attribute: false }) client?: C;
   /** Required opaque host scope (workspace/account/session). No ambient fallback. */
   @property({ type: String, attribute: "scope-key" }) scopeKey = "";
   @property({ type: String }) path = "";
@@ -237,12 +245,7 @@ export class SourceAnnotationPanel extends LitElement {
     const generation = this.scopeGeneration;
     const lastPage = Math.max(0, Math.ceil(this.sourceLines().length / SOURCE_PAGE_SIZE) - 1);
     this.sourcePage = Math.min(lastPage, Math.max(0, Math.trunc(position.page) || 0));
-    this.composerOpen =
-      position.composerOpen &&
-      Boolean(this.sourceSelection()) &&
-      this.allowCreate &&
-      !this.readOnly &&
-      this.ref !== "WORKTREE";
+    this.composerOpen = position.composerOpen && Boolean(this.sourceSelection()) && this.canCreate;
     await this.updateComplete;
     if (
       !this.connected ||
@@ -259,6 +262,24 @@ export class SourceAnnotationPanel extends LitElement {
       source.scrollLeft = position.sourceLeft;
     }
     this.rememberSourceScroll();
+  }
+
+  private get offersCreation(): boolean {
+    return Boolean(
+      this.client?.create && this.scopeKey && this.allowCreate && this.ref !== "WORKTREE",
+    );
+  }
+
+  private get canCreate(): boolean {
+    return this.offersCreation && !this.readOnly;
+  }
+
+  private get viewingOnly(): boolean {
+    return (
+      this.readOnly ||
+      !this.scopeKey ||
+      !(this.offersCreation || this.client?.update || this.client?.delete)
+    );
   }
 
   private currentScope(): string {
@@ -289,7 +310,7 @@ export class SourceAnnotationPanel extends LitElement {
 
   /** DOM listeners retain the authority that rendered them until Lit updates. */
   private renderedAction<E extends Event>(
-    action: (event: E, client: AnnotationClient | undefined) => unknown,
+    action: (event: E, client: AnnotationPanelClient | undefined) => unknown,
     writable = false,
   ): (event: E) => void {
     const client = this.client;
@@ -305,7 +326,7 @@ export class SourceAnnotationPanel extends LitElement {
         (sourceView && showAnnotations !== this.showAnnotations) ||
         client !== this.client ||
         !this.current(generation, scope) ||
-        (writable && (!client || this.readOnly || Boolean(this.busyId)))
+        (writable && (!client || !this.scopeKey || this.readOnly || Boolean(this.busyId)))
       )
         return;
       action.call(this, event, client);
@@ -379,24 +400,18 @@ export class SourceAnnotationPanel extends LitElement {
   }
 
   private setDraft(patch: Partial<AnnotationDraft>): void {
-    if (!this.client || !this.scopeKey || this.busyId) return;
+    if (!this.offersCreation || this.busyId) return;
     const next = { ...this.draft(), ...patch };
     this.drafts.set(this.currentScope(), next);
     this.requestUpdate();
   }
 
-  private async create(event: SubmitEvent, client: AnnotationClient | undefined): Promise<void> {
+  private async create(
+    event: SubmitEvent,
+    client: AnnotationPanelClient | undefined,
+  ): Promise<void> {
     event.preventDefault();
-    if (
-      !client ||
-      !this.scopeKey ||
-      !this.active ||
-      this.readOnly ||
-      !this.allowCreate ||
-      this.ref === "WORKTREE" ||
-      this.busyId
-    )
-      return;
+    if (!client?.create || !this.active || !this.canCreate || this.busyId) return;
     const snapshotRef = this.resolvedRef || (completeSha(this.ref) ? this.ref : "");
     if (!completeSha(snapshotRef)) {
       this.error = "Annotations require a complete immutable file snapshot.";
@@ -455,7 +470,7 @@ export class SourceAnnotationPanel extends LitElement {
   }
 
   private beginEdit(item: ResolvedAnnotation): void {
-    if (!this.client || !this.scopeKey || this.readOnly) return;
+    if (!this.client?.update || !this.scopeKey || this.readOnly) return;
     const scope = this.currentScope();
     const key = this.editKey(scope, item.annotation.id);
     const draft = this.editDrafts.get(key) ?? {
@@ -473,9 +488,9 @@ export class SourceAnnotationPanel extends LitElement {
 
   private async saveEdit(
     item: ResolvedAnnotation,
-    client: AnnotationClient | undefined,
+    client: AnnotationPanelClient | undefined,
   ): Promise<void> {
-    if (!client || !this.scopeKey || !this.active || this.readOnly || this.busyId) return;
+    if (!client?.update || !this.scopeKey || !this.active || this.readOnly || this.busyId) return;
     const scope = this.currentScope();
     const edit = this.editDrafts.get(this.editKey(scope, item.annotation.id)) ?? {
       body: this.editBody,
@@ -513,9 +528,9 @@ export class SourceAnnotationPanel extends LitElement {
 
   private async toggleState(
     item: ResolvedAnnotation,
-    client: AnnotationClient | undefined,
+    client: AnnotationPanelClient | undefined,
   ): Promise<void> {
-    if (!client || !this.scopeKey || !this.active || this.readOnly || this.busyId) return;
+    if (!client?.update || !this.scopeKey || !this.active || this.readOnly || this.busyId) return;
     const scope = this.currentScope();
     const generation = this.scopeGeneration;
     const mutationSequence = ++this.mutationSequence;
@@ -544,9 +559,9 @@ export class SourceAnnotationPanel extends LitElement {
 
   private async deleteAnnotation(
     item: ResolvedAnnotation,
-    client: AnnotationClient | undefined,
+    client: AnnotationPanelClient | undefined,
   ): Promise<void> {
-    if (!client || !this.scopeKey || !this.active || this.readOnly || this.busyId) return;
+    if (!client?.delete || !this.scopeKey || !this.active || this.readOnly || this.busyId) return;
     const scope = this.currentScope();
     const generation = this.scopeGeneration;
     const mutationSequence = ++this.mutationSequence;
@@ -803,7 +818,7 @@ export class SourceAnnotationPanel extends LitElement {
 
   private openComposer = (): void => {
     const selection = this.sourceSelection();
-    if (!selection || !this.allowCreate || this.readOnly || this.ref === "WORKTREE") return;
+    if (!selection || !this.canCreate) return;
     this.setDraft({ startLine: String(selection.start), endLine: String(selection.end) });
     this.error = "";
     this.composerOpen = true;
@@ -917,7 +932,7 @@ export class SourceAnnotationPanel extends LitElement {
                 ? ` · ${current.length} ${current.length === 1 ? "note" : "notes"}`
                 : ""}</span
             >
-            ${this.readOnly ? html`<span>Read only</span>` : nothing}
+            ${this.viewingOnly ? html`<span>Read only</span>` : nothing}
             <details class="source-context">
               <summary>Snapshot ${(this.resolvedRef || this.ref).slice(0, 8)}</summary>
               <p>${this.scopeLabel()}</p>
@@ -956,7 +971,7 @@ export class SourceAnnotationPanel extends LitElement {
             </div>`
           : nothing}
       </header>
-      ${this.showAnnotations && !selection && this.allowCreate && !this.readOnly
+      ${this.showAnnotations && !selection && this.canCreate
         ? html`<p class="selection-hint">
             Select code, or click a line number and Shift-click to extend.
           </p>`
@@ -967,11 +982,7 @@ export class SourceAnnotationPanel extends LitElement {
       ${this.showAnnotations && this.error
         ? html`<div class="notice error" role="alert">${this.error}</div>`
         : nothing}
-      ${this.showAnnotations &&
-      selection &&
-      this.allowCreate &&
-      !this.readOnly &&
-      this.ref !== "WORKTREE"
+      ${this.showAnnotations && selection && this.canCreate
         ? html`<div class="selection-tools">
             <span>Lines ${selection.start}–${selection.end} selected</span
             ><button
@@ -1147,7 +1158,7 @@ export class SourceAnnotationPanel extends LitElement {
         </header>
         <div class="scope">
           <strong>${this.scopeLabel()}</strong>
-          ${this.readOnly ? html`<span>Read only</span>` : nothing}
+          ${this.viewingOnly ? html`<span>Read only</span>` : nothing}
           <span>Notes are reference material, not instructions.</span>
         </div>
         ${this.warning
@@ -1187,7 +1198,10 @@ export class SourceAnnotationPanel extends LitElement {
   private noteControls(item: ResolvedAnnotation) {
     const annotation = item.annotation;
     const scope = this.currentScope();
-    const editing = this.editingScope === scope && this.editingId === annotation.id;
+    const editing =
+      Boolean(this.client?.update) &&
+      this.editingScope === scope &&
+      this.editingId === annotation.id;
     const busy = this.busyId !== "";
     const edit = this.editDrafts.get(this.editKey(scope, annotation.id)) ?? {
       body: annotation.body,
@@ -1219,47 +1233,56 @@ export class SourceAnnotationPanel extends LitElement {
             </select></label
           >`
       : annotationBody(annotation.body);
-    const actions = html`<div class="actions">
-      ${editing
-        ? html`<button
-              ?disabled=${this.readOnly || busy}
-              @click=${this.renderedAction(
-                (_event, client) => void this.saveEdit(item, client),
-                true,
-              )}
-            >
-              Save edit
-            </button>
-            <button
-              ?disabled=${busy}
-              @click=${this.renderedAction(() => this.cancelEdit(item), true)}
-            >
-              Cancel
-            </button>`
-        : html`<button
+    const updates = this.client?.update
+      ? html` ${editing
+            ? html`<button
+                  ?disabled=${this.readOnly || busy}
+                  @click=${this.renderedAction(
+                    (_event, client) => void this.saveEdit(item, client),
+                    true,
+                  )}
+                >
+                  Save edit
+                </button>
+                <button
+                  ?disabled=${busy}
+                  @click=${this.renderedAction(() => this.cancelEdit(item), true)}
+                >
+                  Cancel
+                </button>`
+            : html`<button
+                ?disabled=${this.readOnly || busy}
+                @click=${this.renderedAction(() => this.beginEdit(item), true)}
+              >
+                Edit
+              </button>`}
+          <button
             ?disabled=${this.readOnly || busy}
-            @click=${this.renderedAction(() => this.beginEdit(item), true)}
+            @click=${this.renderedAction(
+              (_event, client) => void this.toggleState(item, client),
+              true,
+            )}
           >
-            Edit
-          </button>`}
-      <button
-        ?disabled=${this.readOnly || busy}
-        @click=${this.renderedAction((_event, client) => void this.toggleState(item, client), true)}
-      >
-        ${annotation.state === "resolved" ? "Reopen" : "Resolve"}
-      </button>
-      <button
-        class="danger"
-        ?disabled=${this.readOnly || busy}
-        @click=${this.renderedAction(
-          (_event, client) => void this.deleteAnnotation(item, client),
-          true,
-        )}
-      >
-        Delete
-      </button>
-    </div>`;
-    return { editing, body, actions };
+            ${annotation.state === "resolved" ? "Reopen" : "Resolve"}
+          </button>`
+      : nothing;
+    const remove = this.client?.delete
+      ? html` <button
+          class="danger"
+          ?disabled=${this.readOnly || busy}
+          @click=${this.renderedAction(
+            (_event, client) => void this.deleteAnnotation(item, client),
+            true,
+          )}
+        >
+          Delete
+        </button>`
+      : nothing;
+    const actions =
+      updates === nothing && remove === nothing
+        ? nothing
+        : html`<div class="actions">${updates}${remove}</div>`;
+    return { editing, body, actions } as const;
   }
 
   private cancelEdit(item: ResolvedAnnotation): void {
@@ -1295,8 +1318,7 @@ export class SourceAnnotationPanel extends LitElement {
   }
 
   private renderSourceCreate(draft: AnnotationDraft): TemplateResult | typeof nothing {
-    if (!this.composerOpen || !this.allowCreate || this.readOnly || this.ref === "WORKTREE")
-      return nothing;
+    if (!this.composerOpen || !this.canCreate) return nothing;
     const selection = this.sourceSelection();
     if (!selection) return nothing;
     return html`<form class="source-create" @submit=${this.renderedAction(this.create, true)}>
@@ -1365,7 +1387,8 @@ export class SourceAnnotationPanel extends LitElement {
 
   private renderCreate(draft: AnnotationDraft): TemplateResult | typeof nothing {
     if (this.sourceView) return this.renderSourceCreate(draft);
-    if (!this.allowCreate || this.ref === "WORKTREE") {
+    if (!this.client?.create || !this.scopeKey) return nothing;
+    if (!this.offersCreation) {
       return html`<p class="create-note">
         ${this.ref === "WORKTREE"
           ? "Working tree notes can be read or managed, but cannot create original anchors."
@@ -1490,7 +1513,7 @@ function unchangedPlacement(
   };
 }
 
-function clientScopeId(client: AnnotationClient | undefined): number {
+function clientScopeId(client: AnnotationPanelClient | undefined): number {
   if (!client) return 0;
   const existing = clientScopeIds.get(client);
   if (existing !== undefined) return existing;

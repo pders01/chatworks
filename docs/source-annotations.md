@@ -1,43 +1,61 @@
 # Source annotations
 
 `@jpahd/chatworks/source-annotations` registers `<source-annotation-panel>` and
-exports `SourceAnnotationPanel`, `AnnotationSourcePosition` and
+exports `SourceAnnotationPanel`, `AnnotationPanelClient`, `AnnotationSourcePosition` and
 `SourceAnnotationsChangedDetail`. This experimental entry is absent from the
 default barrel. Its only annotation dependency is the **type-only**
 `@jpahd/source-annotations/contracts` entry, which declaration consumers must
 resolve. No Node service, RPC, network or browser storage is imported.
 
-Supply an `AnnotationClient` through a host-owned bridge or RPC implementation.
+Supply a client with a `list` method to browse notes. Add only the operations
+the panel should offer; a full `AnnotationClient` also works.
 git-chat does not currently provide annotation RPC. The UI neither selects a
 backend nor automatically uploads/synchronizes private notes.
 
 ```ts
-import "@jpahd/chatworks/source-annotations";
-import type { AnnotationClient } from "@jpahd/source-annotations/contracts";
+import {
+  SourceAnnotationPanel,
+  type AnnotationPanelClient,
+} from "@jpahd/chatworks/source-annotations";
 
 function mountNotes(
-  client: AnnotationClient,
+  client: AnnotationPanelClient,
+  scopeKey: string,
+  path: string,
   immutableCommit: string,
   sourceText: string,
   sourceLineCount: number,
 ) {
-  const panel = document.createElement("source-annotation-panel");
+  const panel = new SourceAnnotationPanel<AnnotationPanelClient>();
+  panel.client = client;
   Object.assign(panel, {
-    client,
-    scopeKey: "authority-and-workspace-id",
-    path: "src/example.ts",
+    scopeKey,
+    path,
     ref: immutableCommit,
-    requestedRef: "main",
     content: sourceText,
     maxLine: sourceLineCount,
     sourceView: true,
-    allowCreate: true,
+    allowCreate: false,
     active: true,
   });
   document.body.append(panel);
   return panel;
 }
 ```
+
+For a read-only viewer, pass an object with just `list` (for example,
+`{ list: service.list.bind(service) }`, created once per binding).
+A narrower TypeScript type does not remove methods from an object at runtime.
+
+- `create` and `allowCreate: true` together enable adding notes on complete
+  immutable source.
+- `update` enables editing, resolving and reopening.
+- `delete` enables deletion independently of the other methods.
+
+Missing methods omit their controls. To temporarily disable writes on a
+full client instead, set `readOnly`. The default constructor type and
+`document.createElement("source-annotation-panel")` retain the full
+`AnnotationClient` type for existing hosts.
 
 The host owns authentication, author attribution, repository selection, snapshot
 resolution, anchor matching and persistence. Never put credentials/private data in
@@ -64,10 +82,10 @@ Set object inputs as JavaScript properties, not serialized attributes.
 
 ### Bind the source
 
-- Set `client` (initially undefined) to a stable `AnnotationClient` with
-  list, create, update and delete operations. Replace it when the backend
-  or permissions change. Set `scopeKey` to an opaque workspace or session
-  identifier. The panel needs both before it can read or write notes.
+- Set `client` (initially undefined) to a stable `AnnotationPanelClient`.
+  Replace it when the backend, permissions or operations change. Set
+  `scopeKey` to an opaque workspace or session identifier. The panel
+  needs both before it can read or write notes.
 - Set `path` to the exact repository-relative path. Prefer the displayed
   commit ID for `ref`. It defaults to `HEAD`, which a list operation can
   resolve. Keep the original selector in `requestedRef`. You can't create
@@ -81,7 +99,8 @@ Set object inputs as JavaScript properties, not serialized attributes.
 
 - `active`, `readOnly` and `allowCreate` default to false. An inactive panel
   shows no controls and ignores late responses. Read-only mode preserves
-  drafts but blocks edits. Creation is separate from editing existing notes.
+  drafts but blocks writes. In notes-only mode you can still edit a local
+  draft when creation is configured.
 - `sourceView` defaults to false for a notes-only editor. Set it to true to
   display numbered source lines with inline notes. In that view, set
   `hidePath` to true to omit a duplicate heading, or `showAnnotations` to

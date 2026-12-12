@@ -1,15 +1,37 @@
 /**
- * Mount a registered view in `cw-workbench-view`. Set `registry` and `viewId` together.
+ * Mount a supplied renderer or a registered view in `cw-workbench-view`.
  *
  * @module workbench-view
  */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { asDisposable, type Disposable, type WorkbenchRegistry } from "../../lib/workbench.js";
+import type { WorkbenchRegistry, WorkbenchView } from "../../lib/workbench.js";
+import { asDisposable, type Disposable, type DisposableLike } from "../../lib/disposable.js";
+import { RegistryBinding } from "./registry-binding.js";
 import { browserStyles } from "../../styles.js";
 
+/** A caller-owned renderer. Use the signal to stop pending work. Return a cleanup
+ * function or disposable for resources that outlive the mount call. */
+export interface ViewRenderer {
+  id: string;
+  mount(surface: HTMLElement, signal: AbortSignal): DisposableLike | Promise<DisposableLike>;
+}
+
+interface Mount {
+  id: string;
+  registry?: WorkbenchRegistry;
+  view: ViewRenderer | WorkbenchView;
+  abort: AbortController;
+  disposable?: Disposable;
+}
+
+/** Owns one mount surface at a time. Replacing the binding or disconnecting retires
+ * it, including when async setup is still in flight. */
 @customElement("cw-workbench-view")
 export class CwWorkbenchView extends LitElement {
+  /** A direct renderer takes precedence over the registry. Null displays the empty
+   * state; undefined uses registry and viewId. Keep the same object to retain the surface. */
+  @property({ attribute: false }) view?: ViewRenderer | null;
   @property({ attribute: false }) registry?: WorkbenchRegistry;
   @property({ type: String, attribute: "view-id" }) viewId = "";
   @property({ type: String }) empty = "Select a view";
@@ -17,92 +39,93 @@ export class CwWorkbenchView extends LitElement {
   @state() private phase: "empty" | "mounting" | "ready" | "error" = "empty";
   @state() private error = "";
 
-  private mountedId = "";
-  private mountedRegistry?: WorkbenchRegistry;
-  private mountedDisposable?: Disposable;
-  private generation = 0;
-  private mountScheduled = false;
+  private active?: Mount;
+  private scheduled = false;
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.registry?.addEventListener("cw:workbench-change", this.onRegistryChange);
-    this.scheduleMount();
+  constructor() {
+    super();
+    new RegistryBinding(this, () => (this.view === undefined ? this.registry : undefined));
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.registry?.removeEventListener("cw:workbench-change", this.onRegistryChange);
     this.unmount();
   }
 
-  protected override updated(changed: Map<string, unknown>): void {
-    if (changed.has("registry")) {
-      const previous = changed.get("registry") as WorkbenchRegistry | undefined;
-      previous?.removeEventListener("cw:workbench-change", this.onRegistryChange);
-      this.registry?.addEventListener("cw:workbench-change", this.onRegistryChange);
-    }
-    if (changed.has("registry") || changed.has("viewId")) this.scheduleMount();
-  }
-
-  private scheduleMount(): void {
-    if (this.mountScheduled) return;
-    this.mountScheduled = true;
+  protected override updated(): void {
+    // Defer external code until after the update. A cleanup can itself navigate.
+    if (this.scheduled) return;
+    this.scheduled = true;
     queueMicrotask(() => {
-      this.mountScheduled = false;
+      this.scheduled = false;
       if (this.isConnected) void this.mountView();
     });
   }
 
-  private onRegistryChange = (event: Event): void => {
-    if (!this.viewId) return;
-    const detail = (event as CustomEvent<{ kind?: string; id?: string }>).detail;
-    const registrationChanged = detail.kind === "views" && detail.id === this.viewId;
-    const becameUnavailable = detail.kind === "context" && !this.registry?.view(this.viewId);
-    if (!registrationChanged && !becameUnavailable) return;
-    this.mountedId = "";
-    this.scheduleMount();
-  };
+  private current(mount: Mount): boolean {
+    if (!this.isConnected || this.active !== mount) return false;
+    if (mount.registry)
+      return (
+        this.view === undefined &&
+        this.registry === mount.registry &&
+        this.viewId === mount.id &&
+        mount.registry.view(mount.id) === mount.view
+      );
+    return this.view === mount.view;
+  }
+
+  private accept(mount: Mount): boolean {
+    if (this.current(mount)) return true;
+    // A result can settle after a property change but before Lit processes it.
+    // Do not mistake this retired mount for a live one if the caller switches back.
+    if (this.active === mount) this.unmount();
+    return false;
+  }
 
   private async mountView(): Promise<void> {
-    const registry = this.registry;
-    const id = this.viewId;
-    if (registry === this.mountedRegistry && id === this.mountedId) return;
+    if (this.active && this.current(this.active)) return;
     this.unmount();
+    if (!this.isConnected) return;
 
-    const container = this.renderRoot.querySelector<HTMLElement>(".mount");
-    if (!container || !registry || !id) {
+    const direct = this.view;
+    const registry = direct === undefined ? this.registry : undefined;
+    const id = direct?.id ?? this.viewId;
+    if (!direct && (!registry || !id)) {
       this.phase = "empty";
       return;
     }
-    const view = registry.view(id);
+    const registered = registry?.view(id);
+    const view = direct ?? registered;
     if (!view) {
-      this.phase = "error";
       this.error = `View is not available: ${id}`;
+      this.phase = "error";
       return;
     }
-
-    const generation = ++this.generation;
+    const mount: Mount = { id, view, registry, abort: new AbortController() };
+    this.active = mount;
     this.phase = "mounting";
     this.error = "";
-    this.mountedId = id;
-    this.mountedRegistry = registry;
-    const surface = document.createElement("div");
+    const surface = this.ownerDocument.createElement("div");
     surface.className = "surface";
     surface.setAttribute("part", "surface");
-    container.replaceChildren(surface);
+    this.renderRoot.querySelector(".mount")!.replaceChildren(surface);
     try {
-      const result = await view.mount(surface, registry.viewContext(id));
+      const result = await (direct
+        ? direct.mount(surface, mount.abort.signal)
+        : registered!.mount(surface, registry!.viewContext(id)));
       const disposable = asDisposable(result);
-      if (generation !== this.generation || !this.isConnected) {
-        disposable?.dispose();
+      if (!this.accept(mount)) {
+        this.release(disposable);
         return;
       }
-      this.mountedDisposable = disposable;
+      mount.disposable = disposable;
       this.phase = "ready";
     } catch (error) {
-      if (generation !== this.generation) return;
-      container.replaceChildren();
-      this.mountedId = "";
+      if (!this.accept(mount)) return;
+      // Retain the failed binding so unrelated renders cannot restart it.
+      surface.remove();
+      mount.abort.abort();
+      if (!this.accept(mount)) return;
       this.phase = "error";
       this.error = error instanceof Error ? error.message : String(error);
       this.dispatchEvent(
@@ -115,13 +138,21 @@ export class CwWorkbenchView extends LitElement {
     }
   }
 
+  private release(disposable?: Disposable): void {
+    try {
+      disposable?.dispose();
+    } catch {
+      // Best-effort cleanup, as in DisposableStore. Never strand the next view.
+    }
+  }
+
   private unmount(): void {
-    this.generation += 1;
-    this.mountedDisposable?.dispose();
-    this.mountedDisposable = undefined;
-    this.mountedId = "";
-    this.mountedRegistry = undefined;
-    this.renderRoot.querySelector<HTMLElement>(".mount")?.replaceChildren();
+    const mount = this.active;
+    if (!mount) return;
+    this.active = undefined;
+    mount.abort.abort();
+    this.release(mount.disposable);
+    this.renderRoot.querySelector(".mount")?.replaceChildren();
   }
 
   override render() {
@@ -140,10 +171,14 @@ export class CwWorkbenchView extends LitElement {
   static override styles = css`
     ${browserStyles}
     :host {
-      position: relative;
-      display: block;
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       min-width: 0;
       min-height: 0;
+    }
+    .mount,
+    .state {
+      grid-area: 1/1;
     }
     .mount,
     .surface {
@@ -153,9 +188,9 @@ export class CwWorkbenchView extends LitElement {
       min-height: 0;
     }
     .state {
-      position: absolute;
-      inset: 0;
       display: grid;
+      overflow: auto;
+      overflow-wrap: anywhere;
       place-items: center;
       padding: 1rem;
     }
@@ -163,6 +198,9 @@ export class CwWorkbenchView extends LitElement {
 }
 
 declare global {
+  interface HTMLElementEventMap {
+    "cw:view-error": CustomEvent<{ viewId: string; error: unknown }>;
+  }
   interface HTMLElementTagNameMap {
     "cw-workbench-view": CwWorkbenchView;
   }

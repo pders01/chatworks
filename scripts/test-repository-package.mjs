@@ -60,7 +60,7 @@ try {
   const workbenchExamples = [...workbench.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map(
     (match) => match[1],
   );
-  const workbenchControls = ["workbench-switcher", "command-palette"];
+  const workbenchControls = ["workbench-switcher", "command-palette", "workbench-view"];
   assert.equal(workbenchExamples.length, workbenchControls.length + 1);
   for (const [index, entry] of [...workbenchControls, "workbench"].entries())
     await writeFile(join(consumer.directory, `docs-example-${entry}.ts`), workbenchExamples[index]);
@@ -293,9 +293,12 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     assert(local.includes(join(library, "dist/components/workbench", entry + ".js")));
     for (const id of local)
       assert(
-        ["styles", "components/workbench/" + entry, "components/workbench/registry-binding"].some(
-          (path) => id === join(library, "dist", path + ".js"),
-        ),
+        [
+          "styles",
+          "components/workbench/" + entry,
+          "components/workbench/registry-binding",
+          ...(entry === "workbench-view" ? ["lib/disposable"] : []),
+        ].some((path) => id === join(library, "dist", path + ".js")),
         `Unexpected ${entry} dependency: ${id}`,
       );
   }

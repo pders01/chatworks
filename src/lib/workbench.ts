@@ -3,11 +3,8 @@
  *
  * @module workbench
  */
-export interface Disposable {
-  dispose(): void;
-}
-
-export type DisposableLike = Disposable | (() => void) | void;
+import { asDisposable, toDisposable, type Disposable, type DisposableLike } from "./disposable.js";
+export { asDisposable, toDisposable, type Disposable, type DisposableLike } from "./disposable.js";
 export type MaybePromise<T> = T | Promise<T>;
 export type WorkbenchContextValue = string | number | boolean | null | undefined;
 export type WorkbenchPredicate = (context: ReadonlyMap<string, WorkbenchContextValue>) => boolean;
@@ -489,23 +486,6 @@ export function customElementView(
       return () => element.remove();
     },
   };
-}
-
-export function toDisposable(dispose: () => void): Disposable {
-  let disposed = false;
-  return {
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      dispose();
-    },
-  };
-}
-
-export function asDisposable(value: DisposableLike): Disposable | undefined {
-  if (typeof value === "function") return toDisposable(value);
-  if (value && typeof value.dispose === "function") return value;
-  return undefined;
 }
 
 function track(subscriptions: Disposable[], disposable: Disposable): Disposable {

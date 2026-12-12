@@ -73,6 +73,43 @@ Closing via `close()`, Escape, the backdrop or the Close button emits
 `cw:palette-closed`. Closing does not cancel application work. Results
 from a previous opening, registration or registry do not control a new one.
 
+## Mount a renderer
+
+For a heading or a block of text, ordinary DOM updates are enough. Use
+`cw-workbench-view` when switching views also means setting up and
+tearing down listeners, a custom element or another renderer.
+
+```ts
+import "@jpahd/chatworks/workbench-view";
+
+const view = document.createElement("cw-workbench-view");
+view.view = {
+  id: "watering",
+  mount(surface, signal) {
+    const button = document.createElement("button");
+    button.textContent = "Mark as watered";
+    button.addEventListener("click", () => {
+      button.textContent = "Watered";
+      button.disabled = true;
+    }, { signal });
+    surface.append(button);
+  },
+};
+document.body.append(view);
+```
+
+The `view` object identifies a mount. Reuse it across unrelated updates.
+A **new object**, even with the same ID, gets a fresh surface. Assign `null`
+to clear the surface or `undefined` to use `registry` and `viewId`.
+
+The element aborts the signal and removes the old surface when the renderer
+changes or the element disconnects. For async setup, check the signal before
+publishing results outside the surface. You can also return a cleanup function
+or an object with `dispose()`, directly or through a promise. Late cleanup
+runs without affecting the replacement view. A current mount failure clears
+the surface and emits `cw:view-error` with `{ viewId, error }`. Replace the
+renderer to retry. Only supply trusted code.
+
 ## Register views and commands
 
 The host owns the shell and the capabilities. Extensions contribute views and

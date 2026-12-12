@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
-import { expect, fn, waitFor } from "storybook/test";
+import { expect, fn, userEvent, waitFor } from "storybook/test";
 import "@jpahd/chatworks/workbench-view";
 import { createWorkbenchFixture } from "./fixtures/workbench.js";
 
@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Registry-driven view mounting and disposal. The library supplies the mount surface, while the extension owns its content and cleanup.",
+          "Direct or registry-driven view mounting and disposal. The library supplies the mount surface, while the extension owns its content and cleanup.",
       },
     },
   },
@@ -53,6 +53,47 @@ const meta = {
 } satisfies Meta<Args>;
 export default meta;
 type Story = StoryObj<Args>;
+export const Direct: Story = {
+  render: () => html`<main class="story-frame constrained">
+    <h1>Watering schedule</h1>
+    <cw-workbench-view
+      .view=${{
+        id: "water",
+        mount(surface: HTMLElement, signal: AbortSignal) {
+          const button = document.createElement("button");
+          button.textContent = "Mark as watered";
+          button.addEventListener(
+            "click",
+            () => {
+              button.textContent = "Watered";
+              button.disabled = true;
+            },
+            { signal },
+          );
+          surface.append(button);
+        },
+      }}
+    ></cw-workbench-view>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const view = canvasElement.querySelector("cw-workbench-view")!;
+    await waitFor(() => expect(view.shadowRoot?.querySelector("button")).not.toBeNull());
+    const button = view.shadowRoot!.querySelector("button")!;
+    await userEvent.click(button);
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent("Watered");
+    view.view = {
+      id: "water",
+      mount(surface) {
+        surface.textContent = "No further watering today.";
+      },
+    };
+    await waitFor(() =>
+      expect(view.shadowRoot!.textContent).toContain("No further watering today."),
+    );
+    expect(button.isConnected).toBe(false);
+  },
+};
 export const Loaded: Story = {
   play: async ({ canvasElement }) => {
     const view = canvasElement.querySelector("cw-workbench-view")!;
@@ -62,7 +103,18 @@ export const Loaded: Story = {
     expect(view.shadowRoot!.textContent).not.toContain("Beds are ready");
   },
 };
-export const Unbound: Story = { args: { state: "unbound" } };
+export const Unbound: Story = {
+  args: { state: "unbound" },
+  play: async ({ canvasElement }) => {
+    const view = canvasElement.querySelector("cw-workbench-view")!;
+    await view.updateComplete;
+    const message = view.shadowRoot!.querySelector('[part="empty"]')!;
+    expect(message.getBoundingClientRect().height).toBeGreaterThan(32);
+    expect(view.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      message.getBoundingClientRect().height,
+    );
+  },
+};
 export const MissingView: Story = { args: { state: "missing" } };
 export const MountError: Story = {
   args: { state: "error" },

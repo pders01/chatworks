@@ -138,6 +138,32 @@ export const EditMessage: Story = {
   },
 };
 
+export const UnchangedEdit: Story = {
+  args: {
+    turns: [{ ...completedTurns[0], content: "  Morning\r\n  Evening\n" }, completedTurns[1]],
+  },
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector("cw-message-list")!;
+    const edits: string[] = [];
+    list.addEventListener("gc:edit-turn", (e) => edits.push(e.detail.text));
+    await list.updateComplete;
+    const root = list.shadowRoot!;
+    const edit = () =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Edit message and resend"]')!;
+    await userEvent.click(edit());
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".edit-actions .primary")!);
+    await list.updateComplete;
+    expect(edits).toEqual([]);
+    expect(root.activeElement).toBe(edit());
+    await userEvent.click(edit());
+    const input = root.querySelector("textarea")!;
+    expect(input.value).toBe("  Morning\n  Evening\n");
+    input.value = "  Morning\n  Afternoon\n";
+    await userEvent.keyboard("{Enter}");
+    expect(edits).toEqual(["Morning\n  Afternoon"]);
+  },
+};
+
 export const Streaming: Story = {
   args: {
     sending: true,

@@ -146,6 +146,8 @@ property for the standard controls, or name just the ones you support:
 
 - `"edit"` requests a replacement via `gc:edit-turn`. Its detail contains
   `text`, `replaceFromMessageId` and the user turn's array index, `sliceAt`.
+  Empty or unchanged edits return focus to Edit without resending. The
+  comparison ignores surrounding whitespace and normalizes line endings.
 - `"regenerate"` emits `gc:regenerate` for the latest completed pair.
   Edit and regenerate require a user turn followed by an assistant reply
   with persisted IDs (not prefixed with `local-`).

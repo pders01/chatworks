@@ -49,6 +49,25 @@ describe("cw-message-list chat-turn compatibility", () => {
     expect(editor?.getAttribute("aria-label")).toBe("Edit message");
   });
 
+  test("accepting an unchanged draft with surrounding whitespace never resends", async () => {
+    const list = new GcMessageList();
+    const edits: string[] = [];
+    list.addEventListener("gc:edit-turn", (e) => edits.push(e.detail.text));
+    document.body.append(list);
+    const root = list.shadowRoot!;
+    for (const content of ["  Keep indentation\n", "\t  literal  ", "first\r\nsecond", "  "]) {
+      list.turns = [{ ...completedPair[0], content }, completedPair[1]];
+      await list.updateComplete;
+      root.querySelector<HTMLButtonElement>('[aria-label="Edit message and resend"]')!.click();
+      await list.updateComplete;
+      root.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      await list.updateComplete;
+      expect(edits).toEqual([]);
+      expect(root.activeElement).toBe(root.querySelector('[aria-label="Edit message and resend"]'));
+      expect(list.turns[0].content).toBe(content);
+    }
+  });
+
   test("preserves the historical edit-turn event payload", async () => {
     const messages = new GcMessageList();
     messages.turns = completedPair;

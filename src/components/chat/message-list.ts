@@ -308,8 +308,10 @@ export class GcMessageList extends LitElement {
   }
 
   private commitEdit(turn: Turn, newText: string) {
-    const text = newText.trim();
-    const unchanged = !text || text === turn.content;
+    // Account for textarea line endings and the existing trimmed resend payload.
+    const normalize = (value: string) => value.trim().replace(/\r\n?/g, "\n");
+    const text = normalize(newText);
+    const unchanged = !text || text === normalize(turn.content);
     this.cancelEdit(unchanged);
     if (!unchanged)
       this.fire("gc:edit-turn", {

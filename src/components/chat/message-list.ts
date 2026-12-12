@@ -357,9 +357,6 @@ export class GcMessageList extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--space-2, 0.5rem);
-      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
-      border-radius: 0.75rem;
-      background: ButtonFace;
     }
     .edit-input {
       width: 100%;
@@ -375,10 +372,6 @@ export class GcMessageList extends LitElement {
       flex-wrap: wrap;
       gap: 4px;
       justify-content: flex-end;
-    }
-    /* Scrollbar */
-    .messages::-webkit-scrollbar {
-      width: 8px;
     }
     /* Focus */
     :focus-visible {

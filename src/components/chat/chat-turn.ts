@@ -179,17 +179,12 @@ export class CwChatTurn extends LitElement {
     }
     .turn-model {
       color: var(--_cw-muted);
-      font-size: 0.875rem;
+      font-size: 0.875em;
       font-weight: 400;
     }
     .turn-model::before {
       content: "·";
       margin-right: var(--space-2, 0.5rem);
-    }
-    .turn.user .body {
-      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
-      border-radius: 0.75rem;
-      background: ButtonFace;
     }
     .body {
       white-space: pre-wrap;
@@ -237,22 +232,7 @@ export class CwChatTurn extends LitElement {
       overflow: hidden;
     }
     .body.md .diff-block > summary {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2, 0.5rem);
-      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-      cursor: pointer;
-      user-select: none;
-      list-style: none;
-    }
-    .body.md .diff-block > summary::-webkit-details-marker {
-      display: none;
-    }
-    .body.md .diff-block > summary::before {
-      content: "▶";
-    }
-    .body.md .diff-block[open] > summary::before {
-      transform: rotate(90deg);
+      padding-block: var(--space-1, 0.25rem);
     }
     .body.md .diff-block > pre,
     .body.md .diff-block > .shiki {
@@ -296,7 +276,7 @@ export class CwChatTurn extends LitElement {
     .token-info {
       margin-top: var(--space-2, 0.5rem);
       color: var(--_cw-muted);
-      font-size: 0.875rem;
+      font-size: 0.875em;
     }
     .turn-attachments {
       display: flex;

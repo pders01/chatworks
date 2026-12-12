@@ -89,10 +89,6 @@ export class CwMessageInput extends LitElement {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2, 0.5rem);
-      padding: var(--space-3, 0.75rem);
-      border: 1px solid var(--_cw-border);
-      border-radius: 0.75rem;
-      background: Canvas;
     }
     div {
       display: flex;
@@ -102,7 +98,7 @@ export class CwMessageInput extends LitElement {
     }
     span {
       color: var(--_cw-muted);
-      font-size: 0.875rem;
+      font-size: 0.875em;
     }
   `;
 }

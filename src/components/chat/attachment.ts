@@ -92,8 +92,6 @@ export class CwAttachment extends LitElement {
       max-width: 100%;
       align-items: center;
       border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
-      background: ButtonFace;
     }
     .attachment-chip.is-image {
       width: 3.5rem;
@@ -123,7 +121,7 @@ export class CwAttachment extends LitElement {
       white-space: nowrap;
     }
     .attachment-size {
-      font-size: 0.8125rem;
+      font-size: 0.875em;
     }
     .attachment-remove {
       display: inline-flex;
@@ -145,6 +143,7 @@ export class CwAttachment extends LitElement {
       position: absolute;
       top: 0.125rem;
       right: 0.125rem;
+      color: CanvasText;
       background: Canvas;
     }
   `;

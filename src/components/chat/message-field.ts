@@ -52,7 +52,10 @@ export function syncMessageHeight(root: ParentNode) {
   const area = root.querySelector("textarea");
   if (!area) return;
   area.style.height = "auto";
-  if (area.value) area.style.height = Math.min(area.scrollHeight, window.innerHeight * 0.4) + "px";
+  if (area.value) {
+    // scrollHeight excludes the native border. CSS caps the resulting box.
+    area.style.height = area.scrollHeight + (area.offsetHeight - area.clientHeight) + "px";
+  }
 }
 
 export function sendButton(disabled: boolean) {
@@ -87,9 +90,6 @@ export const messageFieldStyles = css`
     min-height: 2.5rem;
     max-height: 40vh;
     overflow-y: auto;
-    border: 0;
-    color: inherit;
-    background: transparent;
     field-sizing: content;
   }
   .send {
@@ -99,16 +99,6 @@ export const messageFieldStyles = css`
     width: 2.25rem;
     height: 2.25rem;
     padding: 0;
-    border-color: Highlight;
-    color: HighlightText;
-    background: Highlight;
-    cursor: pointer;
     flex-shrink: 0;
-  }
-  .send:disabled {
-    border-color: var(--_cw-border);
-    color: var(--_cw-muted);
-    background: ButtonFace;
-    cursor: not-allowed;
   }
 `;

@@ -319,11 +319,6 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     .new {
       margin: var(--space-4, 1rem) var(--space-4, 1rem) var(--space-3, 0.75rem);
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-      border-color: Highlight;
-      color: HighlightText;
-      background: Highlight;
-      font-weight: 600;
-      cursor: pointer;
       text-align: left;
       display: flex;
       align-items: center;
@@ -341,7 +336,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     .sidebar-label {
       padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
       color: var(--_cw-muted);
-      font-size: 0.875rem;
+      font-size: 0.875em;
       font-weight: 600;
     }
     .sessions {
@@ -363,18 +358,18 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
       width: 100%;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       border: 1px solid transparent;
-      border-radius: 0.375rem;
       color: inherit;
       background: transparent;
       text-align: left;
       cursor: pointer;
     }
     .sess:hover {
-      background: ButtonFace;
+      background: color-mix(in srgb, currentColor 8%, transparent);
     }
     .sess.selected {
-      color: HighlightText;
-      background: Highlight;
+      border-inline-start-color: currentColor;
+      font-weight: 600;
+      background: color-mix(in srgb, currentColor 10%, transparent);
     }
     .sess-row {
       display: flex;
@@ -411,7 +406,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     .sess-meta {
       flex-shrink: 0;
       color: var(--_cw-muted);
-      font-size: 0.8125rem;
+      font-size: 0.875em;
     }
     .sess.selected .sess-meta {
       color: inherit;
@@ -433,11 +428,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     }
     .sess-pin:hover,
     .sess-delete:hover {
-      background: ButtonFace;
-    }
-    /* Scrollbar */
-    .sessions::-webkit-scrollbar {
-      width: 8px;
+      background: color-mix(in srgb, currentColor 8%, transparent);
     }
     /* Focus */
     :focus-visible {

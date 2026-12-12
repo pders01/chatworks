@@ -64,34 +64,13 @@ export class CwThinkingDisclosure extends LitElement {
       min-width: 0;
       margin: var(--space-2, 0.5rem) 0;
     }
-    .thinking-block {
-      border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
-      overflow: hidden;
-    }
     .thinking-head {
-      display: flex;
-      width: 100%;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 4px 8px;
-      cursor: pointer;
-      text-align: left;
-      list-style: none;
+      padding-block: var(--space-1, 0.25rem);
     }
-    .thinking-head::-webkit-details-marker {
+    /* The native summary marker indicates state. Keep the optional part
+       available to hosts that replace it. */
+    .thinking-caret {
       display: none;
-    }
-    .thinking-label {
-      flex: 1;
-    }
-    .thinking-block.is-streaming .thinking-label::after {
-      content: "";
-      display: inline-block;
-      width: 6px;
-      height: 6px;
-      margin-left: 0.4rem;
-      vertical-align: middle;
     }
     .thinking-body {
       margin: 0;

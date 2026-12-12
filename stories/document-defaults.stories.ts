@@ -61,6 +61,11 @@ const meta = {
       expect(style.colorScheme).toBe(doc.colorScheme);
       expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     }
+    for (const turn of main.querySelectorAll("cw-chat-turn")) {
+      const body = getComputedStyle(turn.shadowRoot!.querySelector('[part~="body"]')!);
+      expect(body.color).toBe(doc.color);
+      expect(body.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    }
     const field = getComputedStyle(input.shadowRoot!.querySelector("textarea")!);
     expect(field.fontFamily).toBe(doc.fontFamily);
     expect(field.fontSize).toBe(doc.fontSize);

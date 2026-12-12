@@ -111,12 +111,18 @@ ${toolEvent.content}</pre
       display: flex;
       align-items: center;
       gap: var(--space-2, 0.5rem);
-      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+      padding: var(--space-1, 0.25rem) 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
       cursor: pointer;
       text-align: left;
     }
     .tool-event-head[disabled] {
       cursor: default;
+    }
+    .tool-event-head:hover:not(:disabled) .tool-name {
+      text-decoration: underline;
     }
     .tool-dot {
       display: inline-flex;

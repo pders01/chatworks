@@ -1397,28 +1397,17 @@ export class GcComposer extends LitElement {
       padding: var(--space-3, 0.75rem) var(--space-7, 2rem) var(--space-5, 1.25rem);
       position: relative;
     }
-    .composer::before {
-      content: none;
-    }
     :host([compact]) .composer {
       padding: var(--space-2, 0.5rem) var(--space-4, 1rem) var(--space-3, 0.75rem);
-    }
-    :host([compact]) .composer::before {
-      top: -12px;
-      height: 12px;
     }
     .composer-inner {
       position: relative;
       max-width: var(--content-max-width, 52rem);
       margin: 0 auto;
       box-sizing: border-box;
-      padding: var(--space-3, 0.75rem);
       display: flex;
       flex-direction: column;
       gap: var(--space-2, 0.5rem);
-      border: 1px solid var(--_cw-border);
-      border-radius: 0.75rem;
-      background: Canvas;
     }
     :host([unfocused]) .composer-inner {
       max-width: 1000px;
@@ -1448,9 +1437,8 @@ export class GcComposer extends LitElement {
       margin: 0 0 var(--space-2, 0.5rem);
       padding: var(--space-1, 0.25rem);
       border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
+      color: CanvasText;
       background: Canvas;
-      box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, CanvasText 16%, transparent);
       list-style: none;
     }
     .slash-list:focus-visible,
@@ -1467,8 +1455,6 @@ export class GcComposer extends LitElement {
       min-height: 18rem;
       overflow: hidden;
       border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
-      background: Canvas;
     }
     .mention-picker.with-preview {
       height: clamp(16rem, 34vh, 22rem);
@@ -1555,7 +1541,6 @@ export class GcComposer extends LitElement {
       width: 100%;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       border: 1px solid transparent;
-      border-radius: 0.375rem;
       color: inherit;
       background: transparent;
       text-align: left;
@@ -1575,7 +1560,6 @@ export class GcComposer extends LitElement {
       min-height: 2.5rem;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       border: 1px solid transparent;
-      border-radius: 0.375rem;
       color: inherit;
       background: transparent;
       text-align: left;
@@ -1735,10 +1719,6 @@ export class GcComposer extends LitElement {
       width: 2.25rem;
       height: 2.25rem;
       padding: 0;
-      border-color: transparent;
-      color: inherit;
-      background: transparent;
-      cursor: pointer;
       flex-shrink: 0;
       margin-left: auto;
     }
@@ -1757,7 +1737,7 @@ export class GcComposer extends LitElement {
     }
     .composer-hint {
       color: var(--_cw-muted);
-      font-size: 0.875rem;
+      font-size: 0.875em;
     }
     .stop {
       display: flex;
@@ -1766,9 +1746,6 @@ export class GcComposer extends LitElement {
       padding: 0.25rem 0.7rem;
       cursor: pointer;
       flex-shrink: 0;
-    }
-    textarea::-webkit-scrollbar {
-      width: 8px;
     }
     :focus-visible {
       outline: 2px solid currentColor;

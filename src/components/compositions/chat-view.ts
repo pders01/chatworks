@@ -1424,7 +1424,6 @@ export class GcChatView extends LitElement {
       min-height: 0;
       overflow: hidden;
       border-inline-end: 1px solid var(--_cw-border);
-      background: Canvas;
     }
     .sidebar cw-session-sidebar {
       display: flex;
@@ -1438,10 +1437,10 @@ export class GcChatView extends LitElement {
       min-height: 0;
       min-width: 0;
       position: relative;
-      background: Canvas;
     }
     .pane-hd {
       display: flex;
+      gap: var(--space-1, 0.25rem);
       min-height: 3rem;
       align-items: center;
       justify-content: flex-end;
@@ -1449,26 +1448,10 @@ export class GcChatView extends LitElement {
       border-block-end: 1px solid var(--_cw-border);
       flex-shrink: 0;
     }
-    .export-btn {
-      padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
-      border-color: transparent;
-      color: inherit;
-      background: transparent;
-      cursor: pointer;
-    }
     .focus-btn {
       display: flex;
       align-items: center;
       gap: var(--space-1, 0.25rem);
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      border-color: transparent;
-      color: inherit;
-      background: transparent;
-      cursor: pointer;
-    }
-    .export-btn:hover,
-    .focus-btn:hover {
-      background: ButtonFace;
     }
     .session-tokens {
       margin-right: auto;
@@ -1523,7 +1506,7 @@ export class GcChatView extends LitElement {
       align-items: center;
       gap: var(--space-1, 0.25rem);
       color: var(--_cw-muted);
-      font-size: 0.875rem;
+      font-size: 0.875em;
       margin: 0 auto var(--space-1, 0.25rem);
       padding: 0 var(--space-7, 2rem);
       min-inline-size: 0;
@@ -1542,7 +1525,7 @@ export class GcChatView extends LitElement {
     }
     .empty-title {
       margin-bottom: var(--space-2, 0.5rem);
-      font-size: 1.25rem;
+      font-size: 1.25em;
       font-weight: 650;
     }
     .empty-sub {
@@ -1613,6 +1596,8 @@ export class GcChatView extends LitElement {
         visibility: visible;
         display: flex;
         z-index: 2;
+        color: CanvasText;
+        background: Canvas;
         justify-self: start;
         inline-size: min(17.5rem, calc(100% - 2rem));
       }

@@ -169,7 +169,7 @@ export class GcChatDashboard extends LitElement {
     }
     .empty-title {
       margin-bottom: var(--space-2, 0.5rem);
-      font-size: 1.25rem;
+      font-size: 1.25em;
       font-weight: 650;
     }
     .empty-sub {
@@ -191,7 +191,6 @@ export class GcChatDashboard extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--space-1, 0.25rem);
-      border-radius: 0.5rem;
       text-align: left;
     }
     .example-head {

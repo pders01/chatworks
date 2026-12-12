@@ -174,7 +174,6 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
             @click=${(event: Event) => {
               if (current(event) && this.allows("new")) this.fire("gc:new-chat", {});
             }}
-            aria-label="New chat (${navigator.platform.includes("Mac") ? "⌘" : "Ctrl+"}K)"
           >
             <span class="plus" part="plus" aria-hidden="true">+</span> New chat
           </button>`
@@ -215,7 +214,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
   }
 
   private renderSession(session: S, current: (event: Event) => boolean) {
-    const { id, title, pinned } = session;
+    const { id, title, pinned, messageCount } = session;
     const selected = id === this.selected;
     const confirming = this.confirmingDeleteSession === id;
     const canRename = this.allows("rename");
@@ -268,12 +267,11 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
                 }
               }}
               title=${canRename ? "Double-click or F2 to rename" : nothing}
+              aria-label="${title} ${messageCount} ${messageCount === 1 ? "message" : "messages"}"
               aria-current=${selected ? "true" : "false"}
             >
               <span class="sess-title" part="sess-title">${title}</span>
-              <span class="sess-meta" part="sess-meta" aria-label="${session.messageCount} messages"
-                >${session.messageCount}</span
-              >
+              <span class="sess-meta" part="sess-meta">${messageCount}</span>
             </button>`}
         ${this.allows("pin")
           ? html`<button

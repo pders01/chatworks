@@ -13,6 +13,31 @@ function sidebar() {
   return box;
 }
 
+test("New chat uses its own text and rows announce singular and plural message counts", async () => {
+  const box = sidebar();
+  box.sessions = [0, 1, 2].map((n) => ({
+    id: String(n),
+    title: "Count",
+    messageCount: n,
+    pinned: false,
+  }));
+  await box.updateComplete;
+  const root = box.shadowRoot!;
+  const create = root.querySelector(".new")!;
+  expect(create.hasAttribute("aria-label")).toBe(false);
+  expect(create.textContent).toContain("New chat");
+  expect([...root.querySelectorAll(".sess")].map((row) => row.getAttribute("aria-label"))).toEqual([
+    "Count 0 messages",
+    "Count 1 message",
+    "Count 2 messages",
+  ]);
+  expect([...root.querySelectorAll(".sess-meta")].map((n) => n.textContent)).toEqual([
+    "0",
+    "1",
+    "2",
+  ]);
+});
+
 test("navigation needs only summaries and the host acknowledges selection", async () => {
   const box = sidebar();
   box.actions = [];

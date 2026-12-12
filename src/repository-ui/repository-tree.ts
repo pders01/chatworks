@@ -39,11 +39,17 @@ type Branch = {
 };
 type Context = { sequence: number; client: RepositoryTreeClient; scope: RepositoryScope };
 
-/** Lazy native disclosure/list composition, deliberately NOT an ARIA tree widget. */
+/**
+ * Lazy native disclosure/list composition, deliberately NOT an ARIA tree widget.
+ * The `header` slot replaces Files, Refresh listing and the repository and revision label.
+ */
 @customElement("cw-repository-tree")
 export class CwRepositoryTree extends LitElement {
   @property({ attribute: false }) client?: RepositoryTreeClient;
   @property({ attribute: false }) scope?: RepositoryScope;
+  /** Set false to omit both the default and slotted header. Listings and recovery stay visible. */
+  @property({ attribute: false }) showHeader = true;
+
   private root = this.makeRoot();
   private context?: Context;
   private sequence = 0;
@@ -176,7 +182,9 @@ export class CwRepositoryTree extends LitElement {
     return html`${branch.status === "loading" ? html`<p role="status">Loading…</p>` : nothing}
     ${branch.status === "error"
       ? html`<p role="alert">${branch.error}</p>
-          <button type="button" @click=${() => this.load(branch, context)}>Retry listing</button>`
+          <button part="retry" type="button" @click=${() => this.load(branch, context)}>
+            Retry listing
+          </button>`
       : nothing}
     ${branch.notice ? html`<p part="notice">${branch.notice}</p>` : nothing}
     ${branch.status === "ready" && !branch.children.length && !branch.notice
@@ -227,21 +235,32 @@ export class CwRepositoryTree extends LitElement {
     </ul>`;
   }
 
+  private refreshFromHeader(event: Event, context?: Context): void {
+    if (!context || !this.current(context) || !this.showHeader) return;
+    // A slotted header suppresses the fallback without detaching its button.
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="header"]');
+    if (slot?.contains(event.currentTarget as Node) && !slot.assignedElements().length)
+      this.refresh();
+  }
+
   override render() {
     const context = this.context;
     return html`<nav part="tree" aria-label="Repository files">
-      <header>
-        <strong>Files</strong
-        ><button
-          type="button"
-          @click=${() => {
-            if (context && this.current(context)) this.refresh();
-          }}
-        >
-          Refresh listing
-        </button>
-      </header>
-      <small>${this.scope?.repositoryId} · ${this.scope?.ref}</small>
+      ${this.showHeader
+        ? html`<slot name="header">
+            <header part="header">
+              <strong part="heading">Files</strong>
+              <button
+                type="button"
+                part="refresh"
+                @click=${(event: Event) => this.refreshFromHeader(event, context)}
+              >
+                Refresh listing
+              </button>
+            </header>
+            <small part="scope">${this.scope?.repositoryId} · ${this.scope?.ref}</small>
+          </slot>`
+        : nothing}
       ${context
         ? html`${this.status(this.root, context)}${this.renderChildren(this.root, context)}`
         : html`<p>Choose a repository snapshot.</p>`}

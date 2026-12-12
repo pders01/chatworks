@@ -63,6 +63,7 @@ picker.addEventListener("cw:file-open", (event) => {
 const tree = new CwRepositoryTree();
 tree.client = children;
 tree.scope = scope;
+tree.showHeader = false;
 const view = new CwSourcePreview();
 view.controller = controller;
 const actions: readonly SourcePreviewAction[] = ["close", "refresh", "copy"];

@@ -66,6 +66,36 @@ export const Loaded: Story = {
     expect(intent.mock.calls[0][0].detail).toEqual({ ...scope, path: "src/plant.ts" });
   },
 };
+export const CustomHeader: Story = {
+  parameters: { controls: { disable: true } },
+  render: () => html`<main class="story-frame constrained">
+    <cw-repository-tree .scope=${scope} .client=${treeClient("loaded")}>
+      <div slot="header">
+        <h1>Project files</h1>
+        <button
+          type="button"
+          @click=${(event: Event) =>
+            (event.currentTarget as HTMLElement).closest("cw-repository-tree")!.refresh()}
+        >
+          Reload
+        </button>
+      </div>
+    </cw-repository-tree>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const tree = canvasElement.querySelector("cw-repository-tree")!;
+    const root = tree.shadowRoot!;
+    await waitFor(() => expect(root.querySelector("summary")).not.toBeNull());
+    // Fallback content remains in the shadow DOM but has no rendered box.
+    expect(root.querySelector('[part="refresh"]')!.checkVisibility()).toBe(false);
+    expect(tree.querySelector("button")!.checkVisibility()).toBe(true);
+    await userEvent.click(root.querySelector("summary")!);
+    await waitFor(() => expect(root.textContent).toContain("plant.ts"));
+    await userEvent.click(tree.querySelector("button")!);
+    await waitFor(() => expect(root.textContent).not.toContain("plant.ts"));
+    expect(root.textContent).toContain("README.md");
+  },
+};
 export const Unbound = stateStory("unbound", "Choose a repository snapshot.");
 export const Loading = stateStory("loading", "Loading…");
 export const Empty = stateStory("empty", "Empty directory.");

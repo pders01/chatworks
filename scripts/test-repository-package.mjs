@@ -55,7 +55,7 @@ try {
       await writeFile(join(consumer.directory, `docs-example-${exampleCount++}.ts`), code);
     }
   }
-  assert.equal(exampleCount, 6, "Missing complete consumer API examples");
+  assert.equal(exampleCount, 7, "Missing complete consumer API examples");
   const workbench = await readFile(join(library, "docs/workbench.md"), "utf8");
   const workbenchExamples = [...workbench.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map(
     (match) => match[1],
@@ -160,7 +160,7 @@ void (undefined as ChatHost|undefined); void (undefined as AnnotationClient|unde
     "tsconfig.json",
   ]);
   console.log(
-    "Packed guide allowlist, six guide examples, chat turn, message input and composer tutorials passed",
+    "Packed guide allowlist, seven guide examples, chat turn, message input and composer tutorials passed",
   );
   const fixtureRequire = createRequire(join(consumer.directory, "package.json"));
   const libraryRequire = createRequire(

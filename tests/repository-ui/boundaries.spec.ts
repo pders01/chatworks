@@ -128,6 +128,83 @@ for (const key of ["Delete", "Enter"] as const) {
   });
 }
 
+test("tree header replacement preserves disclosures and disables the old refresh control", async ({
+  page,
+}) => {
+  const tree = page.locator("cw-repository-tree");
+  const refresh = tree.getByRole("button", { name: "Refresh listing" });
+  const child = tree.getByRole("button", { name: "index.ts" });
+  await expect(refresh).toBeVisible();
+  for (const part of ["header", "heading", "scope", "refresh"]) {
+    await expect(tree.locator(`[part~="${part}"]`)).toBeVisible();
+  }
+  await tree.locator("summary").first().press("Enter");
+  await expect(child).toBeVisible();
+  await page.evaluate(async () => {
+    const { tree } = (window as any).fixture;
+    const fallback = tree.shadowRoot.querySelector("header button");
+    const reload = document.createElement("button");
+    reload.slot = "header";
+    reload.textContent = "Reload files";
+    reload.onclick = () => tree.refresh();
+    tree.append(reload);
+    fallback.click();
+    tree.showHeader = false;
+    await tree.updateComplete;
+    tree.showHeader = true;
+    await tree.updateComplete;
+    fallback.click();
+  });
+  const reload = tree.getByRole("button", { name: "Reload files" });
+  await expect(reload).toBeVisible();
+  await expect(refresh).toHaveCount(0);
+  await expect(child).toBeVisible();
+  await reload.press("Space");
+  await expect(child).toHaveCount(0);
+  await expect(tree.getByRole("button", { name: "README.md" })).toBeVisible();
+  await tree.locator("summary").first().press("Space");
+  await expect(child).toBeVisible();
+  await page.evaluate(() => {
+    const { tree } = (window as any).fixture;
+    const fallback = tree.shadowRoot.querySelector("header button");
+    tree.replaceChildren();
+    tree.showHeader = false;
+    fallback.click();
+  });
+  await expect(refresh).toHaveCount(0);
+  await expect(child).toBeVisible();
+  await expect(tree.getByRole("navigation", { name: "Repository files" })).toBeVisible();
+  await page.evaluate(() => {
+    (window as any).fixture.tree.showHeader = true;
+  });
+  await expect(refresh).toBeVisible();
+});
+
+test("tree listing feedback and retry work without a header", async ({ page }) => {
+  const tree = page.locator("cw-repository-tree");
+  await page.evaluate(() => {
+    const { tree } = (window as any).fixture;
+    tree.showHeader = false;
+    let first = true;
+    tree.client = {
+      async children({ ref }: { ref: string }) {
+        if (first) {
+          first = false;
+          throw new Error("Listing unavailable");
+        }
+        return { ref, entries: [], truncated: true, incomplete: true };
+      },
+    };
+  });
+  await expect(tree.getByRole("alert")).toContainText("Listing unavailable");
+  await expect(tree.getByRole("button")).toHaveCount(1);
+  await expect(tree.locator('[part="retry"]')).toBeVisible();
+  await tree.getByRole("button", { name: "Retry listing" }).press("Enter");
+  await expect(tree.locator('[part="notice"]')).toContainText("listing truncated");
+  await expect(tree.locator('[part="notice"]')).toContainText("may be incomplete");
+  await expect(tree.getByRole("button")).toHaveCount(0);
+});
+
 test("tree refresh cannot read a replacement scope or client before it renders", async ({
   page,
 }) => {

@@ -187,6 +187,32 @@ Set `client` and `scope`; call `refresh()` explicitly. Native nested
 `role=tree` implementation. File activation emits `cw:file-open`, without routing,
 preview reads or tab changes.
 
+The default header shows Files, Refresh listing, the repository ID and
+revision. Replace all three with your own markup in the `header` slot:
+
+```html
+<cw-repository-tree>
+  <div slot="header">
+    <h2>Project files</h2>
+    <button type="button">Reload</button>
+  </div>
+</cw-repository-tree>
+```
+
+Wire your own controls to the tree. For example, to reload the current snapshot:
+
+```ts
+import "@jpahd/chatworks/repository-tree";
+
+const tree = document.querySelector("cw-repository-tree")!;
+tree.querySelector("button")!.addEventListener("click", () => tree.refresh());
+```
+
+If the surrounding page already has a toolbar, set `tree.showHeader = false`
+to omit both the default and slotted header. Changing the header preserves
+expanded directories. Loading, errors, retries and limit notices stay with
+the listing. Keep the snapshot identifiable elsewhere when replacing its label.
+
 Children load on first expansion and cache until refresh or client/scope change.
 Generation/repository/ref/full-path identity prevents new scopes inheriting old
 open state. Duplicate/non-direct-child paths in the bounded visible slice are
@@ -208,7 +234,8 @@ horizontal tab overflow and narrow wrapping form the baseline. Stable parts:
 - Picker: `dialog`, `header`, `input`, `results`, `option`, `selected`, `status`, `error`.
 - Preview: `preview`, `header`, `identity` (path, repository, revision and `facts`),
   `actions`, `close`, `refresh`, `copy`, `scroll`, `source`, `error`, `empty`, `copy-status`.
-- Tree: `tree`, `file`, `directory`, `notice`.
+- Tree: `tree`, `header`, `heading`, `scope`, `refresh`, `file`, `directory`,
+  `notice`, `retry`. The header parts style the default markup, not slotted content.
 
 `--cw-source-preview-height` and `--cw-repository-tree-height` default to `30rem`;
 `--cw-border-color` customizes tab borders. Use parts, not internal class names.

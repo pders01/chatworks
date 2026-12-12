@@ -68,6 +68,13 @@ try {
   await writeFile(join(consumer.directory, "docs-example-input.ts"), steps.slice(0, 2).join("\n"));
   await writeFile(join(consumer.directory, "docs-example-composer.ts"), steps[2]);
   await writeFile(join(consumer.directory, "docs-example-paths.ts"), steps[3]);
+  const conversations = await readFile(
+    join(root, "docs/site/src/content/docs/conversations.md"),
+    "utf8",
+  );
+  const browsing = [...conversations.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
+  assert.equal(browsing.length, 2, "Missing session navigation examples");
+  await writeFile(join(consumer.directory, "docs-example-sessions.ts"), browsing.join("\n"));
   const choices = await readFile(join(root, "docs/site/src/content/docs/components.md"), "utf8");
   const examples = [...choices.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
   for (const entry of ["catalog", "layout-preferences", "connection-wizard"]) {
@@ -238,6 +245,12 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     );
   }
   assert(inputModules.has(join(library, "dist/components/chat/message-input.js")));
+  const sessionModules = await browserModules("docs-example-sessions.ts");
+  assert(sessionModules.has(join(library, "dist/components/chat/session-sidebar.js")));
+  for (const id of sessionModules) {
+    if (id.startsWith(join(library, "dist/components/")))
+      assert(id.endsWith("/chat/session-sidebar.js"), `Unexpected session UI: ${id}`);
+  }
   const catalogModules = await browserModules("docs-example-catalog.ts");
   assert.deepEqual(
     [...catalogModules].filter((id) => id.includes("/node_modules/")),

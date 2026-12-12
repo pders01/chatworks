@@ -90,7 +90,10 @@ host-owned.
 
 ## ChatHost: sessions and streaming
 
-Consumed by chat view/session sidebar and the activity dashboard.
+The chat view coordinates sessions and streaming. For navigation alone,
+give `cw-session-sidebar` an array of sessions and set `actions = []`.
+To add writes, supply only the methods you need on `mutations`. Set it
+to `null` for no writes or `undefined` to inherit the chat host.
 
 Use `listSessions({ repoId })` for the sidebar and `getSession({ sessionId })`
 for the selected conversation and its messages. To change the list, implement

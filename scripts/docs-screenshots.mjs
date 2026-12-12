@@ -9,6 +9,12 @@ const reading = "repository-experimental-source-reading-";
 const shots = [
   ["readme", "chat-turn--readme", ".story-panel", 'button:text-is("Show details")'],
   ["chat-turn", "chat-turn--with-caller-actions", ".story-panel", 'button:text-is("regenerate")'],
+  [
+    "sessions",
+    "chat-session-sidebar--navigation-only",
+    ".story-panel",
+    "cw-session-sidebar li:nth-child(2) .sess[aria-current=true]",
+  ],
   ["message-input", "chat-message-input--text-only", "cw-message-input", "textarea"],
   ["composer", "chat-composer--embedded-controls", "cw-composer", 'button:text-is("steer")'],
   [

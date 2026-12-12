@@ -94,6 +94,7 @@ export default defineConfig({
       sidebar: [
         { label: "Display a chat turn", link: "/" },
         { label: "Choose a component", link: "/components/" },
+        { label: "Browse conversations", link: "/conversations/" },
         { label: "Compose a message", link: "/compose/" },
         { label: "Choose an integration", link: "/integration/" },
         ...guides,

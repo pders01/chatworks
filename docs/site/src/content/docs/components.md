@@ -63,7 +63,8 @@ file-name picker that doesn't read file contents.
 If you want the library to coordinate sessions and streamed responses,
 use [`/chat-view`](/api/chat-view/overview/) with [injected hosts](/guides/host-contract/).
 For an existing chat UI, [`/session-sidebar`](/api/session-sidebar/overview/)
-can handle just the session list. Renaming and pinning use the chat host.
+can handle just the session list. [Browse conversations](/conversations/)
+shows how to filter and select sessions without a host, then add renaming.
 
 Use [`/connection-wizard`](/api/connection-wizard/overview/) to configure
 one profile without mounting [`/settings-panel`](/api/settings-panel/overview/).

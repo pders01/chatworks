@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
+import { expect, userEvent } from "storybook/test";
 import { GcSessionSidebar } from "@jpahd/chatworks/session-sidebar";
 import { createStoryChatHost, storySessions } from "./support/story-host.js";
 import "./support/story-host.js";
@@ -23,7 +24,7 @@ const meta = {
       <div class="story-frame constrained centered">
         <div
           class="story-panel"
-          style="width:300px; height:min(560px, calc(100vh - 2rem)); display:flex"
+          style="width:min(300px,100%); height:min(560px, calc(100vh - 2rem)); display:flex"
         >
           <cw-session-sidebar
             .sessions=${args.empty ? [] : storySessions}
@@ -41,6 +42,59 @@ export default meta;
 type Story = StoryObj<SidebarArgs>;
 
 export const Populated: Story = {};
+
+export const NavigationOnly: Story = {
+  render: () => html`<main class="story-frame constrained centered">
+    <div class="story-panel" style="width:min(320px,100%)">
+      <cw-session-sidebar
+        .sessions=${storySessions}
+        .actions=${[]}
+        selected="session-design"
+        @gc:select-session=${(event: CustomEvent<{ sessionId: string }>) => {
+          (event.currentTarget as GcSessionSidebar).selected = event.detail.sessionId;
+        }}
+      ></cw-session-sidebar>
+    </div>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const sidebar = canvasElement.querySelector("cw-session-sidebar")!;
+    await sidebar.updateComplete;
+    const root = sidebar.shadowRoot!;
+    expect(root.querySelectorAll("button").length).toBe(storySessions.length);
+    const filter = root.querySelector("input")!;
+    await userEvent.type(filter, "not in the list");
+    expect(root.textContent).toContain("No matching sessions");
+    await userEvent.keyboard("{Control>}a{/Control}{Backspace}");
+    await userEvent.click(root.querySelectorAll("button")[1]);
+    expect(sidebar.selected).toBe(storySessions[1].id);
+  },
+};
+
+export const RenameOnly: Story = {
+  render: () => html`<cw-story-host .chatHost=${createStoryChatHost()}>
+    <div class="story-frame constrained centered">
+      <div class="story-panel" style="width:min(320px,100%)">
+        <cw-session-sidebar
+          .sessions=${storySessions}
+          .actions=${["rename", "pin"]}
+          .mutations=${{ async renameSession() {} }}
+        ></cw-session-sidebar>
+      </div>
+    </div>
+  </cw-story-host>`,
+  play: async ({ canvasElement }) => {
+    const sidebar = canvasElement.querySelector("cw-session-sidebar")!;
+    await sidebar.updateComplete;
+    const root = sidebar.shadowRoot!;
+    expect(root.querySelector(".sess-pin")).toBeNull();
+    root.querySelector("button")!.focus();
+    await userEvent.keyboard("{F2}");
+    const editor = root.querySelector<HTMLInputElement>(".rename-input")!;
+    expect(root.activeElement).toBe(editor);
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229 }));
+    expect(root.activeElement).toBe(editor);
+  },
+};
 
 export const Empty: Story = {
   args: { empty: true, selected: "" },

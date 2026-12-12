@@ -248,7 +248,7 @@ export class PortableCommitsReader extends LitElement {
             >Filter loaded commits<input
               id="commit-filter"
               type="search"
-              placeholder="Search message, author or SHA"
+              placeholder="Message, author or SHA"
               .value=${this.filter}
               @input=${this.action((event) => {
                 this.filter = (event.target as HTMLInputElement).value;
@@ -571,6 +571,7 @@ ${rendered.tail}</pre
       margin: 0 0 8px;
     }
     .body {
+      font: inherit;
       max-width: 80ch;
       white-space: pre-wrap;
       overflow-wrap: anywhere;

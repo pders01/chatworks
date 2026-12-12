@@ -14,7 +14,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Defaults: Story = {};
+export const Defaults: Story = {
+  play: async ({ canvasElement }) => {
+    const editor = canvasElement.querySelector("cw-layout-preferences")!;
+    await editor.updateComplete;
+    const ranges = [...editor.shadowRoot!.querySelectorAll("input")];
+    const aligned = () => new Set(ranges.map((range) => range.getBoundingClientRect().left));
+    expect(aligned().size).toBe(1);
+    const original = editor.style.cssText;
+    try {
+      editor.style.inlineSize = "min(100%, 19rem)";
+      editor.style.font = "1.125rem Georgia, serif";
+      expect(aligned().size).toBe(1);
+      expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth);
+    } finally {
+      editor.style.cssText = original;
+    }
+  },
+};
 
 export const EditLocally: Story = {
   play: async ({ canvasElement }) => {

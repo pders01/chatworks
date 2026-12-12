@@ -1419,8 +1419,6 @@ export class GcComposer extends LitElement {
       );
       max-width: none;
       margin-inline: auto;
-      padding: 0.42rem 0.65rem var(--space-1, 0.25rem);
-      gap: var(--space-1, 0.25rem);
       transform: translateX(calc(var(--composer-gutter, 0px) / 2));
     }
     /* Slash completion remains a compact popover. File mentions expand the

@@ -21,6 +21,12 @@ export const browserStyles = css`
     font: inherit;
   }
 
+  /* The platform's gray placeholder can be too dim on dark native fields. */
+  ::placeholder {
+    color: color-mix(in srgb, currentColor 76%, transparent);
+    opacity: 1;
+  }
+
   summary {
     cursor: pointer;
   }

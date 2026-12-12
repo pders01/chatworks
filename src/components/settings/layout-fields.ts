@@ -54,11 +54,18 @@ export const layoutStyles = css`
     justify-content: space-between;
     padding-block: var(--space-2, 0.5rem);
   }
+  /* Use the same wrap point for every label, even with a larger host font. */
+  .setting-row label {
+    flex: 1 0 min(10em, 100%);
+    overflow-wrap: anywhere;
+  }
   .setting-control {
+    flex: 0 1 14em;
     min-inline-size: 0;
   }
   .setting-control input {
-    inline-size: 140px;
+    flex: 1;
+    inline-size: 100%;
     min-inline-size: 0;
     min-block-size: 2rem;
   }

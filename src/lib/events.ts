@@ -38,32 +38,6 @@ export interface ErrorDetail {
   message: string;
 }
 
-export interface OpenFileDetail {
-  path: string;
-  /** Optional tab hint for cross-view navigation. */
-  tab?: string;
-  /** Optional ref — defaults to the current branch. */
-  ref?: string;
-}
-
-export interface ViewCommitDetail {
-  sha: string;
-  tab?: string;
-}
-
-export interface AskAboutDetail {
-  prompt: string;
-  tab?: string;
-}
-
-export interface ViewFileHistoryDetail {
-  path: string;
-}
-
-export interface ExplainInChatDetail {
-  path: string;
-}
-
 // ── Chat view events ─────────────────────────────────────────────
 
 export interface SendDetail {
@@ -116,22 +90,6 @@ export interface DeleteSessionDetail {
   sessionId: string;
 }
 
-// ── Commit log / calendar ───────────────────────────────────────
-
-export interface SelectCommitDetail {
-  sha: string;
-}
-
-export interface ArmCommitDetail {
-  sha: string;
-}
-
-// ── KB view ──────────────────────────────────────────────────────
-
-export interface NavigateBrowseDetail {
-  path: string;
-}
-
 // Global augmentation — adds strict typing to
 // addEventListener("gc:foo", handler) across the app.
 declare global {
@@ -140,11 +98,6 @@ declare global {
     "gc:toast": CustomEvent<ToastDetail>;
     "gc:announce": CustomEvent<AnnounceDetail>;
     "gc:error": CustomEvent<ErrorDetail>;
-    "gc:open-file": CustomEvent<OpenFileDetail>;
-    "gc:view-commit": CustomEvent<ViewCommitDetail>;
-    "gc:ask-about": CustomEvent<AskAboutDetail>;
-    "gc:view-file-history": CustomEvent<ViewFileHistoryDetail>;
-    "gc:explain-in-chat": CustomEvent<ExplainInChatDetail>;
 
     // chat composer
     "gc:send": CustomEvent<SendDetail>;
@@ -166,13 +119,6 @@ declare global {
     "gc:select-session": CustomEvent<SelectSessionDetail>;
     "gc:delete-session": CustomEvent<DeleteSessionDetail>;
     "gc:sessions-changed": CustomEvent<Record<string, never>>;
-
-    // commit log / calendar
-    "gc:select-commit": CustomEvent<SelectCommitDetail>;
-    "gc:arm-commit": CustomEvent<ArmCommitDetail>;
-
-    // kb view
-    "gc:navigate-browse": CustomEvent<NavigateBrowseDetail>;
   }
 }
 

@@ -39,6 +39,7 @@ export class PortableCommitsReader extends LitElement {
   private detailTop = 0;
   private detailLeft = 0;
   private reconnecting = false;
+  private connection = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -47,6 +48,7 @@ export class PortableCommitsReader extends LitElement {
     this.requestUpdate();
   }
   override disconnectedCallback(): void {
+    this.connection++;
     this.reader.detach();
     super.disconnectedCallback();
   }
@@ -71,6 +73,27 @@ export class PortableCommitsReader extends LitElement {
         detail.scrollLeft = this.detailLeft;
       }
     }
+  }
+  // A property assignment or state publication can precede Lit's next render.
+  // Never apply a control from the previous snapshot to the new binding.
+  private action(run: (event: Event, current: () => boolean) => void) {
+    const { provider, location, instanceKey, actions, connection, exposed } = this;
+    const { snapshot } = this.reader;
+    return (event: Event) => {
+      const current = () =>
+        this.isConnected &&
+        this.connection === connection &&
+        exposed &&
+        this.exposed &&
+        this.provider === provider &&
+        this.location === location &&
+        this.instanceKey === instanceKey &&
+        this.actions === actions &&
+        this.reader.snapshot === snapshot &&
+        this.reader.isBoundTo(provider) &&
+        this.renderRoot.contains(event.currentTarget as Node);
+      if (current()) run(event, current);
+    };
   }
   private emit(intent: CommitsIntent): void {
     const scope = this.reader.snapshot.scope;
@@ -118,7 +141,7 @@ export class PortableCommitsReader extends LitElement {
       <header>
         <strong class="scope-label">${s.scope?.label ?? "Commits"}</strong>
         ${this.actions.includes("return")
-          ? html`<button class="return" @click=${() => this.emit({ kind: "return" })}>
+          ? html`<button class="return" @click=${this.action(() => this.emit({ kind: "return" }))}>
               <span aria-hidden="true">←</span> Return
             </button>`
           : nothing}
@@ -128,12 +151,13 @@ export class PortableCommitsReader extends LitElement {
                 <select
                   id="history-ref"
                   ?disabled=${!s.scope || s.loading || s.reloadRequired}
-                  @change=${(event: Event) =>
+                  @change=${this.action((event) =>
                     this.navigate({
                       ref: (event.target as HTMLSelectElement).value,
                       anchor: undefined,
                       commit: undefined,
-                    })}
+                    }),
+                  )}
                 >
                   ${s.location && !s.refs.some((ref) => ref.selector === s.location!.ref)
                     ? html`<option value=${s.location.ref} .selected=${true}>
@@ -153,11 +177,10 @@ export class PortableCommitsReader extends LitElement {
               >
               <button
                 ?disabled=${!s.revision || s.loading || s.reloadRequired}
-                @click=${() => {
-                  if (!this.exposed || !this.reader.isBoundTo(this.provider)) return;
+                @click=${this.action((_, current) => {
                   this.emit({ kind: "refresh" });
-                  this.reader.refresh();
-                }}
+                  if (current()) this.reader.refresh();
+                })}
               >
                 Refresh snapshot
               </button>`
@@ -173,7 +196,7 @@ export class PortableCommitsReader extends LitElement {
             ${s.location?.path !== undefined
               ? html`<span
                   >Exact-path history: <code>${s.location.path}</code>
-                  <button @click=${() => this.navigate({ path: undefined })}>
+                  <button @click=${this.action(() => this.navigate({ path: undefined }))}>
                     All paths
                   </button></span
                 >`
@@ -201,7 +224,7 @@ export class PortableCommitsReader extends LitElement {
                   : "Select a workspace to browse its commits and changes.")}
               </p>
               ${s.error && !s.reloadRequired
-                ? html`<button @click=${() => this.reader.retry()}>Retry</button>`
+                ? html`<button @click=${this.action(() => this.reader.retry())}>Retry</button>`
                 : nothing}
             </div>
           </section>`
@@ -210,7 +233,7 @@ export class PortableCommitsReader extends LitElement {
         ? html`<p class="error error-inline" role="alert">
             ${s.error}
             ${!s.reloadRequired
-              ? html`<button @click=${() => this.reader.retry()}>Retry</button>`
+              ? html`<button @click=${this.action(() => this.reader.retry())}>Retry</button>`
               : nothing}
           </p>`
         : nothing}
@@ -226,9 +249,9 @@ export class PortableCommitsReader extends LitElement {
               type="search"
               placeholder="Search message, author or SHA"
               .value=${this.filter}
-              @input=${(event: Event) => {
+              @input=${this.action((event) => {
                 this.filter = (event.target as HTMLInputElement).value;
-              }}
+              })}
           /></label>
           <ol role="list" @scroll=${(event: Event) => this.remember(event, "list")}>
             ${this.renderRows()}
@@ -240,7 +263,7 @@ export class PortableCommitsReader extends LitElement {
           ${s.hasMore
             ? html`<button
                 ?disabled=${s.loading || s.reloadRequired}
-                @click=${() => void this.reader.more()}
+                @click=${this.action(() => void this.reader.more())}
               >
                 Load more
               </button>`
@@ -296,7 +319,7 @@ export class PortableCommitsReader extends LitElement {
         return html`<li>
           <button
             aria-pressed=${this.reader.snapshot.selected?.sha === commit.sha}
-            @click=${() => this.navigate({ commit: commit.sha })}
+            @click=${this.action(() => this.navigate({ commit: commit.sha }))}
           >
             <svg
               aria-hidden="true"
@@ -324,7 +347,9 @@ export class PortableCommitsReader extends LitElement {
       ? html`<p class="error error-inline" role="alert">
           ${s.detailError}
           ${!s.reloadRequired
-            ? html`<button @click=${() => this.reader.retryDetail()}>Retry detail</button>`
+            ? html`<button @click=${this.action(() => this.reader.retryDetail())}>
+                Retry detail
+              </button>`
             : nothing}
         </p>`
       : nothing}
@@ -355,24 +380,25 @@ export class PortableCommitsReader extends LitElement {
       <div class="actions" role="group" aria-label="Diff layout">
         <button
           aria-pressed=${!this.split}
-          @click=${() => {
+          @click=${this.action(() => {
             this.split = false;
-          }}
+          })}
         >
           Unified
         </button>
         <button
           aria-pressed=${this.split}
-          @click=${() => {
+          @click=${this.action(() => {
             this.split = true;
-          }}
+          })}
         >
           Split
         </button>
         ${this.actions.includes("explain")
           ? html`<button
-              @click=${() =>
-                this.emit({ kind: "explain", commit: commit.sha, subject: commit.message })}
+              @click=${this.action(() =>
+                this.emit({ kind: "explain", commit: commit.sha, subject: commit.message }),
+              )}
             >
               Prepare explanation draft
             </button>`

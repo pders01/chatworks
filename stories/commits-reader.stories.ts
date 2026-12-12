@@ -98,6 +98,58 @@ export const Selected: Story = {
     expect(reader.shadowRoot!.querySelector("cw-diff-view")?.split).toBe(true);
   },
 };
+export const RebindControls: Story = {
+  play: async ({ canvasElement }) => {
+    const reader = readerIn(canvasElement);
+    const root = reader.shadowRoot!;
+    await waitFor(() => expect(root.querySelector(".commit-title")).not.toBeNull());
+    const intents: string[] = [];
+    reader.addEventListener("commits-intent", (event) => {
+      intents.push((event as CustomEvent<CommitsIntentDetail>).detail.intent.kind);
+    });
+    const button = (label: string) =>
+      [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!;
+    reader.actions = ["return"];
+    button("Prepare explanation draft").click();
+    await reader.updateComplete;
+    reader.instanceKey = "other";
+    root.querySelector<HTMLButtonElement>(".return")!.click();
+    await reader.updateComplete;
+    const first = root.querySelector<HTMLButtonElement>("ol button")!;
+    reader.location = { ...reader.location!, commit: undefined };
+    first.click();
+    await reader.updateComplete;
+    expect(intents).toEqual([]);
+    const provider = reader.provider!;
+    const original = provider.listRefs;
+    let reads = 0;
+    reader.provider = {
+      ...provider,
+      listRefs: (...args) => {
+        reads++;
+        return original(...args);
+      },
+    };
+    await waitFor(() => expect(reads).toBe(1));
+    await waitFor(() => expect(button("Refresh snapshot").disabled).toBe(false));
+    reader.addEventListener(
+      "commits-intent",
+      () => {
+        reader.exposed = false;
+      },
+      { once: true },
+    );
+    button("Refresh snapshot").click();
+    await reader.updateComplete;
+    expect(intents).toEqual(["refresh"]);
+    expect(reads).toBe(1);
+    reader.exposed = true;
+    await reader.updateComplete;
+    button("Refresh snapshot").click();
+    await waitFor(() => expect(reads).toBe(2));
+  },
+};
+
 export const Loaded: Story = {
   args: { state: "loaded" },
   play: async ({ canvasElement }) => {

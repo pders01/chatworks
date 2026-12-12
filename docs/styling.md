@@ -73,6 +73,12 @@ part on `<cw-chat-view>` therefore reaches its built-in dashboard, session list,
 message list, and composer. Lower-level components can also be imported and
 styled directly.
 
+Give the chat view a bounded height so its transcript can scroll. At 768px
+of available width or less, the Sessions button (`drawer-toggle`) opens the
+sidebar over the chat pane, not the surrounding page. The button occupies
+its own row above the pane. Escape, the backdrop and session selection
+close the sidebar and return focus to the button.
+
 ## Composition slots
 
 `cw-message-input` and `cw-composer` accept a `controls` slot above the

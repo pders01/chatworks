@@ -152,6 +152,7 @@ export class GcChatView extends LitElement {
   private announcementTimer?: ReturnType<typeof setTimeout>;
   @state() private focusMode: FocusMode = readFocus();
   @state() private drawerOpen = false;
+  private drawerObserver?: ResizeObserver;
   @state() private sessionTokensIn = 0;
   @state() private sessionTokensOut = 0;
   // Cumulative USD spend for the current session. Updated on each
@@ -312,7 +313,7 @@ export class GcChatView extends LitElement {
       origin instanceof HTMLInputElement ||
       e.target instanceof HTMLTextAreaElement ||
       e.target instanceof HTMLInputElement;
-    if (e.key === "/" && !e.metaKey && !e.ctrlKey && !inInput) {
+    if (!this.drawerOpen && e.key === "/" && !e.metaKey && !e.ctrlKey && !inInput) {
       e.preventDefault();
       this.getComposer()?.focusInput();
       return;
@@ -358,7 +359,7 @@ export class GcChatView extends LitElement {
     this.confirmedRouteKey = null;
     this.turns = [];
     this.error = "";
-    this.drawerOpen = false;
+    this.closeDrawer();
     this.sessionTokensIn = this.sessionTokensOut = this.sessionCostUsd = 0;
     clearTimeout(this.announcementTimer);
     this.announcement = "";
@@ -532,12 +533,29 @@ export class GcChatView extends LitElement {
   }
 
   private toggleDrawer() {
-    this.drawerOpen = !this.drawerOpen;
-    if (this.drawerOpen) {
-      void this.updateComplete.then(() => {
-        this.getSidebar()?.focusNew();
-      });
-    }
+    if (this.drawerOpen) return this.closeDrawer();
+    const button = this.renderRoot.querySelector<HTMLButtonElement>(".drawer-toggle");
+    if (!button || !button.getClientRects().length) return;
+    this.drawerOpen = true;
+    // Observe the actual CSS switch, not the document viewport. An embedded
+    // chat can become wide while the session selector is still open.
+    this.drawerObserver = new ResizeObserver(() => {
+      if (!button.getClientRects().length) this.closeDrawer();
+    });
+    this.drawerObserver.observe(button);
+    void this.updateComplete.then(() => {
+      if (this.drawerOpen) this.getSidebar()?.focusNew();
+    });
+  }
+
+  private closeDrawer() {
+    if (!this.drawerOpen) return;
+    this.drawerOpen = false;
+    this.drawerObserver?.disconnect();
+    this.drawerObserver = undefined;
+    this.renderRoot
+      .querySelector<HTMLButtonElement>(".drawer-toggle")
+      ?.focus({ preventScroll: true });
   }
 
   private clearDrafts() {
@@ -1203,8 +1221,10 @@ export class GcChatView extends LitElement {
           : ""} ${this.drawerOpen ? "drawer-open" : ""}"
         role="main"
         @keydown=${(e: KeyboardEvent) => {
-          if (e.key === "Escape" && this.drawerOpen) {
-            this.drawerOpen = false;
+          if (e.key === "Escape" && this.drawerOpen && !e.isComposing && !e.defaultPrevented) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.closeDrawer();
           }
         }}
       >
@@ -1212,19 +1232,26 @@ export class GcChatView extends LitElement {
           class="drawer-toggle"
           part="drawer-toggle"
           @click=${() => this.toggleDrawer()}
-          aria-label="Toggle sidebar"
+          type="button"
+          aria-controls="chat-sessions"
           aria-expanded=${this.drawerOpen ? "true" : "false"}
         >
-          ☰
+          <span aria-hidden="true">☰</span> Sessions
         </button>
         ${this.drawerOpen
           ? html`<div
               class="drawer-backdrop"
               part="drawer-backdrop"
-              @click=${() => (this.drawerOpen = false)}
+              @click=${() => this.closeDrawer()}
             ></div>`
           : nothing}
-        <aside class="sidebar" part="sidebar" aria-label="Chat sessions" tabindex="-1">
+        <aside
+          id="chat-sessions"
+          class="sidebar"
+          part="sidebar"
+          aria-label="Chat sessions"
+          tabindex="-1"
+        >
           <cw-session-sidebar
             part="session-sidebar"
             exportparts="new, plus, session-filter, sidebar-label, sessions, sidebar-empty, sess-row, sess, selected, rename-input, sess-title, sess-meta, sess-pin, pinned, sess-delete, confirming"
@@ -1239,7 +1266,7 @@ export class GcChatView extends LitElement {
           ></cw-session-sidebar>
         </aside>
 
-        <section class="pane" part="pane">
+        <section class="pane" part="pane" ?inert=${this.drawerOpen}>
           <div class="pane-hd" part="pane-hd">
             ${this.sessionTokensIn || this.sessionTokensOut
               ? html`<span class="session-tokens" part="session-tokens"
@@ -1368,6 +1395,8 @@ export class GcChatView extends LitElement {
       flex: 1;
       min-height: 0;
       min-width: 0;
+      container-type: inline-size;
+      contain-intrinsic-inline-size: 52rem;
     }
     .boot {
       padding: var(--space-7, 2rem);
@@ -1383,7 +1412,7 @@ export class GcChatView extends LitElement {
       grid-template-columns: 0 1fr;
     }
     .layout.focused .sidebar {
-      overflow: hidden;
+      visibility: hidden;
     }
     /* Tighter content max-width so reading is easier in zen. */
     .layout.zen {
@@ -1495,12 +1524,13 @@ export class GcChatView extends LitElement {
       gap: var(--space-1, 0.25rem);
       color: var(--cw-muted-color);
       font-size: 0.875rem;
-      max-width: var(--content-max-width, 52rem);
       margin: 0 auto var(--space-1, 0.25rem);
       padding: 0 var(--space-7, 2rem);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      min-inline-size: 0;
+      max-inline-size: min(100%, var(--content-max-width, 52rem));
+      box-sizing: border-box;
+      flex-wrap: wrap;
+      overflow-wrap: anywhere;
     }
     .dashboard-wrap {
       display: grid;
@@ -1549,51 +1579,47 @@ export class GcChatView extends LitElement {
       outline: 2px solid currentColor;
       outline-offset: -1px;
     }
-    /* Mobile drawer */
-    .drawer-toggle {
-      display: none;
-    }
+    .drawer-toggle,
     .drawer-backdrop {
       display: none;
     }
-    @media (max-width: 768px) {
+    @container (max-width: 768px) {
       .layout,
       .layout.focused {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        isolation: isolate;
       }
       .drawer-toggle {
         display: block;
-        position: fixed;
-        bottom: var(--space-5, 1.25rem);
-        left: var(--space-4, 1rem);
-        z-index: 30;
-        width: 44px;
-        height: 44px;
+        justify-self: start;
+        min-block-size: 44px;
+        padding-inline: var(--space-4, 1rem);
         cursor: pointer;
       }
+      .pane,
+      .drawer-backdrop,
       .sidebar {
-        position: fixed;
-        top: 44px;
-        left: 0;
-        bottom: 0;
-        width: 280px;
-        z-index: 40;
-        transform: translateX(-100%);
+        grid-area: 2 / 1;
       }
-      .drawer-open .sidebar {
-        transform: translateX(0);
+      .pane {
+        z-index: 0;
       }
-      .drawer-backdrop {
+      .sidebar,
+      .pane-hd {
         display: none;
-        position: fixed;
-        inset: 0;
-        z-index: 35;
+      }
+      .layout.drawer-open .sidebar {
+        visibility: visible;
+        display: flex;
+        z-index: 2;
+        justify-self: start;
+        inline-size: min(17.5rem, calc(100% - 2rem));
       }
       .drawer-open .drawer-backdrop {
         display: block;
-      }
-      .pane-hd {
-        display: none;
+        z-index: 1;
+        background: color-mix(in srgb, CanvasText 18%, transparent);
       }
     }
   `;

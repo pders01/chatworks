@@ -1,8 +1,41 @@
 # Workbench and extension contract
 
-A view can outlive the command that opened it. A command can disappear when
-its extension is disabled. The workbench keeps track of which views and
-commands are available and who is responsible for cleaning them up.
+Use the switcher for navigation without registering views. Add a registry
+when different parts of your application need to share commands or views.
+An extension host is only needed to manage extension lifetimes.
+
+## Choose a view
+
+Give `cw-workbench-switcher` a list of choices. It emits `cw:view-selected`
+with `{ id, region }`; the host decides whether to change the active view.
+For ordinary content, update the page directly.
+
+```ts
+import "@jpahd/chatworks/workbench-switcher";
+
+const switcher = document.createElement("cw-workbench-switcher");
+switcher.views = [
+  { id: "beds", title: "Garden beds" },
+  { id: "water", title: "Watering schedule" },
+];
+switcher.selected = "beds";
+const heading = document.createElement("h2");
+heading.textContent = "Garden beds";
+switcher.addEventListener("cw:view-selected", ({ detail }) => {
+  switcher.selected = detail.id;
+  heading.textContent = detail.id === "beds" ? "Garden beds" : "Watering schedule";
+});
+document.body.append(switcher, heading);
+```
+
+Use a unique ID for each choice. The switcher preserves array order and
+accepts optional `icon` and `description` strings. Replace the array to
+update it. Setting `views` to an array, even `[]`, ignores the registry.
+With `views` undefined, the switcher lists visible views for the given
+`region` (default `primary`) and calls `registry.openView()` before
+announcing the selection. It never mounts content itself.
+
+## Register views and commands
 
 The host owns the shell and the capabilities. Extensions contribute views and
 commands, or publish values to host-defined contribution points. A view can mount
@@ -10,10 +43,8 @@ any custom element or framework into the provided element, so a kanban board,
 canvas, issue triage view, or document editor does not have to pretend to be a
 chat message.
 
-## Create a host
-
 ```ts
-import { WorkbenchExtensionHost, WorkbenchRegistry } from "@jpahd/chatworks/workbench";
+import { WorkbenchExtensionHost, WorkbenchRegistry, type WorkbenchExtension } from "@jpahd/chatworks/workbench";
 import "@jpahd/chatworks/workbench-view";
 import "@jpahd/chatworks/workbench-switcher";
 import "@jpahd/chatworks/command-palette";
@@ -21,11 +52,11 @@ import "@jpahd/chatworks/command-palette";
 const registry = new WorkbenchRegistry();
 const extensions = new WorkbenchExtensionHost(registry);
 
-registry.services.provide("acme.assistant", assistantService);
-registry.services.provide("acme.documents", documentService);
-registry.setContext("acme.workspaceOpen", true);
-
-await extensions.activate(myExtension);
+async function enable(extension: WorkbenchExtension, documents: Map<string, string>) {
+  registry.services.provide("acme.documents", documents);
+  registry.setContext("acme.workspaceOpen", true);
+  await extensions.activate(extension);
+}
 ```
 
 The rendering pieces are deliberately independent:

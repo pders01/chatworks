@@ -33,6 +33,34 @@ const meta = {
 } satisfies Meta<Args>;
 export default meta;
 type Story = StoryObj<Args>;
+export const Direct: Story = {
+  render: () => html`<main class="story-frame constrained">
+    <h1>Garden workspace</h1>
+    <cw-workbench-switcher
+      label="Garden views"
+      selected="beds"
+      .views=${[
+        { id: "beds", title: "Garden beds" },
+        { id: "water", title: "Watering schedule" },
+        { id: "supplies", title: "Seeds and supplies" },
+      ]}
+    ></cw-workbench-switcher>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector("cw-workbench-switcher")!;
+    await bar.updateComplete;
+    const chosen = fn();
+    bar.addEventListener("cw:view-selected", chosen, { once: true });
+    const buttons = bar.shadowRoot!.querySelectorAll("button");
+    await userEvent.click(buttons[1]!);
+    expect(chosen.mock.calls[0][0].detail).toEqual({ id: "water", region: "primary" });
+    expect(bar.selected).toBe("beds");
+    bar.selected = "water";
+    await bar.updateComplete;
+    expect(buttons[1]).toHaveAttribute("aria-current", "page");
+    expect(buttons[0]).not.toHaveAttribute("aria-current");
+  },
+};
 export const Loaded: Story = {
   play: async ({ canvasElement }) => {
     const switcher = canvasElement.querySelector("cw-workbench-switcher")!;

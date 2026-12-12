@@ -56,6 +56,14 @@ try {
     }
   }
   assert.equal(exampleCount, 6, "Missing complete consumer API examples");
+  const workbench = await readFile(join(library, "docs/workbench.md"), "utf8");
+  const workbenchExamples = [...workbench.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map(
+    (match) => match[1],
+  );
+  const workbenchControls = ["workbench-switcher"];
+  assert.equal(workbenchExamples.length, workbenchControls.length + 1);
+  for (const [index, entry] of [...workbenchControls, "workbench"].entries())
+    await writeFile(join(consumer.directory, `docs-example-${entry}.ts`), workbenchExamples[index]);
   // The second snippet updates the element created by the first. Compile them
   // together in the consumer, where only the packed public entries are visible.
   const tutorial = await readFile(join(root, "docs/site/src/content/docs/index.md"), "utf8");
@@ -192,6 +200,10 @@ await import('@jpahd/chatworks/attachments');
 await import('@jpahd/chatworks/clipboard');
 await import('@jpahd/chatworks/workbench');
 assert.deepEqual(registrations, []);
+for(const control of ${JSON.stringify(workbenchControls)}) {
+  await import('@jpahd/chatworks/'+control);
+  assert.deepEqual(registrations.splice(0),['cw-'+control]);
+}
 await import('@jpahd/chatworks/chat-turn');
 assert.deepEqual([...registrations].sort(), ['cw-attachment','cw-chat-turn','cw-thinking-disclosure','cw-tool-event']);
 const wizard = await import('@jpahd/chatworks/connection-wizard');
@@ -275,6 +287,18 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     );
   }
   assert(inputModules.has(join(library, "dist/components/chat/message-input.js")));
+  for (const entry of workbenchControls) {
+    const graph = await browserModules(`docs-example-${entry}.ts`);
+    const local = [...graph].filter((id) => id.startsWith(library + sep));
+    assert(local.includes(join(library, "dist/components/workbench", entry + ".js")));
+    for (const id of local)
+      assert(
+        ["styles", "components/workbench/" + entry, "components/workbench/registry-binding"].some(
+          (path) => id === join(library, "dist", path + ".js"),
+        ),
+        `Unexpected ${entry} dependency: ${id}`,
+      );
+  }
   const sessionModules = await browserModules("docs-example-sessions.ts");
   assert(sessionModules.has(join(library, "dist/components/chat/session-sidebar.js")));
   for (const id of sessionModules) {

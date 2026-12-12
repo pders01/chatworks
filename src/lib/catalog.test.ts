@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   formatSources,
+  providerOptions,
+  modelOptions,
   providerSources,
   isProviderAvailable,
   hostOf,
@@ -11,6 +13,37 @@ import {
   type AvailabilityContext,
 } from "./catalog.js";
 import type { CatalogProvider } from "../gen/gitchat/v1/repo_pb.js";
+
+test("provider options sort a copy and keep stable IDs and unique sources", () => {
+  const providers = [
+    {
+      id: "b",
+      name: "Beta",
+      type: "local",
+      models: ["tiny", { id: "same", sources: ["one", "two"] }, { id: "more", sources: ["two"] }],
+    },
+    { id: "a", name: "Alpha" },
+  ] as const;
+  expect(providerOptions(providers)).toEqual([
+    { value: "a", label: "Alpha", description: "" },
+    { value: "b", label: "Beta", description: "local · 3 models · one+two" },
+  ]);
+  expect(providers[0].id).toBe("b");
+});
+
+test("model options accept plain IDs or display metadata without copying provider details", () => {
+  const models = [
+    { id: "z", name: "Friendly", contextWindow: 128000n, sources: ["example"] },
+    "a",
+    { id: "b", name: "" },
+  ] as const;
+  expect(modelOptions(models, "Garden")).toEqual([
+    { value: "z", label: "Friendly", description: "Garden · 128K · example" },
+    { value: "a", label: "a", description: "Garden" },
+    { value: "b", label: "b", description: "Garden" },
+  ]);
+  expect(modelOptions([])).toEqual([]);
+});
 
 describe("formatSources", () => {
   test("returns empty string for missing input", () => {

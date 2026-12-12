@@ -69,9 +69,12 @@ try {
   await writeFile(join(consumer.directory, "docs-example-composer.ts"), steps[2]);
   await writeFile(join(consumer.directory, "docs-example-paths.ts"), steps[3]);
   const choices = await readFile(join(root, "docs/site/src/content/docs/components.md"), "utf8");
-  const layout = choices.match(/^```ts\n([\s\S]*?)^```/m);
-  assert(layout, "Missing layout preferences example");
-  await writeFile(join(consumer.directory, "docs-example-layout.ts"), layout[1]);
+  const examples = [...choices.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
+  for (const entry of ["catalog", "layout-preferences"]) {
+    const example = examples.find((code) => code.includes(`"@jpahd/chatworks/${entry}"`));
+    assert(example, `Missing ${entry} example`);
+    await writeFile(join(consumer.directory, `docs-example-${entry}.ts`), example);
+  }
   const main = `
 import { layoutGraph as barrelGraph, type GraphLayout } from '@jpahd/chatworks';
 import { CwAttachment } from '@jpahd/chatworks/attachment';
@@ -162,6 +165,7 @@ assert.deepEqual(registrations.splice(0), ['cw-message-input']);
 const { CwLayoutPreferences } = await import('@jpahd/chatworks/layout-preferences');
 assert.equal(customElements.get('cw-layout-preferences'), CwLayoutPreferences);
 assert.deepEqual(registrations.splice(0), ['cw-layout-preferences']);
+await import('@jpahd/chatworks/catalog');
 await import('@jpahd/chatworks/attachments');
 await import('@jpahd/chatworks/clipboard');
 await import('@jpahd/chatworks/workbench');
@@ -234,7 +238,12 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     );
   }
   assert(inputModules.has(join(library, "dist/components/chat/message-input.js")));
-  const layoutModules = await browserModules("docs-example-layout.ts");
+  const catalogModules = await browserModules("docs-example-catalog.ts");
+  assert.deepEqual(
+    [...catalogModules].filter((id) => id.includes("/node_modules/")),
+    [join(library, "dist/lib/catalog.js")],
+  );
+  const layoutModules = await browserModules("docs-example-layout-preferences.ts");
   assert(layoutModules.has(join(library, "dist/components/settings/layout-preferences.js")));
   for (const id of layoutModules) {
     if (id.startsWith(library + sep)) {

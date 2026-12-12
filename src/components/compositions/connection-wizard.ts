@@ -15,7 +15,7 @@ import {
   type LlmConfigHost,
   type LocalEndpoint,
 } from "../../host.js";
-import { formatSources, providerSources, isLocalhostURL } from "../../lib/catalog.js";
+import { providerOptions, modelOptions, isLocalhostURL } from "../../lib/catalog.js";
 import "../primitives/combobox.js";
 import type { ComboboxOption } from "../primitives/combobox.js";
 import { browserStyles } from "../../styles.js";
@@ -134,21 +134,9 @@ export class GcConnectionWizard extends LitElement {
       label: ep.name,
       description: `local · ${ep.models?.length ?? 0} models`,
     }));
-    const cat: ComboboxOption[] = [...this.catalog]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((c) => {
-        const sourceTag = formatSources(providerSources(c));
-        return {
-          value: c.id,
-          label: c.name,
-          description: [c.type, `${c.models?.length ?? 0} models`, sourceTag]
-            .filter(Boolean)
-            .join(" · "),
-        };
-      });
     return [
       ...local,
-      ...cat,
+      ...providerOptions(this.catalog),
       { value: "openai", label: "openai (custom)", description: "OpenAI-compatible endpoint" },
       { value: "anthropic", label: "anthropic (custom)", description: "Anthropic API" },
     ];
@@ -168,26 +156,9 @@ export class GcConnectionWizard extends LitElement {
   }
 
   private get modelOptions(): ComboboxOption[] {
-    // Prefer catalog entries when we have them — they carry source,
-    // context window, and pricing metadata that a bare /v1/models
-    // response can't. Live-discovered IDs are the fallback when the
-    // user picked a custom or local provider outside the catalog.
-    if (this.catalogModels.length > 0) {
-      return this.catalogModels.map((m) => {
-        const sourceTag = formatSources(m.sources);
-        const ctx = m.contextWindow ? `${Math.round(Number(m.contextWindow) / 1000)}K` : "";
-        return {
-          value: m.id,
-          label: m.name || m.id,
-          description: [this.providerName, ctx, sourceTag].filter(Boolean).join(" · "),
-        };
-      });
-    }
-    return this.discoveredModels.map((id) => ({
-      value: id,
-      label: id,
-      description: this.providerName || "discovered",
-    }));
+    return this.catalogModels.length
+      ? modelOptions(this.catalogModels, this.providerName)
+      : modelOptions(this.discoveredModels, this.providerName || "discovered");
   }
 
   // ── Actions ─────────────────────────────────────────────────

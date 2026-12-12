@@ -19,6 +19,7 @@ import { layoutFields, layoutStyles } from "../settings/layout-fields.js";
 import {
   buildAvailabilityContext,
   formatSources,
+  modelOptions,
   providerSources,
   isProviderAvailable,
   isLocalhostURL,
@@ -460,11 +461,7 @@ export class GcSettingsPanel extends LitElement {
       // 1. Local models for the currently configured base URL.
       const localEp = this.localEndpoints.find((ep) => ep.url === baseUrl);
       if (localEp?.models?.length) {
-        return localEp.models.map((id: string) => ({
-          value: id,
-          label: id,
-          description: `${localEp.name} (local)`,
-        }));
+        return modelOptions(localEp.models, `${localEp.name} (local)`);
       }
 
       // 2. Catalog provider matching by base URL — most specific.
@@ -472,17 +469,7 @@ export class GcSettingsPanel extends LitElement {
         (c) => c.defaultBaseUrl && baseUrl?.startsWith(c.defaultBaseUrl),
       );
       if (byUrl?.models?.length) {
-        return byUrl.models.map((m) => ({
-          value: m.id,
-          label: m.name,
-          description: [
-            byUrl.name,
-            m.contextWindow ? `${Math.round(Number(m.contextWindow) / 1000)}K` : "",
-            formatSources(m.sources),
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        }));
+        return modelOptions(byUrl.models, byUrl.name);
       }
 
       // 3. Live-discovered models for an ad-hoc base URL (not in the
@@ -492,11 +479,7 @@ export class GcSettingsPanel extends LitElement {
       if (baseUrl) {
         const discovered = this.discoveredModelsByUrl.get(baseUrl);
         if (discovered && discovered.length > 0) {
-          return discovered.map((id) => ({
-            value: id,
-            label: id,
-            description: "discovered",
-          }));
+          return modelOptions(discovered, "discovered");
         }
         // Base URL set but unrecognised and no discovery hits — don't
         // show misleading models from other providers.
@@ -509,19 +492,7 @@ export class GcSettingsPanel extends LitElement {
       const availCtx = this.availabilityContext();
       return this.catalog
         .filter((c) => c.type === backend && isProviderAvailable(c, availCtx))
-        .flatMap((c) =>
-          (c.models ?? []).map((m) => ({
-            value: m.id,
-            label: m.name,
-            description: [
-              c.name,
-              m.contextWindow ? `${Math.round(Number(m.contextWindow) / 1000)}K` : "",
-              formatSources(m.sources),
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          })),
-        );
+        .flatMap((c) => modelOptions(c.models ?? [], c.name));
     }
 
     return [];

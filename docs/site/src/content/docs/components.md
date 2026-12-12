@@ -83,6 +83,69 @@ the save event: it can contain a key.
 
 </div>
 
+## Choose a provider and model
+
+If you already have a list, you don't need a wizard or a configuration host.
+[`providerOptions`](/api/catalog/functions/provideroptions/) sorts a copy by
+display name. [`modelOptions`](/api/catalog/functions/modeloptions/) keeps
+the order you supply. Neither helper loads data or registers any components.
+
+<div class="dark:sl-hidden">
+
+![A provider menu set to Garden and a searchable model field set to Orchard.](../../assets/screenshots/catalog-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![A provider menu set to Garden and a searchable model field set to Orchard.](../../assets/screenshots/catalog-dark.png)
+
+</div>
+
+Use native selects when only listed values are valid. In this example,
+switching providers replaces the model choices. Save **both IDs**, not just
+the model name: both providers offer `seedling`.
+
+```ts
+import { modelOptions, providerOptions } from "@jpahd/chatworks/catalog";
+
+const catalog = [
+  { id: "garden", name: "Garden", models: ["seedling", "orchard"] },
+  { id: "local", name: "Local", models: ["seedling"] },
+];
+
+const provider = document.createElement("select");
+const model = document.createElement("select");
+provider.name = "provider";
+model.name = "model";
+
+for (const { label, value } of providerOptions(catalog)) {
+  provider.add(new Option(label, value));
+}
+function updateModels() {
+  const selected = catalog.find(item => item.id === provider.value);
+  const options = modelOptions(selected?.models ?? []);
+  model.replaceChildren(...options.map(o => new Option(o.label, o.value)));
+  model.disabled = options.length === 0;
+}
+provider.addEventListener("change", updateModels);
+updateModels();
+
+for (const field of [provider, model]) {
+  const label = document.createElement("label");
+  label.append(field === provider ? "Provider " : "Model ", field);
+  document.body.append(label);
+}
+```
+
+For searchable suggestions, assign the same options to
+[`cw-combobox`](/api/combobox/overview/). It accepts free text: `gc-input`
+reports typed text, while `gc-select` carries a chosen option in `detail`.
+Clear the model field when the provider changes. If you have model metadata,
+pass objects such as `{ id: "orchard", name: "Orchard", contextWindow: 128000 }`
+instead of strings to show a label and context size. The host still decides
+which choices are available and whether to accept a typed ID.
+
 ## Edit layout preferences
 
 Use [`/layout-preferences`](/api/layout-preferences/overview/) for a

@@ -64,7 +64,8 @@ Use the narrowest entry that fits. Every path below follows
 - **Presentation:** `/markdown`, `/highlight`, `/diff` and `/commit-graph`.
   `/clipboard` reports the result through `gc:toast`. To display it, import
   `/toast` explicitly and mount `cw-toast`, or handle the event yourself.
-- **Configuration:** `/catalog` describes model availability. `/settings` and
+- **Configuration:** `/catalog` formats provider and model options for native
+  selects or `/combobox` and describes model availability. `/settings` and
   `/focus` are browser layout preferences, not provider configuration or
   keyboard focus management.
 - **Services:** implement `/host` yourself or use `/adapters/connect-rpc`.

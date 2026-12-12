@@ -30,6 +30,9 @@ application through the `actions` slot.
 
 </div>
 
+- For a custom speaker name or controls shared by two turns,
+  [group a question and answer](/conversations/#group-a-question-and-answer)
+  in ordinary HTML.
 - To display a conversation, pass an array of turns to
   [`/message-list`](/api/message-list/overview/). You still own the array.
   [Choose transcript controls](/conversations/#display-a-transcript)

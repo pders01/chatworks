@@ -106,6 +106,63 @@ You can also override `rename`, `pin`, `unpin`, `delete`, `confirmDelete` and
 the `messageCount` function. Return the complete count phrase, such as
 “1 post”, for the row's accessible name. The visible count stays numeric.
 
+## Group a question and answer
+
+Use individual [chat turns](/) when a source, note or action belongs to
+the whole exchange. For example, a garden index can answer a question from
+a local guide. The reader can check the source and write a note without
+adding either to the conversation.
+
+<div class="dark:sl-hidden">
+
+![A question and an answer from Garden index, followed by a source excerpt and a separate note field.](../../assets/screenshots/exchange-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![A question and an answer from Garden index, followed by a source excerpt and a separate note field.](../../assets/screenshots/exchange-dark.png)
+
+</div>
+
+Put the two turns and the controls in the same article:
+
+```html
+<article id="planting" style="display: grid; gap: 1rem">
+  <cw-chat-turn></cw-chat-turn>
+  <cw-chat-turn><span slot="speaker">Garden index</span></cw-chat-turn>
+  <details open>
+    <summary>Source: Planting guide, page 6</summary>
+    <blockquote>Move tomatoes outdoors after the last frost.</blockquote>
+  </details>
+  <label>My note <input type="text"></label>
+</article>
+```
+
+Then assign the messages in your browser module:
+
+```ts
+import "@jpahd/chatworks/chat-turn";
+import { MessageRole } from "@jpahd/chatworks/chat-types";
+
+const article = document.getElementById("planting")!;
+const [question, answer] = article.querySelectorAll("cw-chat-turn");
+question.turn = {
+  id: "question", role: MessageRole.USER,
+  content: "When can I move my tomatoes outside?",
+};
+answer.turn = {
+  id: "answer", role: MessageRole.ASSISTANT,
+  content: "Wait until the last frost has passed.",
+};
+```
+
+The `speaker` slot replaces the displayed role name, not the role or any
+model metadata. Remove the span to restore the default name. For a button
+that acts on just one message, use [that turn's actions slot](/#update-the-same-element).
+The source disclosure and note field are ordinary HTML. This example
+doesn't save the note.
+
 ## Display a transcript
 
 Use [`cw-message-list`](/api/message-list/overview/) on its own for a saved

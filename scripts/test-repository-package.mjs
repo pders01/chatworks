@@ -81,8 +81,8 @@ try {
     "utf8",
   );
   const browsing = [...conversations.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
-  assert.equal(browsing.length, 6, "Missing conversation examples");
-  const [sidebar, rename, threads, transcript, stream, drafts] = browsing;
+  assert.equal(browsing.length, 7, "Missing conversation examples");
+  const [sidebar, rename, threads, exchange, transcript, stream, drafts] = browsing;
   await writeFile(
     join(consumer.directory, "docs-example-sessions.ts"),
     [sidebar, rename].join("\n"),
@@ -91,6 +91,7 @@ try {
     join(consumer.directory, "docs-example-threads.ts"),
     [sidebar, threads].join("\n"),
   );
+  await writeFile(join(consumer.directory, "docs-example-exchange.ts"), exchange);
   await writeFile(join(consumer.directory, "docs-example-transcript.ts"), transcript);
   await writeFile(join(consumer.directory, "docs-example-stream.ts"), stream);
   await writeFile(
@@ -317,14 +318,20 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     if (id.startsWith(join(library, "dist/components/")))
       assert(id.endsWith("/chat/session-sidebar.js"), `Unexpected session UI: ${id}`);
   }
-  const transcriptModules = await browserModules("docs-example-transcript.ts");
-  assert(transcriptModules.has(join(library, "dist/components/chat/message-list.js")));
-  for (const id of transcriptModules) {
-    if (id.startsWith(library + sep))
+  for (const [example, entry] of [
+    ["exchange", "chat-turn"],
+    ["transcript", "message-list"],
+  ]) {
+    const modules = await browserModules(`docs-example-${example}.ts`);
+    assert(modules.has(join(library, `dist/components/chat/${entry}.js`)));
+    for (const id of modules) {
+      if (!id.startsWith(library + sep)) continue;
       assert(
         !/\/(?:host|composer|session-sidebar|chat-view)\.js$|\/adapters\//.test(id),
-        `Unexpected transcript dependency: ${id}`,
+        `Unexpected ${example} dependency: ${id}`,
       );
+      if (example === "exchange") assert(!id.endsWith("/message-list.js"), id);
+    }
   }
   const catalogModules = await browserModules("docs-example-catalog.ts");
   assert.deepEqual(

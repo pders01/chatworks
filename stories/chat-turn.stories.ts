@@ -97,18 +97,30 @@ export const LocalLookup: Story = {
     turn: {
       id: "lookup",
       role: MessageRole.ASSISTANT,
-      content: "The planting guide mentions tomatoes on page 6.",
+      content: "Wait until the last frost has passed.",
     },
   },
   render: ({ turn }) => html`<div class="story-frame constrained centered">
-    <div class="story-panel" style="max-width: 22rem">
+    <article class="story-panel story-stack" style="max-width: 32rem; padding: 1rem">
+      <cw-chat-turn
+        .turn=${{
+          id: "question",
+          role: MessageRole.USER,
+          content: "When can I move my tomatoes outside?",
+        }}
+      ></cw-chat-turn>
       <cw-chat-turn .turn=${turn}>
         <span slot="speaker">Garden index</span>
       </cw-chat-turn>
-    </div>
+      <details open>
+        <summary>Source: Planting guide, page 6</summary>
+        <blockquote>Move tomatoes outdoors after the last frost.</blockquote>
+      </details>
+      <label>My note <input type="text" /></label>
+    </article>
   </div>`,
   play: async ({ canvasElement }) => {
-    const message = canvasElement.querySelector("cw-chat-turn")!;
+    const message = canvasElement.querySelectorAll("cw-chat-turn")[1];
     await message.updateComplete;
     const name = message.querySelector<HTMLElement>('[slot="speaker"]')!;
     expect(name.checkVisibility()).toBe(true);

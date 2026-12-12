@@ -16,6 +16,12 @@ const shots = [
   ["readme", "chat-turn--readme", ".story-panel", 'button:text-is("Show details")'],
   ["chat-turn", "chat-turn--with-caller-actions", ".story-panel", 'button:text-is("regenerate")'],
   [
+    "exchange",
+    "chat-turn--local-lookup",
+    "article.story-panel",
+    'cw-chat-turn [slot="speaker"]:text-is("Garden index")',
+  ],
+  [
     "sessions",
     "chat-session-sidebar--navigation-only",
     ".story-panel",

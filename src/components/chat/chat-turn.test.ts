@@ -46,6 +46,31 @@ describe("cw-chat-turn", () => {
     }
   });
 
+  test("marks failed replies without losing the body or echoing diagnostics", async () => {
+    const element = new CwChatTurn();
+    document.body.append(element);
+    const failed = { ...assistantTurn, error: "Internal diagnostic" };
+    const article = () => element.shadowRoot!.querySelector("article")!.textContent!;
+    element.turn = failed;
+    await element.updateComplete;
+    expect(article()).toContain("Response incomplete.");
+    expect(article()).not.toContain(failed.error);
+    expect(element.shadowRoot!.querySelector(".body strong")?.textContent).toBe("display-only");
+
+    element.turn = { ...failed, content: "⚠ Internal diagnostic", html: undefined };
+    await element.updateComplete;
+    expect(article().match(/Internal diagnostic/g)).toHaveLength(1);
+    for (const turn of [
+      assistantTurn,
+      { ...failed, streaming: true },
+      { ...failed, role: MessageRole.SYSTEM },
+    ]) {
+      element.turn = turn;
+      await element.updateComplete;
+      expect(article()).not.toContain("Response incomplete.");
+    }
+  });
+
   test("renders assistant HTML, model, and token metadata with stable parts", async () => {
     const element = new CwChatTurn();
     element.turn = assistantTurn;

@@ -26,7 +26,9 @@ import "./tool-event.js";
  * The `actions` slot accepts caller-owned controls. The `body` slot can replace
  * the normal text/HTML body, for example while the owning message list edits a
  * turn. Ordering, editing state, retry/regeneration policy, and scroll behavior
- * remain caller-owned. Nested tool and thinking events bubble unchanged.
+ * remain caller-owned. Failed assistant turns keep their body and show
+ * “Response incomplete.” independently of the available actions. The marker
+ * does not include the error text. Nested tool and thinking events bubble unchanged.
  */
 @customElement("cw-chat-turn")
 export class CwChatTurn extends LitElement {
@@ -139,6 +141,9 @@ export class CwChatTurn extends LitElement {
         : html`${this.renderThinking(turn)}
             ${turn.tools?.length ? this.renderToolEvents(turn.tools) : nothing}
             <slot name="body">${body}</slot>
+            ${turn.role === MessageRole.ASSISTANT && !turn.streaming && turn.error
+              ? html`<strong class="incomplete">Response incomplete.</strong>`
+              : nothing}
             ${this.renderTokenInfo(turn)}`}
     </article>`;
   }
@@ -273,6 +278,11 @@ export class CwChatTurn extends LitElement {
       display: inline-block;
       margin-left: 0.1ch;
       width: 0.5ch;
+    }
+    .incomplete {
+      display: block;
+      margin-block-start: var(--space-2, 0.5rem);
+      overflow-wrap: anywhere;
     }
     .token-info {
       margin-top: var(--space-2, 0.5rem);

@@ -195,6 +195,12 @@ request or know which session is visible. Stop applying chunks when the
 request is superseded. Handle transport errors separately from a terminal
 `done` chunk that reports an error.
 
+When a reply fails, keep any partial text, set `streaming: false` and
+provide a nonempty `error`. Both a standalone turn and a transcript show
+**Response incomplete.** even with no actions. The marker doesn't print
+the error itself. If no text arrived, `applyMessageChunk` uses the terminal
+error as the message body, so only pass it errors suitable for display.
+
 ## Keep a draft for each session
 
 Combine the sidebar and transcript examples above with a

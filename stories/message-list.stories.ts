@@ -190,6 +190,42 @@ export const Streaming: Story = {
   },
 };
 
+export const InterruptedArchive: Story = {
+  render: () => html`<main class="story-frame constrained centered">
+    <div class="story-panel" style="max-width:38rem">
+      <cw-message-list
+        .actions=${[]}
+        .turns=${[
+          { id: "question", role: MessageRole.USER, content: "Which seeds can we start now?" },
+          {
+            id: "partial",
+            role: MessageRole.ASSISTANT,
+            content: "Start the peas outdoors and",
+            error: "Connection lost",
+          },
+          { id: "follow-up", role: MessageRole.USER, content: "What about tomatoes?" },
+          { id: "empty", role: MessageRole.ASSISTANT, content: "", error: "Connection lost" },
+        ]}
+      ></cw-message-list>
+    </div>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector("cw-message-list")!;
+    await list.updateComplete;
+    expect(list.shadowRoot!.querySelector("button")).toBeNull();
+    const turns = list.shadowRoot!.querySelectorAll("cw-chat-turn");
+    for (const reply of [turns[1], turns[3]]) {
+      await reply.updateComplete;
+      const article = reply.shadowRoot!.querySelector("article")!;
+      expect(article).toHaveTextContent("Response incomplete.");
+      expect(article).not.toHaveTextContent("Connection lost");
+    }
+    expect(turns[1].shadowRoot!.querySelector("article")).toHaveTextContent(
+      "Start the peas outdoors and",
+    );
+  },
+};
+
 export const FailedTurn: Story = {
   args: {
     turns: [

@@ -40,10 +40,7 @@ export type Turn = {
   html?: string;
   tokensIn?: number;
   tokensOut?: number;
-  // Non-empty when the assistant turn errored mid-stream or completed
-  // with Done.error. Surfaces a retry button on that turn and lets
-  // the regenerate path distinguish "rerun a good answer" from
-  // "recover from a failure".
+  /** A nonempty failure marks a stopped assistant response as incomplete, even without Retry. */
   error?: string;
   attachments?: ClientAttachment[];
   // Soft server-side notices ("images stripped — model doesn't support

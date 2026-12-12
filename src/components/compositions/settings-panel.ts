@@ -969,12 +969,22 @@ export class GcSettingsPanel extends LitElement {
                 part="action-btn"
                 @click=${(e: Event) => {
                   if (!current(e)) return;
-                  if (!confirm("Reset all settings to defaults? This cannot be undone.")) return;
-                  for (const k of settings.allKeys()) settings.reset(k);
-                  for (const entry of this.configEntries) {
-                    if (entry.value !== entry.defaultValue) {
+                  if (
+                    !confirm(
+                      "Reset layout, LLM, chat and session settings to defaults? This cannot be undone.",
+                    )
+                  )
+                    return;
+                  for (const k of settings.allKeys()) {
+                    if (!current(e)) return;
+                    settings.reset(k);
+                  }
+                  for (const { id } of sections) {
+                    // Layout edits browser preferences, never host entries named "layout".
+                    if (id === "layout") continue;
+                    for (const entry of this.configGroupEntries(id)) {
                       if (!current(e)) return;
-                      this.resetConfigEntry(entry);
+                      if (entry.value !== entry.defaultValue) this.resetConfigEntry(entry);
                     }
                   }
                   this.requestUpdate();

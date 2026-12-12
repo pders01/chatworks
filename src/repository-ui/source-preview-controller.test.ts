@@ -23,6 +23,18 @@ test("a loading listener can withdraw the read before it reaches the client", as
   }
 });
 
+test("closing an already closed surface does not trigger another change", async () => {
+  const previews = new SourcePreviewController(client(() => {}));
+  await previews.open("main", file("one"));
+  let changes = 0;
+  previews.addEventListener("change", () => {
+    if (++changes === 1) previews.close();
+  });
+  previews.close();
+  previews.close();
+  expect(changes).toBe(1);
+});
+
 test("replacing a client in an abort listener never forwards the previous file", async () => {
   const reads: string[] = [];
   const replacement = client((path) => reads.push("new:" + path));

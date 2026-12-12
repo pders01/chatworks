@@ -134,7 +134,9 @@ export class SourcePreviewController extends EventTarget {
       : Promise.resolve();
   }
 
+  /** Remove a surface once. Closing it again is silent, including from a change listener. */
   close(surfaceId = this.selected): void {
+    if (!this.files.has(surfaceId)) return;
     const request = this.requests.get(surfaceId);
     this.requests.delete(surfaceId);
     this.files.delete(surfaceId);

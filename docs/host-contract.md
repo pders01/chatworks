@@ -169,7 +169,10 @@ its detail. On `gc-profile-cancel`, dismiss the wizard without saving.
   Use `refreshProviderCatalog({})` to request an upstream refresh.
 - **Discovery.** `discoverLocalEndpoints({})` checks loopback endpoints.
   `discoverModels({ baseUrl, apiKey })` asks the selected endpoint for
-  model IDs and the provider name, or returns an error string.
+  model IDs and the provider name, or returns an error string. The wizard
+  and panel can request automatic discovery for HTTP loopback addresses,
+  with an empty key. Remote model discovery requires an explicit action.
+  The host must still authorize the endpoint and any redirects.
 
 ## AuthHost: host-owned authentication views
 

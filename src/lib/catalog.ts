@@ -188,12 +188,24 @@ function normalizeURL(u: string): string {
   return u.replace(/\/+$/, "").toLowerCase();
 }
 
-/** True if the URL points at the loopback interface. Local endpoints
- * need no API key, so they're exempt from key-leak warnings. */
+/**
+ * Recognize explicit HTTP loopback addresses eligible for automatic discovery.
+ * Require an unambiguous authority: no credentials, abbreviated IPv4, or
+ * hostname prefixes. This UI check does not authorize requests or redirects.
+ */
 export function isLocalhostURL(u: string): boolean {
-  return (
-    u.startsWith("http://localhost") || u.startsWith("http://127.") || u.startsWith("http://[::1]")
-  );
+  try {
+    const url = new URL(u);
+    if (url.protocol !== "http:" || url.username || url.password) return false;
+    const host = url.hostname;
+    const loopback = host === "localhost" || host === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(host);
+    // Reject spellings a non-browser host might parse differently.
+    return (
+      loopback && /^http:\/\/([^/?#]+)/i.exec(u)?.[1].toLowerCase().replace(/:\d+$/, "") === host
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Fold the three pieces of "what routes are configured" (local

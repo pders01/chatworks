@@ -151,8 +151,7 @@ export class GcConnectionWizard extends LitElement {
   private get uiIsPlaintext(): boolean {
     if (typeof window === "undefined") return false;
     if (window.location.protocol !== "http:") return false;
-    const host = window.location.hostname;
-    return host !== "localhost" && host !== "127.0.0.1" && host !== "::1";
+    return !isLocalhostURL(window.location.href);
   }
 
   private get modelOptions(): ComboboxOption[] {
@@ -200,12 +199,8 @@ export class GcConnectionWizard extends LitElement {
       }
     }
     // Local endpoints without auth → go straight to model discovery.
-    if (this.baseUrl.startsWith("http://localhost") || this.baseUrl.startsWith("http://127.")) {
-      this.testConnection();
-      this.step = "auth";
-    } else {
-      this.step = "auth";
-    }
+    this.step = "auth";
+    if (isLocalhostURL(this.baseUrl)) void this.testConnection();
   }
 
   private async testConnection() {
@@ -215,7 +210,7 @@ export class GcConnectionWizard extends LitElement {
     try {
       const resp = await this.llmConfigHost.discoverModels({
         baseUrl: this.baseUrl,
-        apiKey: this.apiKey,
+        apiKey: isLocalhostURL(this.baseUrl) ? "" : this.apiKey,
       });
       if (resp.error) {
         this.discoverError = resp.error;
@@ -410,8 +405,7 @@ export class GcConnectionWizard extends LitElement {
   }
 
   private renderAuthStep() {
-    const isLocal =
-      this.baseUrl.startsWith("http://localhost") || this.baseUrl.startsWith("http://127.");
+    const isLocal = isLocalhostURL(this.baseUrl);
     return html`
       <div class="step-body" part="step-body">
         <p class="step-desc" part="step-desc">

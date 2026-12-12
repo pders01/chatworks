@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
+import { expect, fn } from "storybook/test";
 import "@jpahd/chatworks/connection-wizard";
 import { createStoryLlmConfigHost } from "./support/story-host.js";
 import "./support/story-host.js";
@@ -95,6 +96,43 @@ async function waitForState(
   }
   throw new Error(`Connection wizard did not reach expected state: ${selector}`);
 }
+
+export const ExplicitRemoteDiscovery: Story = {
+  render: () => {
+    const host = createStoryLlmConfigHost();
+    host.discoverModels = fn(host.discoverModels);
+    const catalog = [
+      {
+        id: "remote",
+        name: "Remote",
+        type: "openai",
+        defaultBaseUrl: "http://localhost.example.test/v1",
+        defaultModelId: "",
+        models: [],
+      },
+    ];
+    return html`<cw-story-host .llmConfigHost=${host}>
+      <div class="story-frame constrained">
+        <cw-connection-wizard .catalog=${catalog}></cw-connection-wizard>
+      </div>
+    </cw-story-host>`;
+  },
+  play: async ({ canvasElement }) => {
+    const { discoverModels } = canvasElement.querySelector("cw-story-host")!.llmConfigHost;
+    const wizard = canvasElement.querySelector("cw-connection-wizard")!;
+    await wizard.updateComplete;
+    const picker = wizard.shadowRoot!.querySelector("cw-combobox")!;
+    picker.shadowRoot!.querySelector("input")!.focus();
+    await picker.updateComplete;
+    picker.shadowRoot!.querySelector('[role="option"]')!.dispatchEvent(new MouseEvent("mousedown"));
+    await wizard.updateComplete;
+    expect(discoverModels).not.toHaveBeenCalled();
+    expect(wizard.shadowRoot!.querySelector('input[type="password"]')).not.toBeNull();
+    findButton(wizard.shadowRoot, "test connection").click();
+    expect(discoverModels).toHaveBeenCalledTimes(1);
+    await wizard.updateComplete;
+  },
+};
 
 export const ModelsDiscovered: Story = {
   play: ({ canvasElement }) => openConnectionResult(canvasElement, "success"),

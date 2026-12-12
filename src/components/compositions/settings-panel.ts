@@ -297,7 +297,10 @@ export class GcSettingsPanel extends LitElement {
     const inLocal = this.localEndpoints.some((ep) => ep.url === baseUrl);
     if (inCatalog || inLocal) return;
     if (!opts.force && this.discoveredModelsByUrl.has(baseUrl)) return;
-    const apiKey = this.configEntries.find((e) => e.key === "LLM_API_KEY")?.value ?? "";
+    // Automatic loopback discovery must never forward a configured remote key.
+    const apiKey = opts.force
+      ? (this.configEntries.find((e) => e.key === "LLM_API_KEY")?.value ?? "")
+      : "";
     this.discoveringModelsForUrl = baseUrl;
     try {
       const resp = await this.llmConfigHost.discoverModels({ baseUrl, apiKey });

@@ -4,6 +4,7 @@
  */
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { componentPresentation } from "./presentation.js";
 import { commitRows, commitRowStyles, visibleCommits, type CommitSummary } from "./commit-rows.js";
 export type { CommitSummary } from "./commit-rows.js";
 
@@ -67,35 +68,16 @@ export class CwCommitList extends LitElement {
   }
 
   static override styles = [
+    componentPresentation,
     commitRowStyles,
     css`
       :host {
         display: block;
         min-inline-size: 0;
-        color: var(--reader-text, CanvasText);
-        background: var(--reader-surface, Canvas);
-        font: 14px/1.5 var(--reader-font, system-ui);
-        --_row-muted: light-dark(#58665d, #b3bdb5);
-        --_row-selected: light-dark(#eaf0eb, #273a2c);
-        --_row-border: light-dark(#dce1dc, #57765e);
-        --_row-focus: light-dark(#4e6b82, #a6cfee);
       }
       ol {
         margin: 0;
         padding: 4px;
-      }
-      button {
-        box-sizing: border-box;
-        font: inherit;
-        color: inherit;
-        cursor: pointer;
-      }
-      button:hover {
-        background: var(--reader-selected, var(--_row-selected));
-      }
-      button:focus-visible {
-        outline: 2px solid var(--reader-focus, var(--_row-focus));
-        outline-offset: 2px;
       }
     `,
   ];

@@ -107,22 +107,6 @@ body {
   border-radius: 0.25rem;
 }
 
-/* The reader's public theme API predates color-scheme defaults. Keep its
-   intentional tokens local to that element, not a catalog-wide palette. */
-portable-commits-reader {
-  --reader-text: CanvasText;
-  --reader-surface: Canvas;
-  --reader-control: light-dark(#f8faf7, #202620);
-  --reader-muted: light-dark(#58665d, #b6c4ba);
-  --reader-border: GrayText;
-  --reader-selected: light-dark(#eaf0eb, #27332c);
-  --reader-focus: light-dark(#315a78, #a3cef0);
-  --reader-success: light-dark(#23663a, #9ad5a9);
-  --reader-danger: light-dark(#a02b2b, #ffadad);
-  --reader-add: light-dark(#e1f0e4, #183421);
-  --reader-del: light-dark(#f8e7e7, #3d2020);
-}
-
 @media (max-width: 520px) {
   .composer-stage {
     block-size: calc(100dvh - 2rem);

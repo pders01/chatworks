@@ -239,8 +239,10 @@ export class CwDiffView extends LitElement {
       min-width: 0;
       min-height: 0;
       overflow: hidden;
+    }
+    .diff {
       font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-      font-size: 0.875rem;
+      font-size: 0.875em;
       line-height: 1.5;
     }
     .error {
@@ -263,8 +265,7 @@ export class CwDiffView extends LitElement {
       box-sizing: border-box;
       border-block-end: 1px solid var(--_cw-border);
       background: Canvas;
-      color: var(--_cw-muted);
-      font-family: system-ui, sans-serif;
+      color: CanvasText;
     }
     .file-state {
       position: sticky;
@@ -276,7 +277,6 @@ export class CwDiffView extends LitElement {
       padding: var(--space-4, 1rem);
       box-sizing: border-box;
       text-align: center;
-      font-family: system-ui, sans-serif;
     }
     .file-state span {
       color: var(--_cw-muted);
@@ -305,6 +305,7 @@ export class CwDiffView extends LitElement {
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       border-block-end: 1px solid var(--_cw-border);
       background: Canvas;
+      color: CanvasText;
       font-weight: 650;
     }
     .metadata {
@@ -330,7 +331,7 @@ export class CwDiffView extends LitElement {
       gap: var(--space-3, 0.75rem);
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       box-sizing: border-box;
-      background: ButtonFace;
+      background: color-mix(in srgb, currentColor 8%, transparent);
     }
     .hunk-range {
       flex: none;

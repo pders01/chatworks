@@ -106,8 +106,12 @@ host's heading hierarchy and provide height for its panes.
 
 ## Presentation and examples
 
-The `--reader-*` custom properties, including `--reader-surface`, support host
-theming. See the light/dark styles in
+The list and reader inherit the document's font, color and color scheme.
+Set `--reader-font`, `--reader-text`, `--reader-surface`, `--reader-control`,
+`--reader-border`, `--reader-muted`, `--reader-selected` or `--reader-focus`
+on a wrapper to customize them. The reader also supports `--reader-mono`,
+`--reader-add`, `--reader-del`, `--reader-success` and `--reader-danger`.
+For an explicitly themed host, see the light/dark styles in
 [the standalone example](https://github.com/pders01/chatworks/tree/main/examples/commits-reader).
 The example and Storybook use synthetic providers, not a bundled backend.
 Artifact setup and verification commands are in

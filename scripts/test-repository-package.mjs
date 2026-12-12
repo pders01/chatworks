@@ -335,9 +335,13 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
   const rows = await browserModules("docs-example-commit-list.ts");
   assert.deepEqual(
     [...rows].filter((id) => id.startsWith(library + sep)).sort(),
-    ["commits-reader/commit-list", "commits-reader/commit-rows", "lib/commit-graph"].map((id) =>
-      join(library, "dist", id + ".js"),
-    ),
+    [
+      "commits-reader/commit-list",
+      "commits-reader/commit-rows",
+      "commits-reader/presentation",
+      "lib/commit-graph",
+      "styles",
+    ].map((id) => join(library, "dist", id + ".js")),
   );
   for (const id of rows)
     assert(

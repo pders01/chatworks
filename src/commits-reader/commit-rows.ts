@@ -88,7 +88,6 @@ export const commitRowStyles = css`
     overflow: auto;
     flex: 1;
     min-height: 0;
-    scrollbar-width: thin;
   }
   li > button {
     display: flex;
@@ -98,13 +97,19 @@ export const commitRowStyles = css`
     min-height: 58px;
     padding: 6px 10px;
     border: 1px solid transparent;
-    border-radius: 6px;
+    color: inherit;
     background: transparent;
     text-align: start;
   }
+  li > button:hover {
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+  li > button:focus-visible {
+    outline-offset: -2px;
+  }
   li > button[aria-pressed="true"] {
-    border-color: var(--reader-border, var(--_row-border, #dce1dc));
-    background: var(--reader-selected, var(--_row-selected, #eaf0eb));
+    border-inline-start-color: var(--reader-focus, currentColor);
+    background: var(--_reader-selected);
   }
   li > button span {
     min-width: 0;
@@ -114,15 +119,14 @@ export const commitRowStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
   }
   li small {
     overflow-wrap: anywhere;
     display: block;
     margin-top: 3px;
-    color: var(--reader-muted, var(--_row-muted, #58665d));
-    font-size: 11px;
+    color: var(--_reader-muted);
+    font-size: 0.875em;
     font-weight: 400;
   }
   svg {
@@ -131,7 +135,7 @@ export const commitRowStyles = css`
     /* Bridge the row's 6px padding and 1px border so parent edges meet. */
     margin-block: -7px;
     min-height: 58px;
-    color: var(--reader-focus, var(--_row-focus, #4e6b82));
+    color: var(--reader-focus, currentColor);
   }
   svg path {
     fill: none;

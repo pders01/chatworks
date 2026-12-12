@@ -3,6 +3,7 @@ import { expect } from "storybook/test";
 import { html } from "lit";
 import { MessageRole } from "@jpahd/chatworks/chat-types";
 import "@jpahd/chatworks/chat-turn";
+import "@jpahd/chatworks/commit-list";
 import "@jpahd/chatworks/message-input";
 import "@jpahd/chatworks/workbench-switcher";
 import "@jpahd/chatworks/layout-preferences";
@@ -44,6 +45,17 @@ const meta = {
           model: "Garden",
         }}
       ></cw-chat-turn>
+      <cw-commit-list
+        .selected=${"a".repeat(40)}
+        .commits=${[
+          {
+            sha: "a".repeat(40),
+            message: "Update the watering rota",
+            authorName: "Mira",
+            parentShas: [],
+          },
+        ]}
+      ></cw-commit-list>
       <cw-message-input></cw-message-input>
       <cw-layout-preferences></cw-layout-preferences>
     </div>

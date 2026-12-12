@@ -47,14 +47,21 @@ export class CwDiffView extends LitElement {
   @state() private highlightedLines: string[] = [];
   @state() private error = "";
   private generation = 0;
+  private refreshOnConnect = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    void this.highlight();
+    // On reinsertion the host may have replaced its syntax highlighter.
+    this.refreshOnConnect = true;
+    this.requestUpdate();
   }
 
-  override updated(changed: Map<string, unknown>): void {
-    if (changed.has("rawDiff") && changed.get("rawDiff") !== undefined) void this.highlight();
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    // The initial patch can arrive after connection but before the first render.
+    if (this.isConnected && (this.refreshOnConnect || changed.has("rawDiff"))) {
+      this.refreshOnConnect = false;
+      void this.highlight();
+    }
   }
 
   private async highlight(): Promise<void> {
@@ -81,7 +88,7 @@ export class CwDiffView extends LitElement {
       this.rendered = addLineNumbers(highlighted);
       this.phase = "ready";
     } catch (error) {
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || rawDiff !== this.rawDiff) return;
       this.error = error instanceof Error ? error.message : String(error);
       this.phase = "error";
     }

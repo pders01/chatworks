@@ -1,8 +1,41 @@
 import { afterEach, expect, test } from "bun:test";
+import { plainCodeHtml, setSyntaxHighlighter } from "../../lib/highlight.js";
 import { CwDiffView } from "./diff-view.js";
 
 afterEach(() => {
   document.body.replaceChildren();
+});
+
+test("highlights only the latest patch on connection and reconnection", async () => {
+  const calls: string[] = [];
+  const reset = setSyntaxHighlighter((code, language) => {
+    calls.push(code);
+    return plainCodeHtml(code, language);
+  });
+  try {
+    const diff = document.createElement("cw-diff-view");
+    diff.rawDiff = "@@ -1 +1 @@\n-first\n+second\n";
+    document.body.append(diff);
+    diff.rawDiff = "@@ -1 +1 @@\n-second\n+third\n";
+    await diff.updateComplete;
+    expect(calls).toEqual([diff.rawDiff]);
+    await settleDiff(diff, '[part="viewport"]');
+    expect(diff.shadowRoot?.textContent).toContain("third");
+
+    diff.remove();
+    diff.rawDiff = "@@ -1 +1 @@\n-third\n+fourth\n";
+    document.body.append(diff);
+    await diff.updateComplete;
+    expect(calls).toHaveLength(2);
+    await settleDiff(diff, '[part="viewport"]');
+    expect(diff.shadowRoot?.textContent).toContain("fourth");
+
+    diff.rawDiff = "";
+    await diff.updateComplete;
+    expect(diff.shadowRoot?.querySelector('[part="empty"]')?.textContent).toBe("no changes");
+  } finally {
+    reset();
+  }
 });
 
 test("split diff rows do not preserve Lit template indentation", async () => {

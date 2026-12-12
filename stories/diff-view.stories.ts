@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
+import { expect, waitFor } from "storybook/test";
 import { CwDiffView } from "@jpahd/chatworks/diff-view";
 
 void CwDiffView;
@@ -95,6 +96,18 @@ export default meta;
 type Story = StoryObj<DiffArgs>;
 
 export const Unified: Story = {};
+
+export const AssignAfterAppend: Story = {
+  render: () => html`<div class="story-frame"></div>`,
+  parameters: { controls: { disable: true } },
+  play: async ({ canvasElement }) => {
+    const diff = document.createElement("cw-diff-view");
+    canvasElement.querySelector(".story-frame")!.append(diff);
+    diff.rawDiff = patch;
+    await waitFor(() => expect(diff.shadowRoot!.querySelector('[part="viewport"]')).not.toBeNull());
+    expect(diff.shadowRoot!.textContent).toContain("wateringDays");
+  },
+};
 
 export const Split: Story = {
   args: { split: true },

@@ -13,7 +13,7 @@ Chatworks. To use the system font and follow the user's preferred scheme:
 ```
 
 Set these properties on a wrapper instead to affect only its descendants.
-Native controls use the surrounding typography but retain platform colors
+Native controls inside components inherit typography but retain platform colors
 and interaction states. Set `accent-color` on an ancestor for controls
 that support it, such as range inputs. Code and revision IDs can use a
 monospace face. Popups need opaque backgrounds and use system colors.
@@ -23,6 +23,46 @@ and distinctions such as selected rows and added or deleted lines. For
 custom separators and secondary text, set `--cw-border-color` and
 `--cw-muted-color` on a wrapper. Check contrast against your background
 in both schemes. For more specific changes, use the parts below.
+
+## Mix components with native controls
+
+Chatworks doesn't style the rest of the page. A search field next to a
+commit list or a button below a diff can still use the browser's smaller
+control font. To align them with the source preview's actions, give the
+surrounding section a `review` class and style its own controls:
+
+```css
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.review > :is(h1, h2, p) {
+  margin: 0;
+}
+
+.review > button {
+  justify-self: start;
+}
+
+.review :is(button, input[type="search"]) {
+  box-sizing: border-box;
+  font: inherit;
+  max-inline-size: 100%;
+  min-block-size: 2.25rem;
+}
+
+@media (pointer: coarse) {
+  .review :is(button, input[type="search"]) {
+    min-block-size: 2.75rem;
+  }
+}
+```
+
+The grid sets the space **between** elements. Each component handles its
+own internal spacing. The selectors above don't cross shadow boundaries,
+and the controls keep their native appearance.
 
 ## CSS parts
 

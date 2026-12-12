@@ -36,6 +36,9 @@ full `sha`, `message`, `authorName`, optional display `shortSha` and optional
 parents per commit. Invalid IDs and excessive counts produce an alert, not
 partial rows. Graph edges only describe the rows in view.
 
+The standalone list shows up to two lines per subject. Use the selected
+SHA to show the full message outside the list.
+
 Set `filter` to match a message, author or SHA prefix. Listen for
 `cw:commit-select` and set `selected` to the accepted `detail.sha`.
 Changing the filter doesn't clear selection. The list doesn't fetch

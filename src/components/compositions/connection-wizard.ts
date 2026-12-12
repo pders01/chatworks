@@ -87,10 +87,7 @@ export class GcConnectionWizard extends LitElement {
   @state() private discoveredModels: string[] = [];
   @state() private discoverError = "";
   @state() private providerName = "";
-  // Richer model metadata from the catalog, used in preference to the
-  // bare discoveredModels when the user picks a catalog-known provider.
-  // Carries pricing/context/source data so the model step can render
-  // without a live /v1/models probe.
+  // Use catalog metadata when available without a live /v1/models probe.
   @state() private catalogModels: CatalogModel[] = [];
 
   override willUpdate(changed: Map<string, unknown>) {

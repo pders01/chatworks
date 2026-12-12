@@ -208,7 +208,11 @@ assert.deepEqual(registrations.splice(0), ['cw-message-input']);
 const { CwLayoutPreferences } = await import('@jpahd/chatworks/layout-preferences');
 assert.equal(customElements.get('cw-layout-preferences'), CwLayoutPreferences);
 assert.deepEqual(registrations.splice(0), ['cw-layout-preferences']);
-await import('@jpahd/chatworks/catalog');
+const catalog = await import('@jpahd/chatworks/catalog');
+for (const name of ['findModelPricing', 'estimateTokensFromChars', 'estimateCostUsd'])
+  assert(!(name in catalog), name);
+const chatTypes = await import('@jpahd/chatworks/chat-types');
+assert(!('estimateCost' in chatTypes));
 await import('@jpahd/chatworks/attachments');
 await import('@jpahd/chatworks/clipboard');
 await import('@jpahd/chatworks/workbench');

@@ -230,37 +230,16 @@ Both `cw-chat-turn` and `cw-message-list` display the counts you supply on
 a reply. Omit an unknown count rather than setting it to zero. During
 streaming, the progress indicator takes the place of this metadata.
 
-Omit `costLabel` for counts alone. You can also supply just a label, such
-as “Included in subscription”. The label is plain text, not an amount used
-for send confirmation. For a live reply, assign a new turn with the label
-once you know the applicable price.
-
-If you know the rates, [`estimateCostUsd`](/api/catalog/functions/estimatecostusd/)
-calculates a numeric estimate. For example, to replace the euro label above
-with a USD estimate using **synthetic** rates per million tokens:
+Omit `costLabel` for counts alone. Chatworks displays the label as plain
+text. Your application decides whether to show a price and how to calculate
+it. If the host reports that a subscription covers this reply, replace
+the estimate without changing the token counts:
 
 ```ts
-import { estimateCostUsd } from "@jpahd/chatworks/catalog";
-
-const reply = list.turns[1];
-const rates = { in: 3, out: 12 };
-if (reply.tokensIn != null && reply.tokensOut != null) {
-  const usd = estimateCostUsd(reply.tokensIn, reply.tokensOut, rates);
-  list.turns = list.turns.map(turn =>
-    turn === reply ? { ...turn, costLabel: "Estimated $" + usd.toFixed(3) } : turn
-  );
-}
+list.turns = list.turns.map(turn =>
+  turn.id === "answer" ? { ...turn, costLabel: "Included in subscription" } : turn
+);
 ```
-
-When using [`findModelPricing`](/api/catalog/functions/findmodelpricing/),
-pass only the relevant provider: `findModelPricing(id, [provider])`.
-The first matching model ID wins. Check for `null` before estimating:
-unknown pricing and explicit zero rates both produce a numeric estimate
-of zero.
-
-If you want the fixed rates from `@jpahd/chatworks/chat-types`, set
-`costLabel` to the result of [`estimateCost(model, tokensIn, tokensOut)`](/api/chat-types/functions/estimatecost/).
-It assumes fallback rates even for unknown models. Neither estimate is a bill.
 
 ## Render a streamed reply
 

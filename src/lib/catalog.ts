@@ -1,5 +1,5 @@
 /**
- * Describe model availability, pricing and source attribution. Cost estimates are not billing records.
+ * Describe model availability and source attribution.
  *
  * @module catalog
  */
@@ -237,52 +237,4 @@ export function hostOf(u: string): string {
   } catch {
     return "";
   }
-}
-
-/** Per-1M-token pricing pair. */
-export interface ModelPricing {
-  in: number;
-  out: number;
-}
-
-/**
- * Return the rates for the first exact model ID match in catalog order.
- * A matching entry with two zero rates returns `{ in: 0, out: 0 }`; no match
- * returns `null`. If providers share an ID, pass just the intended provider.
- */
-export function findModelPricing(
-  modelId: string,
-  catalog: readonly CatalogProvider[],
-): ModelPricing | null {
-  for (const prov of catalog) {
-    for (const m of prov.models ?? []) {
-      if (m.id === modelId) {
-        return { in: m.costPer1mIn, out: m.costPer1mOut };
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * Estimate one token per four characters, rounded up. This is a rough
- * heuristic for English prose, not a tokenizer or a bound on usage.
- */
-export function estimateTokensFromChars(chars: number): number {
-  return Math.ceil(chars / 4);
-}
-
-/**
- * Estimate USD from token counts and rates per million tokens.
- * A missing rate pair (`null`) returns zero for compatibility. Check the
- * pricing object first to distinguish an unknown rate from a zero rate.
- * This estimate is not a billed amount.
- */
-export function estimateCostUsd(
-  tokensIn: number,
-  tokensOut: number,
-  pricing: ModelPricing | null,
-): number {
-  if (!pricing) return 0;
-  return (tokensIn * pricing.in + tokensOut * pricing.out) / 1_000_000;
 }

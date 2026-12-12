@@ -380,9 +380,15 @@ export class WorkbenchRegistry extends EventTarget {
 export class WorkbenchExtensionHost {
   private readonly active = new Map<string, { extension: WorkbenchExtension; dispose(): void }>();
 
+  /**
+   * @param registry - Shared commands, views and host services.
+   * @param storageBackend - Omit for browser localStorage when available.
+   * Pass null to keep extension storage in memory for each activation,
+   * without even looking up browser storage. This is not a sandbox.
+   */
   constructor(
     readonly registry: WorkbenchRegistry,
-    private readonly storageBackend = defaultStorage(),
+    private readonly storageBackend: Storage | null | undefined = defaultStorage(),
   ) {}
 
   ids(): string[] {
@@ -430,7 +436,7 @@ export class WorkbenchExtensionHost {
       registry: this.registry,
       services: this.registry.services,
       subscriptions,
-      storage: new WorkbenchStorage(id, this.storageBackend),
+      storage: new WorkbenchStorage(id, this.storageBackend ?? undefined),
       registerView: (view) => register(() => this.registry.registerView(view, id)),
       registerCommand: (command) => register(() => this.registry.registerCommand(command, id)),
       contribute: (point, contribution) =>

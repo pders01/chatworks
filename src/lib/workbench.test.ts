@@ -73,6 +73,22 @@ describe("WorkbenchRegistry", () => {
 });
 
 describe("WorkbenchExtensionHost", () => {
+  test("null keeps extension state in memory for one activation only", async () => {
+    const host = new WorkbenchExtensionHost(new WorkbenchRegistry(), null);
+    const extension = {
+      id: "garden.volatile",
+      activate({ storage }: WorkbenchExtensionContext) {
+        expect(storage.get("page", 0)).toBe(0);
+        storage.set("page", 9);
+        expect(storage.get("page", 0)).toBe(9);
+      },
+    };
+    await host.activate(extension);
+    await host.deactivateAll();
+    await host.activate(extension);
+    await host.deactivateAll();
+  });
+
   test("owns and cleans up all extension registrations", async () => {
     const registry = new WorkbenchRegistry();
     const host = new WorkbenchExtensionHost(registry);

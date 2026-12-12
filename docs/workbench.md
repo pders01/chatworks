@@ -112,40 +112,64 @@ renderer to retry. Only supply trusted code.
 
 ## Register views and commands
 
-The host owns the shell and the capabilities. Extensions contribute views and
-commands, or publish values to host-defined contribution points. A view can mount
-any custom element or framework into the provided element, so a kanban board,
-canvas, issue triage view, or document editor does not have to pretend to be a
-chat message.
+A registry helps when several controls can open the same view. Here the
+switcher and a command both change the active view. The host listens for
+registry changes so the content follows either route.
+
+The extension groups the two views and command for cleanup. Pass `null`
+for in-memory storage. If you don't need an extension lifetime, call
+`registry.registerView()` and `registry.registerCommand()` directly and
+dispose the returned handles yourself.
 
 ```ts
-import { WorkbenchExtensionHost, WorkbenchRegistry, type WorkbenchExtension } from "@jpahd/chatworks/workbench";
+import { WorkbenchExtensionHost, WorkbenchRegistry } from "@jpahd/chatworks/workbench";
 import "@jpahd/chatworks/workbench-view";
 import "@jpahd/chatworks/workbench-switcher";
 import "@jpahd/chatworks/command-palette";
 
 const registry = new WorkbenchRegistry();
-const extensions = new WorkbenchExtensionHost(registry);
+const extensions = new WorkbenchExtensionHost(registry, null);
+await extensions.activate({
+  id: "garden",
+  activate(context) {
+    context.registerView({
+      id: "beds", title: "Garden beds",
+      mount(surface) { surface.textContent = "Beds: carrots and peas"; },
+    });
+    context.registerView({
+      id: "water", title: "Watering schedule",
+      mount(surface) { surface.textContent = "Water on Friday"; },
+    });
+    context.registerCommand({
+      id: "water.open", title: "Show watering schedule",
+      run() { context.openView("water"); },
+    });
+  },
+});
 
-async function enable(extension: WorkbenchExtension, documents: Map<string, string>) {
-  registry.services.provide("acme.documents", documents);
-  registry.setContext("acme.workspaceOpen", true);
-  await extensions.activate(extension);
+const switcher = document.createElement("cw-workbench-switcher");
+const palette = document.createElement("cw-command-palette");
+const view = document.createElement("cw-workbench-view");
+switcher.registry = palette.registry = view.registry = registry;
+const open = document.createElement("button");
+open.textContent = "Find a command";
+open.onclick = () => palette.show();
+
+const sync = () => { view.viewId = registry.activeView("primary"); };
+registry.addEventListener("cw:workbench-change", sync);
+registry.openView("beds");
+document.body.append(switcher, open, palette, view);
+
+async function dispose() {
+  registry.removeEventListener("cw:workbench-change", sync);
+  for (const element of [switcher, open, palette, view]) element.remove();
+  await extensions.deactivateAll();
 }
 ```
 
-The rendering pieces are deliberately independent:
-
-```html
-<cw-workbench-switcher></cw-workbench-switcher>
-<cw-workbench-view></cw-workbench-view>
-<cw-command-palette></cw-command-palette>
-```
-
-Set each component's `registry` property. Set `viewId` on
-`cw-workbench-view`; listen for `cw:view-selected`, or read
-`registry.activeView(region)`, when the host controls routing. The palette is
-opened with its `show()` method, leaving shortcut policy to the embedding app.
+Call `dispose()` when removing the workspace. Separate regions have their
+own active IDs. To follow another region, set `switcher.region` and use
+the same name in `registry.activeView(region)`.
 
 ## Author an extension
 
@@ -166,7 +190,7 @@ export function activate(context) {
     mount(container) {
       const board = document.createElement("example-kanban");
       board.columns = context.storage.get("columns", ["Backlog", "Doing", "Done"]);
-      board.assistant = context.services.get("acme.assistant");
+      board.assistant = context.services.tryGet("acme.assistant");
       container.append(board);
 
       const save = (event) => context.storage.set("columns", event.detail.columns);
@@ -241,8 +265,13 @@ renders `registry.contributions(point)`.
 
 ### State and lifecycle
 
-`context.storage` is JSON storage namespaced by extension ID. It persists through
-`localStorage` when available and falls back to memory when storage is blocked.
+`context.storage` is JSON storage namespaced by extension ID. By default it uses
+`localStorage` when available and falls back to memory when blocked.
+The second argument to `WorkbenchExtensionHost` can instead be your own
+`Storage` backend or `null` for fresh memory on each activation. This
+choice only affects the provided storage, not what trusted extension code
+can do on the page.
+
 Register through the context helpers, not directly on the shared registry,
 to tie registrations to this activation. Push other resources onto
 `context.subscriptions` while active. Cleanup runs in reverse order,

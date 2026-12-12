@@ -715,12 +715,20 @@ export class GcConnectionWizard extends LitElement {
     ${browserStyles}
     :host {
       display: block;
+      min-inline-size: 0;
+      max-inline-size: 100%;
     }
     .wizard {
+      container-type: inline-size;
+      /* Preserve a usable preferred width in shrink-to-fit grid and flex slots. */
+      contain-intrinsic-inline-size: 22rem;
+      overflow-wrap: anywhere;
       padding: var(--space-4, 1rem);
     }
     .wizard-header {
       display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2, 0.5rem);
       align-items: center;
       justify-content: space-between;
       margin-bottom: var(--space-3, 0.75rem);
@@ -760,6 +768,17 @@ export class GcConnectionWizard extends LitElement {
     }
     .step-line.done {
       background: Highlight;
+    }
+
+    @container (inline-size < 22rem) {
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+        gap: var(--space-2, 0.5rem);
+      }
+      .step-line {
+        display: none;
+      }
     }
 
     /* Step content */
@@ -804,6 +823,7 @@ export class GcConnectionWizard extends LitElement {
     /* Connection info */
     .connection-info {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2, 0.5rem);
     }
@@ -864,6 +884,7 @@ export class GcConnectionWizard extends LitElement {
 
     .save-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--space-2, 0.5rem);
       margin-top: var(--space-2, 0.5rem);
     }

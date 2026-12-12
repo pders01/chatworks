@@ -113,7 +113,10 @@ export const ExplicitRemoteDiscovery: Story = {
     ];
     return html`<cw-story-host .llmConfigHost=${host}>
       <div class="story-frame constrained">
-        <cw-connection-wizard .catalog=${catalog}></cw-connection-wizard>
+        <cw-connection-wizard
+          style="width:min(100%, 19rem)"
+          .catalog=${catalog}
+        ></cw-connection-wizard>
       </div>
     </cw-story-host>`;
   },
@@ -128,6 +131,10 @@ export const ExplicitRemoteDiscovery: Story = {
     await wizard.updateComplete;
     expect(discoverModels).not.toHaveBeenCalled();
     expect(wizard.shadowRoot!.querySelector('input[type="password"]')).not.toBeNull();
+    expect(wizard.scrollWidth).toBeLessThanOrEqual(wizard.clientWidth);
+    for (const step of wizard.shadowRoot!.querySelectorAll<HTMLButtonElement>(".step-dot")) {
+      expect(step.scrollWidth).toBeLessThanOrEqual(step.clientWidth);
+    }
     findButton(wizard.shadowRoot, "test connection").click();
     expect(discoverModels).toHaveBeenCalledTimes(1);
     await wizard.updateComplete;

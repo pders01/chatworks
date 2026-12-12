@@ -1,0 +1,4 @@
+.astro/
+src/content/docs/api/
+src/content/docs/protocol/
+src/content/docs/guides/

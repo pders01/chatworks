@@ -56,6 +56,12 @@ try {
     }
   }
   assert.equal(exampleCount, 6, "Missing complete consumer API examples");
+  // The second snippet updates the element created by the first. Compile them
+  // together in the consumer, where only the packed public entries are visible.
+  const tutorial = await readFile(join(root, "docs/site/src/content/docs/index.md"), "utf8");
+  const snippets = [...tutorial.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
+  assert.equal(snippets.length, 2, "Missing chat turn tutorial steps");
+  await writeFile(join(consumer.directory, "docs-example-turn.ts"), snippets.join("\n"));
   const main = `
 import { layoutGraph as barrelGraph, type GraphLayout } from '@jpahd/chatworks';
 import { CwAttachment } from '@jpahd/chatworks/attachment';
@@ -109,7 +115,7 @@ void (undefined as ChatHost|undefined); void (undefined as AnnotationClient|unde
     "-p",
     "tsconfig.json",
   ]);
-  console.log("Packed consumer guide allowlist and six public API examples passed");
+  console.log("Packed guide allowlist, six public API examples and chat turn tutorial passed");
   const fixtureRequire = createRequire(join(consumer.directory, "package.json"));
   const libraryRequire = createRequire(
     join(consumer.directory, "node_modules/@jpahd/chatworks/package.json"),

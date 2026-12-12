@@ -66,6 +66,29 @@ To adopt a Repokit update, first push its intended commit to GitHub, then change
 them in Chatworks CI. A branch name is not an immutable dependency selection.
 This workflow does not automatically follow Repokit's `main` or publish packages.
 
+## Documentation
+
+After staging the six packages and running `npm run build`, use Node 22.23.4+
+and npm to install the separate documentation project:
+
+```sh
+npm ci --prefix docs/site --ignore-scripts
+npm run docs        # http://127.0.0.1:4174/
+npm run docs:build  # validates internal links and builds the search index
+npm --prefix docs/site run preview
+```
+
+Edit the six packaged guides in `docs/*.md` and the introductory pages in
+`docs/site/src/content/docs/`. Starlight prepares the packaged guides at
+startup. TypeDoc reads the compiled declarations listed in `package.json`.
+After changing API comments, rebuild Chatworks and restart the docs server.
+Don't edit generated `guides/`, `api/` or `protocol/` pages. Storybook remains
+the place for interactive states and component tests.
+
+CI sets `DOCS_URL=https://pders01.github.io/chatworks/` for the static build.
+Set the same variable for both build and preview to test that subpath.
+The check does not publish the site.
+
 ## Catalog and examples
 
 ```sh

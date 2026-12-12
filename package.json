@@ -196,6 +196,8 @@
   "scripts": {
     "check": "tsc --noEmit",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "docs": "npm --prefix docs/site run dev --",
+    "docs:build": "npm --prefix docs/site run build",
     "build:watch": "tsc -w -p tsconfig.build.json",
     "test": "bun --no-env-file test src/",
     "dev:artifacts": "node scripts/install-development-artifacts.mjs",

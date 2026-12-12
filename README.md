@@ -84,6 +84,11 @@ provide annotation RPC. No component automatically uploads private notes.
 
 ## Guides
 
+The [documentation site](https://github.com/pders01/chatworks/blob/main/CONTRIBUTING.md#documentation)
+starts with a single message, then shows how to choose a host or connect to
+git-chat. It includes these same guides and a searchable API reference for
+the compiled public entries. Storybook shows the components in use.
+
 - [Host contracts](docs/host-contract.md): injecting chat, repository and
   configuration capabilities.
 - [Workbench](docs/workbench.md): extension-owned views, commands and services.

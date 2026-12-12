@@ -7,13 +7,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { copyText } from "../../lib/clipboard.js";
-import {
-  estimateCost,
-  fmtNum,
-  MessageRole,
-  type ToolEvent,
-  type Turn,
-} from "../../lib/chat-types.js";
+import { fmtNum, MessageRole, type ToolEvent, type Turn } from "../../lib/chat-types.js";
 import { browserStyles } from "../../styles.js";
 import { speakerName } from "./turn-role.js";
 import "./attachment.js";
@@ -95,14 +89,11 @@ export class CwChatTurn extends LitElement {
     if (turn.streaming) {
       return html`<div class="token-info" part="token-info">streaming...</div>`;
     }
-    if (!turn.tokensIn && !turn.tokensOut) return nothing;
-    return html`<div class="token-info" part="token-info">
-      ${turn.model ? turn.model.toLowerCase() : ""}${turn.model ? " · " : ""}${fmtNum(
-        turn.tokensIn ?? 0,
-      )}
-      in · ${fmtNum(turn.tokensOut ?? 0)} out ·
-      ${estimateCost(turn.model ?? "", turn.tokensIn ?? 0, turn.tokensOut ?? 0)}
-    </div>`;
+    const usage: string[] = [];
+    if (turn.tokensIn != null) usage.push(`${fmtNum(turn.tokensIn)} in`);
+    if (turn.tokensOut != null) usage.push(`${fmtNum(turn.tokensOut)} out`);
+    if (!usage.length) return nothing;
+    return html`<div class="token-info" part="token-info">${usage.join(" · ")}</div>`;
   }
 
   override render() {

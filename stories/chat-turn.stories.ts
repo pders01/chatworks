@@ -72,7 +72,15 @@ export const Readme: Story = {
   },
 };
 
-export const Assistant: Story = {};
+export const Assistant: Story = {
+  play: async ({ canvasElement }) => {
+    const message = canvasElement.querySelector("cw-chat-turn")!;
+    await message.updateComplete;
+    const root = message.shadowRoot!;
+    expect(root.querySelector('[part="turn-model"]')).toHaveTextContent("claude-sonnet-4");
+    expect(root.querySelector('[part="token-info"]')).toHaveTextContent(/^1,284 in · 412 out$/);
+  },
+};
 
 export const User: Story = {
   args: {

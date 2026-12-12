@@ -91,7 +91,31 @@ describe("cw-chat-turn", () => {
     const tokenInfo = element.shadowRoot
       ?.querySelector("[part='token-info']")
       ?.textContent?.replace(/\s+/g, " ");
-    expect(tokenInfo).toContain("1,200 in · 300 out");
+    expect(tokenInfo?.trim()).toBe("1,200 in · 300 out");
+  });
+
+  test("distinguishes omitted token counts from reported zeroes without guessing a price", async () => {
+    const element = new CwChatTurn();
+    document.body.append(element);
+    const base = {
+      id: "local",
+      role: MessageRole.ASSISTANT,
+      content: "Ready.",
+      model: "LocalModel-V2",
+    };
+    for (const [usage, expected] of [
+      [{ tokensIn: 1000 }, "1,000 in"],
+      [{ tokensOut: 200 }, "200 out"],
+      [{ tokensIn: 0, tokensOut: 4 }, "0 in · 4 out"],
+      [{ tokensIn: 0, tokensOut: 0 }, "0 in · 0 out"],
+      [{}, undefined],
+    ] as const) {
+      element.turn = { ...base, ...usage };
+      await element.updateComplete;
+      expect(element.shadowRoot!.querySelector('[part="token-info"]')?.textContent?.trim()).toBe(
+        expected,
+      );
+    }
   });
 
   test("composes user attachments and warnings through nested primitives", async () => {

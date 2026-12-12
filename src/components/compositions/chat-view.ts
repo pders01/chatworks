@@ -1423,7 +1423,7 @@ export class GcChatView extends LitElement {
       flex-direction: column;
       min-height: 0;
       overflow: hidden;
-      border-inline-end: 1px solid var(--cw-border-color);
+      border-inline-end: 1px solid var(--_cw-border);
       background: Canvas;
     }
     .sidebar cw-session-sidebar {
@@ -1446,7 +1446,7 @@ export class GcChatView extends LitElement {
       align-items: center;
       justify-content: flex-end;
       padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
-      border-block-end: 1px solid var(--cw-border-color);
+      border-block-end: 1px solid var(--_cw-border);
       flex-shrink: 0;
     }
     .export-btn {
@@ -1522,7 +1522,7 @@ export class GcChatView extends LitElement {
       display: flex;
       align-items: center;
       gap: var(--space-1, 0.25rem);
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.875rem;
       margin: 0 auto var(--space-1, 0.25rem);
       padding: 0 var(--space-7, 2rem);
@@ -1547,7 +1547,7 @@ export class GcChatView extends LitElement {
     }
     .empty-sub {
       margin: 0;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
     }
     cw-message-list {
       flex: 1;

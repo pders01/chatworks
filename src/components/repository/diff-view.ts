@@ -261,9 +261,9 @@ export class CwDiffView extends LitElement {
       width: 100%;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       box-sizing: border-box;
-      border-block-end: 1px solid var(--cw-border-color);
+      border-block-end: 1px solid var(--_cw-border);
       background: Canvas;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-family: system-ui, sans-serif;
     }
     .file-state {
@@ -279,7 +279,7 @@ export class CwDiffView extends LitElement {
       font-family: system-ui, sans-serif;
     }
     .file-state span {
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
     }
     .viewport {
       width: 100%;
@@ -303,7 +303,7 @@ export class CwDiffView extends LitElement {
       position: sticky;
       left: 0;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-      border-block-end: 1px solid var(--cw-border-color);
+      border-block-end: 1px solid var(--_cw-border);
       background: Canvas;
       font-weight: 650;
     }
@@ -403,7 +403,7 @@ export class CwDiffView extends LitElement {
       min-width: 720px;
     }
     .mixed-split > .file + .file {
-      border-block-start: 1px solid var(--cw-border-color);
+      border-block-start: 1px solid var(--_cw-border);
     }
     table {
       width: 100%;

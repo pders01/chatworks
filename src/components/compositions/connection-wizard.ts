@@ -826,7 +826,7 @@ export class GcConnectionWizard extends LitElement {
       flex: 1;
       height: 1px;
       min-width: 12px;
-      background: var(--cw-border-color);
+      background: var(--_cw-border);
     }
     .step-line.done {
       background: Highlight;
@@ -851,7 +851,7 @@ export class GcConnectionWizard extends LitElement {
     }
     .step-desc {
       margin: 0;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
     }
 
     /* Fields */

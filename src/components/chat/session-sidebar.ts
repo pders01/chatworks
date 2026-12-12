@@ -340,7 +340,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     }
     .sidebar-label {
       padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.875rem;
       font-weight: 600;
     }
@@ -410,7 +410,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     }
     .sess-meta {
       flex-shrink: 0;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.8125rem;
     }
     .sess.selected .sess-meta {
@@ -418,7 +418,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     }
     .sidebar-empty {
       padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
     }
     .sess-pin {
       flex-shrink: 0;

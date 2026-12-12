@@ -950,7 +950,7 @@ export class GcSettingsPanel extends LitElement {
       width: 90vw;
       max-height: calc(100vh - 120px);
       overflow-y: auto;
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.75rem;
       background: Canvas;
       box-shadow: 0 1rem 3rem color-mix(in srgb, CanvasText 24%, transparent);
@@ -988,7 +988,7 @@ export class GcSettingsPanel extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--space-1, 0.25rem);
-      border-inline-end: 1px solid var(--cw-border-color);
+      border-inline-end: 1px solid var(--_cw-border);
       background: ButtonFace;
     }
     .settings-title {

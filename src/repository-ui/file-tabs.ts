@@ -86,12 +86,12 @@ export class CwFileTabs extends LitElement {
       :host {
         display: block;
         min-width: 0;
-        --border-default: var(--cw-border-color);
+        --border-default: var(--_cw-border);
         --surface-1: Canvas;
         --surface-2: color-mix(in srgb, CanvasText 5%, Canvas);
         --surface-3: color-mix(in srgb, CanvasText 7%, Canvas);
         --accent-action: var(--cw-repository-accent);
-        --text-muted: var(--cw-muted-color);
+        --text-muted: var(--_cw-muted);
         --text: CanvasText;
         --text-xs: 0.8125rem;
       }

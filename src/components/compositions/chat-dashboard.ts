@@ -174,7 +174,7 @@ export class GcChatDashboard extends LitElement {
     }
     .empty-sub {
       margin: 0 0 var(--space-7, 2rem);
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
     }
     .empty-sub code {
       padding: 0.08em 0.4em;

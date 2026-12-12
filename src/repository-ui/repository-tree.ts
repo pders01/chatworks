@@ -249,7 +249,7 @@ export class CwRepositoryTree extends LitElement {
       background: Canvas;
     }
     nav {
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.75rem;
       padding: 0.75rem;
       max-height: var(--cw-repository-tree-height, 30rem);
@@ -265,7 +265,7 @@ export class CwRepositoryTree extends LitElement {
     small {
       display: block;
       overflow-wrap: anywhere;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.8125rem;
       margin-block: 0.25rem 0.75rem;
     }
@@ -289,7 +289,7 @@ export class CwRepositoryTree extends LitElement {
     button {
       color: inherit;
       background: transparent;
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       max-width: 100%;
       text-align: left;
     }

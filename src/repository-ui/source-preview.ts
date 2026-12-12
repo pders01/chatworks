@@ -176,7 +176,7 @@ export class CwSourcePreview extends LitElement {
       gap: 0.5rem;
       align-items: center;
       padding: 0.75rem;
-      border-bottom: 1px solid var(--cw-border-color);
+      border-bottom: 1px solid var(--_cw-border);
     }
     header > div:not(.actions) {
       flex: 1 1 12rem;
@@ -190,7 +190,7 @@ export class CwSourcePreview extends LitElement {
     }
     small {
       display: block;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.8125rem;
     }
     button {
@@ -211,7 +211,7 @@ export class CwSourcePreview extends LitElement {
       padding: 0.75rem;
       white-space: pre;
       overflow: auto;
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.5rem;
       background: color-mix(in srgb, CanvasText 2%, Canvas);
       font:

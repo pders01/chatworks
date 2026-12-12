@@ -260,7 +260,7 @@ export class CwFilePicker extends LitElement {
       padding: 1rem;
       color: CanvasText;
       background: Canvas;
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.75rem;
       box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 0.18);
     }
@@ -306,7 +306,7 @@ export class CwFilePicker extends LitElement {
     #results {
       height: min(20rem, 40dvh);
       overflow: auto;
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.5rem;
       padding: 0.25rem;
     }
@@ -322,11 +322,11 @@ export class CwFilePicker extends LitElement {
     [role="option"] span {
       font-size: 0.875rem;
       overflow-wrap: anywhere;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
     }
     [aria-selected="true"] {
       background: color-mix(in srgb, CanvasText 7%, Canvas);
-      outline: 1px solid var(--cw-border-color);
+      outline: 1px solid var(--_cw-border);
       outline-offset: -1px;
     }
     :focus-visible {
@@ -340,7 +340,7 @@ export class CwFilePicker extends LitElement {
     #context,
     small,
     [part="status"] {
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.8125rem;
     }
     [part="status"] {

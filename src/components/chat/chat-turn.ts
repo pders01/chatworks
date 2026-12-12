@@ -178,7 +178,7 @@ export class CwChatTurn extends LitElement {
       font-weight: 650;
     }
     .turn-model {
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.875rem;
       font-weight: 400;
     }
@@ -295,7 +295,7 @@ export class CwChatTurn extends LitElement {
     }
     .token-info {
       margin-top: var(--space-2, 0.5rem);
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.875rem;
     }
     .turn-attachments {

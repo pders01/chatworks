@@ -106,8 +106,8 @@ export const messageFieldStyles = css`
     flex-shrink: 0;
   }
   .send:disabled {
-    border-color: var(--cw-border-color);
-    color: var(--cw-muted-color);
+    border-color: var(--_cw-border);
+    color: var(--_cw-muted);
     background: ButtonFace;
     cursor: not-allowed;
   }

@@ -1,10 +1,28 @@
 # Styling Chatworks
 
-Chatworks components ship an enhanced browser-default baseline. System fonts and
-colors, readable spacing, native-sized controls, focus visibility, and modest
-surface treatment keep them usable in a bare document. The baseline is not a
-brand or product shell: embedding applications can replace layout and
-presentation through the exposed parts.
+No stylesheet or theme provider is required. Start with the document.
+Components inherit its typography, text color and color scheme. With no
+author CSS, that means the browser's default typeface, not a font chosen by
+Chatworks. To use the system font and follow the user's preferred scheme:
+
+```css
+:root {
+  font: 1rem/1.5 system-ui, sans-serif;
+  color-scheme: light dark;
+}
+```
+
+Set these properties on a wrapper instead to affect only its descendants.
+Native controls use the surrounding typography but retain platform colors
+and interaction states. Set `accent-color` on an ancestor for controls
+that support it, such as range inputs. Code and revision IDs can use a
+monospace face. Popups need opaque backgrounds and use system colors.
+
+The library supplies layout, spacing, control target sizes, focus indicators
+and distinctions such as selected rows and added or deleted lines. For
+custom separators and secondary text, set `--cw-border-color` and
+`--cw-muted-color` on a wrapper. Check contrast against your background
+in both schemes. For more specific changes, use the parts below.
 
 ## CSS parts
 

@@ -65,7 +65,7 @@ export class CwThinkingDisclosure extends LitElement {
       margin: var(--space-2, 0.5rem) 0;
     }
     .thinking-block {
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.5rem;
       overflow: hidden;
     }

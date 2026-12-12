@@ -6,13 +6,11 @@ export const repositoryStyles = css`
   ${browserStyles}
   :host {
     font-size: 0.875rem;
-    --cw-border-color: color-mix(in srgb, CanvasText 16%, Canvas);
-    --cw-muted-color: color-mix(in srgb, CanvasText 68%, Canvas);
     --cw-repository-accent: CanvasText;
   }
   button,
   input {
-    border: 1px solid var(--cw-border-color);
+    border: 1px solid var(--_cw-border);
     border-radius: 0.375rem;
     padding: 0.375rem 0.75rem;
     color: inherit;

@@ -1416,7 +1416,7 @@ export class GcComposer extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--space-2, 0.5rem);
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.75rem;
       background: Canvas;
     }
@@ -1447,7 +1447,7 @@ export class GcComposer extends LitElement {
       scrollbar-gutter: stable;
       margin: 0 0 var(--space-2, 0.5rem);
       padding: var(--space-1, 0.25rem);
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.5rem;
       background: Canvas;
       box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, CanvasText 16%, transparent);
@@ -1466,7 +1466,7 @@ export class GcComposer extends LitElement {
       display: grid;
       min-height: 18rem;
       overflow: hidden;
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.5rem;
       background: Canvas;
     }
@@ -1756,7 +1756,7 @@ export class GcComposer extends LitElement {
       gap: var(--space-2, 0.5rem);
     }
     .composer-hint {
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.875rem;
     }
     .stop {

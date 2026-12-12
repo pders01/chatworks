@@ -1,25 +1,11 @@
 import { css } from "lit";
 
-/**
- * Deliberately modest defaults for Chatworks components in an otherwise bare
- * document. Product applications can override every value through normal host
- * inheritance and exposed parts.
- */
+/** Shared shadow-root defaults. Text and color scheme belong to the document. */
 export const browserStyles = css`
   :host {
-    color: CanvasText;
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      sans-serif;
-    font-size: 1rem;
-    line-height: 1.5;
-    --cw-border-color: color-mix(in srgb, CanvasText 24%, Canvas);
-    --cw-muted-color: color-mix(in srgb, CanvasText 72%, Canvas);
-
-    text-rendering: optimizeLegibility;
+    /* Keep the public hooks inheritable, including through nested elements. */
+    --_cw-border: var(--cw-border-color, color-mix(in srgb, currentColor 25%, transparent));
+    --_cw-muted: var(--cw-muted-color, color-mix(in srgb, currentColor 78%, transparent));
   }
 
   *,
@@ -33,6 +19,10 @@ export const browserStyles = css`
   textarea,
   select {
     font: inherit;
+  }
+
+  summary {
+    cursor: pointer;
   }
 
   button {
@@ -60,7 +50,7 @@ export const browserStyles = css`
   }
 
   :focus-visible {
-    outline: 2px solid AccentColor;
+    outline: 2px solid currentColor;
     outline-offset: 2px;
   }
 

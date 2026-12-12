@@ -331,7 +331,7 @@ export class CwCommandPalette extends LitElement {
       margin: max(8dvh, 1rem) auto 0;
       overflow: auto;
       overflow-wrap: anywhere;
-      border: 1px solid var(--cw-border-color);
+      border: 1px solid var(--_cw-border);
       border-radius: 0.75rem;
       background: Canvas;
       box-shadow: 0 1rem 3rem color-mix(in srgb, CanvasText 24%, transparent);
@@ -340,7 +340,7 @@ export class CwCommandPalette extends LitElement {
       display: flex;
       align-items: center;
       padding-inline-end: 0.5rem;
-      border-block-end: 1px solid var(--cw-border-color);
+      border-block-end: 1px solid var(--_cw-border);
     }
     input {
       min-width: 0;
@@ -388,7 +388,7 @@ export class CwCommandPalette extends LitElement {
     .category {
       flex: none;
       max-inline-size: 40%;
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
       font-size: 0.8125rem;
     }
     button.active .category {
@@ -400,7 +400,7 @@ export class CwCommandPalette extends LitElement {
       padding: 1rem;
     }
     .empty {
-      color: var(--cw-muted-color);
+      color: var(--_cw-muted);
     }
   `;
 }

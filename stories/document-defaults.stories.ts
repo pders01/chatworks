@@ -1,0 +1,77 @@
+import type { Meta, StoryObj } from "@storybook/web-components-vite";
+import { expect } from "storybook/test";
+import { html } from "lit";
+import { MessageRole } from "@jpahd/chatworks/chat-types";
+import "@jpahd/chatworks/chat-turn";
+import "@jpahd/chatworks/message-input";
+import "@jpahd/chatworks/workbench-switcher";
+import "@jpahd/chatworks/layout-preferences";
+
+// Only the enclosing document changes. No component selectors or theme tokens.
+const documents = {
+  browser: "font: initial; color-scheme: normal; color: CanvasText; background: Canvas",
+  system: "font: 1rem/1.5 system-ui; color-scheme: light; color: CanvasText; background: Canvas",
+  editorial:
+    "font: 1.125rem/1.55 Georgia, serif; color-scheme: light; color: #302c25; background: #faf8f2; accent-color: #785638",
+  dark: "font: 1rem/1.5 system-ui; color-scheme: dark; color: CanvasText; background: Canvas",
+};
+type Args = { preset: keyof typeof documents };
+const meta = {
+  title: "Compositions/Document defaults",
+  render: ({ preset }: Args) => html` <main class="story-frame" style=${documents[preset]}>
+    <div class="story-stack">
+      <h1>Garden notes</h1>
+      <cw-workbench-switcher
+        label="Garden views"
+        selected="notes"
+        .views=${[
+          { id: "notes", title: "Notes" },
+          { id: "beds", title: "Beds" },
+        ]}
+        @cw:view-selected=${(e: HTMLElementEventMap["cw:view-selected"]) => {
+          (e.currentTarget as HTMLElementTagNameMap["cw-workbench-switcher"]).selected =
+            e.detail.id;
+        }}
+      ></cw-workbench-switcher>
+      <cw-chat-turn
+        .turn=${{ id: "q", role: MessageRole.USER, content: "Which beds need water?" }}
+      ></cw-chat-turn>
+      <cw-chat-turn
+        .turn=${{
+          id: "a",
+          role: MessageRole.ASSISTANT,
+          content: "Water the seedlings first.",
+          model: "Garden",
+        }}
+      ></cw-chat-turn>
+      <cw-message-input></cw-message-input>
+      <cw-layout-preferences></cw-layout-preferences>
+    </div>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const main = canvasElement.querySelector("main")!;
+    const doc = getComputedStyle(main);
+    const input = main.querySelector("cw-message-input")!;
+    await input.updateComplete;
+    for (const element of main.querySelectorAll(".story-stack > :not(h1)")) {
+      const style = getComputedStyle(element);
+      expect(style.fontFamily).toBe(doc.fontFamily);
+      expect(style.fontSize).toBe(doc.fontSize);
+      expect(style.color).toBe(doc.color);
+      expect(style.colorScheme).toBe(doc.colorScheme);
+      expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    }
+    const field = getComputedStyle(input.shadowRoot!.querySelector("textarea")!);
+    expect(field.fontFamily).toBe(doc.fontFamily);
+    expect(field.fontSize).toBe(doc.fontSize);
+    const range = main.querySelector("cw-layout-preferences")!.shadowRoot!.querySelector("input")!;
+    expect(getComputedStyle(range).accentColor).toBe(doc.accentColor);
+    expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+  },
+} satisfies Meta<Args>;
+export default meta;
+type Story = StoryObj<Args>;
+export const Browser: Story = { args: { preset: "browser" } };
+export const System: Story = { args: { preset: "system" } };
+export const Editorial: Story = { args: { preset: "editorial" } };
+export const Dark: Story = { args: { preset: "dark" } };

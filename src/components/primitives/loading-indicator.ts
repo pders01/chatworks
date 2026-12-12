@@ -22,7 +22,7 @@ export class GcSpinner extends LitElement {
     }
     .dot {
       display: inline-block;
-      border: 2px solid var(--cw-border-color);
+      border: 2px solid var(--_cw-border);
       border-block-start-color: AccentColor;
       border-radius: 50%;
       animation: cw-spin 0.8s linear infinite;

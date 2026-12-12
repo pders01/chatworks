@@ -40,6 +40,7 @@ test("highlights only the latest patch on connection and reconnection", async ()
 
 test("split diff rows do not preserve Lit template indentation", async () => {
   const diff = new CwDiffView();
+  diff.showMetadata = true;
   diff.split = true;
   diff.rawDiff = `diff --git a/file.ts b/file.ts
 index 1111111..2222222 100644
@@ -56,6 +57,52 @@ index 1111111..2222222 100644
 
   expect(sides?.[0]?.textContent).toBe("diff --git a/file.ts b/file.ts");
   expect(sides?.[1]?.textContent).toBe("diff --git a/file.ts b/file.ts");
+});
+
+test("split hides only parsed headers, preserving mode changes and header-like edits", async () => {
+  const diff = new CwDiffView();
+  diff.split = true;
+  diff.rawDiff = `diff --git a/file.ts b/file.ts
+old mode 100644
+new mode 100755
+index 1111111..2222222
+--- a/file.ts
++++ b/file.ts
+@@ -1 +1 @@
+--- not a file header
++++ not a file header
+`;
+  document.body.append(diff);
+  await settleDiff(diff, ".side");
+  const content = () => diff.shadowRoot!.textContent!;
+  for (const header of ["diff --git", "index 1111111", "--- a/file.ts", "+++ b/file.ts"])
+    expect(content()).not.toContain(header);
+  for (const line of [
+    "old mode 100644",
+    "new mode 100755",
+    "--- not a file header",
+    "+++ not a file header",
+  ])
+    expect(content()).toContain(line);
+  diff.showMetadata = true;
+  await diff.updateComplete;
+  expect(content()).toContain("index 1111111");
+});
+
+test("split falls back to escaped lines when a highlighter omits line wrappers", async () => {
+  const reset = setSyntaxHighlighter(() => "<pre><code>no line mapping</code></pre>");
+  try {
+    const diff = new CwDiffView();
+    diff.split = true;
+    diff.rawDiff = "diff --git a/a b/a\n@@ -1 +1 @@\n-old\n+<button>new</button>\n";
+    document.body.append(diff);
+    await settleDiff(diff, ".side");
+    expect(diff.shadowRoot!.querySelector("button")).toBeNull();
+    expect(diff.shadowRoot!.querySelector(".addition")?.textContent).toBe("+<button>new</button>");
+    expect(diff.shadowRoot!.textContent).not.toContain("diff --git");
+  } finally {
+    reset();
+  }
 });
 
 test("split sides expose change kinds and filler cells as class/part tokens", async () => {
@@ -131,6 +178,8 @@ index 1111111..2222222 100644
   expect(diff.shadowRoot?.querySelector(".mixed-split")?.getAttribute("part")).toContain("split");
   expect(diff.shadowRoot?.querySelector(".split-file")?.textContent).toContain("old");
   expect(diff.shadowRoot?.querySelector(".split-file")?.textContent).toContain("new");
+  expect(diff.shadowRoot?.textContent).not.toContain("diff --git");
+  expect(diff.shadowRoot?.textContent).not.toContain("index 1111111");
 });
 
 test("announces host-owned truncation independently of patch contents", async () => {

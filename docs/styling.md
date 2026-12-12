@@ -154,6 +154,12 @@ adding action-policy properties to the turn component.
 
 ## Syntax presentation
 
+In `cw-diff-view`, set `showMetadata = true` to include Git file headers and
+object IDs in unified and split views. The default hides those lines but
+keeps mode changes, renames and binary notices. For syntax colors in split
+view, return a `code` element with one `.line` wrapper per source line.
+If the line count doesn't match, the split table uses escaped text instead.
+
 The default highlighter escapes code and wraps each line without inline styles.
 Applications may install a trusted renderer explicitly:
 

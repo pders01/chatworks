@@ -123,6 +123,21 @@ export const AssignAfterAppend: Story = {
 
 export const Split: Story = {
   args: { split: true },
+  play: async ({ canvasElement }) => {
+    const diff = canvasElement.querySelector("cw-diff-view")!;
+    const root = diff.shadowRoot!;
+    await waitFor(() => expect(root.querySelector("table")).not.toBeNull());
+    for (const enabled of [false, true, false]) {
+      diff.showMetadata = enabled;
+      await diff.updateComplete;
+      expect(root.textContent!.includes("diff --git")).toBe(enabled);
+      expect(root.textContent!.includes("index 47ac92a")).toBe(enabled);
+      expect(root.textContent).toContain("src/plant.ts");
+      expect(root.textContent).toContain("docs/garden-plan.md");
+      expect(root.textContent).toContain("new file mode 100644");
+      expect(root.textContent).toContain("wateringDays");
+    }
+  },
 };
 
 export const Wrapped: Story = {

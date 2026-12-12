@@ -18,7 +18,7 @@ import {
   type ParsedDiffLine,
   type SplitDiffRow,
 } from "../../lib/diff.js";
-import { highlight } from "../../lib/highlight.js";
+import { highlight, plainCodeHtml } from "../../lib/highlight.js";
 import "../primitives/loading-indicator.js";
 import { browserStyles } from "../../styles.js";
 
@@ -34,6 +34,7 @@ export class CwDiffView extends LitElement {
   @property({ type: String }) rawDiff = "";
   @property({ type: Boolean }) split = false;
   @property({ type: Boolean, reflect: true }) wrap = false;
+  /** Include Git file headers and object IDs in either layout. Mode and rename changes remain visible by default. */
   @property({ type: Boolean, attribute: "show-metadata" }) showMetadata = false;
   /** True when the host stopped fetching before the complete patch was returned. */
   @property({ type: Boolean }) truncated = false;
@@ -115,30 +116,37 @@ export class CwDiffView extends LitElement {
   }
 
   private renderSplit(): TemplateResult {
-    const hasBinaryFile = this.parsed.files.some((file) => file.binary);
-    if (!hasBinaryFile) {
-      return html`<div class="diff split" part="diff split">
-        ${this.renderSplitTable(this.rendered)}
-      </div>`;
+    const files = this.parsed.files;
+    const mixed = files.some((file) => file.binary);
+    // Index the numbered output once. Only parsed metadata is eligible for
+    // filtering: a changed source line can itself start with "--- " or "+++ ".
+    const container = document.createElement("div");
+    container.innerHTML = this.rendered;
+    const count = this.rawDiff.replace(/\r\n?/g, "\n").split("\n").length;
+    let lines = container.querySelectorAll("code .line");
+    if (lines.length !== count && !(this.rawDiff.endsWith("\n") && lines.length === count - 1)) {
+      // A custom highlighter without line wrappers cannot be sliced by source index.
+      container.innerHTML = addLineNumbers(plainCodeHtml(this.rawDiff, "diff"));
+      lines = container.querySelectorAll("code .line");
     }
-
-    return html`<div class="diff split mixed-split" part="diff split">
-      ${this.parsed.files.map((file, index) =>
-        file.binary
-          ? this.renderFile(file, true)
-          : html`<section class="file split-file" part="file">
-              ${filePath(file)
-                ? html`<div class="file-label" part="file-label">${filePath(file)}</div>`
-                : nothing}
-              ${this.renderSplitTable(
-                sliceRenderedDiff(
-                  this.rendered,
-                  firstSourceIndex(file),
-                  firstSourceIndex(this.parsed.files[index + 1]),
-                ),
-              )}
-            </section>`,
-      )}
+    return html`<div class=${mixed ? "diff split mixed-split" : "diff split"} part="diff split">
+      ${files.map((file) => {
+        if (file.binary || !file.hunks.length) return this.renderFile(file, files.length > 1);
+        const rows = visibleMetadata(file, this.showMetadata).map(
+          ({ sourceIndex }) => lines[sourceIndex].outerHTML,
+        );
+        for (const hunk of file.hunks) {
+          rows.push(lines[hunk.sourceIndex].outerHTML);
+          for (const line of hunk.lines) rows.push(lines[line.sourceIndex].outerHTML);
+        }
+        const path = filePath(file);
+        return html`<section class="file split-file" part="file">
+          ${files.length > 1 && path
+            ? html`<div class="file-label" part="file-label">${path}</div>`
+            : nothing}
+          ${this.renderSplitTable(`<code>${rows.join("")}</code>`)}
+        </section>`;
+      })}
     </div>`;
   }
 
@@ -182,15 +190,8 @@ export class CwDiffView extends LitElement {
   }
 
   private renderFile(file: ParsedDiffFile, showFileLabel: boolean): TemplateResult {
-    const visibleMetadata = file.binary
-      ? metadataBeforeBinaryPayload(file.metadata)
-      : file.metadata;
-    const metadata = this.showMetadata
-      ? visibleMetadata
-      : visibleMetadata.filter(
-          ({ content }) => !isBoilerplateMetadata(content) && !isBinaryMetadata(content),
-        );
-    const path = file.newPath || file.oldPath;
+    const metadata = visibleMetadata(file, this.showMetadata);
+    const path = filePath(file);
     return html`<section class="file" part="file">
       ${(showFileLabel || file.binary) && path
         ? html`<div class="file-label" part="file-label">${path}</div>`
@@ -453,20 +454,11 @@ function filePath(file: ParsedDiffFile): string {
   return file.newPath || file.oldPath;
 }
 
-function firstSourceIndex(file: ParsedDiffFile | undefined): number | undefined {
-  if (!file) return undefined;
-  return file.metadata[0]?.sourceIndex ?? file.hunks[0]?.sourceIndex;
-}
-
-function sliceRenderedDiff(rendered: string, start = 0, end?: number): string {
-  const container = document.createElement("div");
-  container.innerHTML = rendered;
-  const lines = Array.from(container.querySelectorAll("code .line"));
-  const selected = lines
-    .slice(start, end)
-    .map((line) => line.outerHTML)
-    .join("");
-  return `<code>${selected}</code>`;
+function visibleMetadata(file: ParsedDiffFile, showMetadata: boolean): ParsedDiffFile["metadata"] {
+  const lines = file.binary ? metadataBeforeBinaryPayload(file.metadata) : file.metadata;
+  return showMetadata
+    ? lines
+    : lines.filter(({ content }) => !isBoilerplateMetadata(content) && !isBinaryMetadata(content));
 }
 
 function isBoilerplateMetadata(line: string): boolean {

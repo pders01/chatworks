@@ -130,6 +130,29 @@ describe("cw-chat-turn", () => {
     expect(element.shadowRoot?.querySelector('[part="body"]')?.textContent).toBe(content);
   });
 
+  test("the speaker slot replaces only the role name and falls back to the latest role", async () => {
+    const element = new CwChatTurn();
+    element.turn = assistantTurn;
+    document.body.append(element);
+    await element.updateComplete;
+    const slot = element.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="speaker"]')!;
+    expect(slot?.textContent).toBe("assistant");
+    const name = document.createElement("span");
+    name.slot = "speaker";
+    name.textContent = "Local lookup";
+    element.append(name);
+    expect(slot.assignedElements()).toEqual([name]);
+    expect(element.shadowRoot!.querySelector('[part="turn-model"]')?.textContent).toBe(
+      "claude-sonnet-4",
+    );
+    element.turn = { id: "notice", role: MessageRole.SYSTEM, content: "Saved" };
+    await element.updateComplete;
+    expect(slot.assignedElements()).toEqual([name]);
+    name.remove();
+    expect(slot.assignedElements()).toHaveLength(0);
+    expect(slot.textContent).toBe("system");
+  });
+
   test("accepts caller-owned action and body slots", async () => {
     const element = new CwChatTurn();
     element.turn = {

@@ -23,6 +23,10 @@ import "./tool-event.js";
 /**
  * Presentation for one transport-free chat turn.
  *
+ * Put an inline element in the `speaker` slot to replace the role name.
+ * Removing it restores the name for the current role. This doesn't change
+ * the turn's role, model metadata or body.
+ *
  * The `actions` slot accepts caller-owned controls. The `body` slot can replace
  * the normal text/HTML body, for example while the owning message list edits a
  * turn. Ordering, editing state, retry/regeneration policy, and scroll behavior
@@ -121,7 +125,7 @@ export class CwChatTurn extends LitElement {
     >
       <div class="turn-header">
         <div class="turn-label" part="turn-label">
-          ${label}${turn.role !== MessageRole.USER && turn.model
+          <slot name="speaker">${label}</slot>${turn.role !== MessageRole.USER && turn.model
             ? html`<span class="turn-model" part="turn-model">${turn.model.toLowerCase()}</span>`
             : nothing}
         </div>

@@ -165,12 +165,15 @@ close the sidebar and return focus to the button.
 textbox. Use `type="button"` for actions that should not submit an outer
 form. The host owns the labels, listeners and disabled state of these controls.
 
-`<cw-chat-turn>` accepts caller-owned controls in its `actions` slot and an
-optional replacement for the rendered message body in its `body` slot. The
-message-list compatibility wrapper uses these slots for copy/edit/retry controls
-and its editor while retaining ordering, action eligibility, and scroll state.
-Applications using the primitive directly can supply their own controls without
-adding action-policy properties to the turn component.
+`<cw-chat-turn>` accepts caller-owned controls in its `actions` slot.
+The `body` slot replaces the rendered message body. `cw-message-list` uses
+these slots for its buttons and editor.
+
+To replace just the speaker name on an individual turn, append an inline
+element such as `<span slot="speaker">Local lookup</span>` directly to
+`cw-chat-turn`. Style that element in your document. The `turn-label` part
+still groups the name and any model metadata. Remove the element to show
+the current role name again.
 
 ## Syntax presentation
 

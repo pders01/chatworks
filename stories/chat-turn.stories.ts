@@ -92,6 +92,36 @@ export const User: Story = {
   },
 };
 
+export const LocalLookup: Story = {
+  args: {
+    turn: {
+      id: "lookup",
+      role: MessageRole.ASSISTANT,
+      content: "The planting guide mentions tomatoes on page 6.",
+    },
+  },
+  render: ({ turn }) => html`<div class="story-frame constrained centered">
+    <div class="story-panel" style="max-width: 22rem">
+      <cw-chat-turn .turn=${turn}>
+        <span slot="speaker">Garden index</span>
+      </cw-chat-turn>
+    </div>
+  </div>`,
+  play: async ({ canvasElement }) => {
+    const message = canvasElement.querySelector("cw-chat-turn")!;
+    await message.updateComplete;
+    const name = message.querySelector<HTMLElement>('[slot="speaker"]')!;
+    expect(name.checkVisibility()).toBe(true);
+    expect(name.assignedSlot?.name).toBe("speaker");
+    expect(message.shadowRoot!.querySelector("article")?.getAttribute("part")).toBe(
+      "turn assistant",
+    );
+    name.textContent = "Garden index · Community planting and harvesting guide";
+    expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+    name.textContent = "Garden index";
+  },
+};
+
 export const WithCallerActions: Story = {
   play: async ({ canvasElement }) => {
     const message = canvasElement.querySelector("cw-chat-turn")!;

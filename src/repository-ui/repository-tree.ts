@@ -1,3 +1,7 @@
+/**
+ * Register the lazy directory tree. Supply a scoped directory client.
+ * @module repository-tree
+ */
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repositoryStyles } from "./styles.js";
@@ -12,6 +16,13 @@ import {
   type RepositoryEntry,
   type RepositoryScope,
   type RepositoryTreeClient,
+} from "./contracts.js";
+export type {
+  FileIdentity,
+  RepositoryEntry,
+  RepositoryScope,
+  RepositoryTreeClient,
+  RepositoryTreeResult,
 } from "./contracts.js";
 
 export const REPOSITORY_TREE_CHILD_LIMIT = 100;

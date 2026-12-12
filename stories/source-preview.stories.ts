@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { LitElement, html } from "lit";
 import { property } from "lit/decorators.js";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
-import { SourcePreviewController } from "@jpahd/chatworks/repository-ui";
+import "@jpahd/chatworks/source-preview";
+import { SourcePreviewController } from "@jpahd/chatworks/source-preview-controller";
 import { previewClient, scope, type ReadState } from "./fixtures/repository-ui.js";
 
 type PreviewState = ReadState | "binary";
@@ -48,7 +49,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Optional /repository-ui read-only plaintext preview, driven by a scoped SourcePreviewController. Bounded responses copy only displayed text; no annotation or editor semantics.",
+          "Optional /source-preview read-only plaintext preview, driven by a scoped SourcePreviewController. Bounded responses copy only displayed text; no annotation or editor semantics.",
       },
     },
   },

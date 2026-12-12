@@ -9,6 +9,12 @@ export interface FileIdentity extends RepositoryScope {
   readonly path: string;
 }
 
+declare global {
+  interface HTMLElementEventMap {
+    "cw:file-open": CustomEvent<FileIdentity>;
+  }
+}
+
 export interface FileSearchResult {
   readonly ref: string;
   readonly paths: readonly string[];

@@ -211,7 +211,15 @@ assert.equal(customElements.get('cw-annotation-card'),CwAnnotationCard);
 assert.deepEqual(registrations.splice(0),['cw-annotation-card']);
 const {SourceAnnotationPanel}=await import('@jpahd/chatworks/source-annotations');
 const {PortableCommitsReader}=await import('@jpahd/chatworks/commits-reader');
+assert.deepEqual(registrations.splice(0),['source-annotation-panel','portable-commits-reader']);
+const parts = {};
+for(const name of ['file-tab-drag-controller','source-preview-controller','file-picker','file-tabs','repository-tree','source-preview']){
+  Object.assign(parts,await import('@jpahd/chatworks/'+name));
+  assert.deepEqual(registrations.splice(0),name.endsWith('-controller')?[]:['cw-'+name]);
+}
 const repositoryUI=await import('@jpahd/chatworks/repository-ui');
+assert.deepEqual(registrations,[]);
+assert.deepEqual({...repositoryUI},parts);
 const legacy=await import('@jpahd/chatworks/proto/repo');
 const canonical=await import('@jpahd/git-chat-protocol/repo');
 assert.equal(legacy.RepoService,canonical.RepoService);
@@ -321,6 +329,30 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
       !id.includes("/node_modules/@jpahd/source-annotations/"),
       "Annotation card needs types only",
     );
+  // A prior import in the registration smoke test can mask a dependency.
+  // Inspect each browser graph independently, before tree shaking.
+  const surfaces = ["file-tabs", "file-picker", "repository-tree", "source-preview"];
+  for (const name of surfaces) {
+    const entry = name + ".js";
+    await writeFile(join(consumer.directory, entry), `import "@jpahd/chatworks/${name}";`);
+    const graph = await browserModules(entry);
+    assert.deepEqual(
+      surfaces.filter((other) => graph.has(join(library, "dist/repository-ui", other + ".js"))),
+      [name],
+    );
+  }
+  for (const [name, helper] of [
+    ["source-preview-controller", "contracts"],
+    ["file-tab-drag-controller", "file-tab-dom"],
+  ]) {
+    const entry = name + ".js";
+    await writeFile(join(consumer.directory, entry), `export * from "@jpahd/chatworks/${name}";`);
+    const graph = await browserModules(entry);
+    assert.deepEqual(
+      [...graph].filter((id) => id.includes("/node_modules/")).sort(),
+      [name, helper].sort().map((id) => join(library, "dist/repository-ui", id + ".js")),
+    );
+  }
   const modules = await browserModules("main.ts");
   for (const feature of ["source-annotations", "commits-reader", "repository-ui"]) {
     assert(

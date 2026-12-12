@@ -5,21 +5,31 @@ from the default barrel. It registers four Lit elements and exports structural
 client contracts, a preview controller and tab reorder helpers. No protocol,
 filesystem, network, storage, syntax engine or annotation service is imported.
 
-- Use `cw-file-picker` (`CwFilePicker`) to search by filename in a native
-  dialog or `cw-repository-tree` (`CwRepositoryTree`) to load folders on demand.
-- Connect `cw-source-preview` (`CwSourcePreview`) to a `SourcePreviewController`
-  to read and copy text. The controller tracks requests and snapshots.
-- Use `cw-file-tabs` (`CwFileTabs`) for navigation, closing and keyboard or
-  pointer reordering. For custom tabs, `FileTabDragController` handles dragging
-  and `reorderFileTabs` returns the new order without changing the input.
+## Import just what you use
+
+Each of these experimental entries registers only its own element:
+
+- `/file-picker`: search by filename in a native dialog with `cw-file-picker`.
+- `/repository-tree`: load folders on demand with `cw-repository-tree`.
+- `/source-preview`: read and copy text with `cw-source-preview`.
+- `/file-tabs`: navigate, close and reorder files with `cw-file-tabs`.
+
+Two entries register **no elements**. Use `/source-preview-controller` to
+manage requests and snapshots for a preview or your own view. Use
+`/file-tab-drag-controller` for `reorderFileTabs` or `FileTabDragController`.
+The same exports are available from `/repository-ui` if you want all four
+elements.
+
+Here the picker opens a preview without loading the tree or tabs:
 
 ```ts
+import "@jpahd/chatworks/file-picker";
+import "@jpahd/chatworks/source-preview";
+import type { RepositoryScope, FileSearchClient } from "@jpahd/chatworks/file-picker";
 import {
   SourcePreviewController,
-  type RepositoryScope,
-  type FileSearchClient,
   type SourcePreviewClient,
-} from "@jpahd/chatworks/repository-ui";
+} from "@jpahd/chatworks/source-preview-controller";
 
 function mountFiles(
   target: HTMLElement,
@@ -34,6 +44,10 @@ function mountFiles(
   picker.addEventListener("cw:file-open", ({ detail }) => void previews.open("main", detail));
   const source = document.createElement("cw-source-preview");
   source.controller = previews;
+  source.addEventListener("cw:source-preview-close", () => {
+    previews.close("main");
+    picker.open = true;
+  });
   target.append(picker, source);
   picker.open = true; // Usually set by a host-owned Open file button.
   return previews; // Dispose when this host view is destroyed.
@@ -86,7 +100,10 @@ suppression. A separate touch grip uses `touch-action: none`; labels retain
 native horizontal scrolling. IME/modifier chords are not commandeered.
 
 `reorderFileTabs(tabs, id, beforeId)` preserves existing tab objects; null appends.
-Missing/self targets return the original array. Deferred focus respects host
+Missing/self targets return the original array. The drag controller expects a
+Lit host with a `.file-tabs` strip, `.file-tab[data-file-tab-id]` cells and
+focus targets with IDs of the form `file-tab-${encodeURIComponent(id)}`.
+Use the element unless you already implement the keyboard and pointer controls. Deferred focus respects host
 focus decisions rather than stealing focus after an event handler runs.
 
 ## File picker

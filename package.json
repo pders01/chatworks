@@ -48,6 +48,30 @@
       "types": "./dist/commits-reader/index.d.ts",
       "import": "./dist/commits-reader/index.js"
     },
+    "./file-picker": {
+      "types": "./dist/repository-ui/file-picker.d.ts",
+      "import": "./dist/repository-ui/file-picker.js"
+    },
+    "./repository-tree": {
+      "types": "./dist/repository-ui/repository-tree.d.ts",
+      "import": "./dist/repository-ui/repository-tree.js"
+    },
+    "./source-preview": {
+      "types": "./dist/repository-ui/source-preview.d.ts",
+      "import": "./dist/repository-ui/source-preview.js"
+    },
+    "./file-tabs": {
+      "types": "./dist/repository-ui/file-tabs.d.ts",
+      "import": "./dist/repository-ui/file-tabs.js"
+    },
+    "./source-preview-controller": {
+      "types": "./dist/repository-ui/source-preview-controller.d.ts",
+      "import": "./dist/repository-ui/source-preview-controller.js"
+    },
+    "./file-tab-drag-controller": {
+      "types": "./dist/repository-ui/file-tab-drag-controller.d.ts",
+      "import": "./dist/repository-ui/file-tab-drag-controller.js"
+    },
     "./repository-ui": {
       "types": "./dist/repository-ui/index.d.ts",
       "import": "./dist/repository-ui/index.js"

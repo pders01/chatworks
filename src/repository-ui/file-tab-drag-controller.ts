@@ -1,6 +1,13 @@
+/**
+ * Reorder file tabs or attach pointer dragging to a compatible Lit tab strip. No element registration.
+ * @module file-tab-drag-controller
+ */
 import type { LitElement, ReactiveController } from "lit";
-import { fileTabDomId, revealFileTab, type FileTab } from "./file-tabs-template.js";
+import { fileTabDomId, revealFileTab, type FileTab } from "./file-tab-dom.js";
+export type { FileTab } from "./file-tab-dom.js";
 
+/** Return a new order without copying the tab objects. A null target appends.
+ * Missing IDs or a self-target leave the original array unchanged. */
 export function reorderFileTabs<T extends FileTab>(
   tabs: readonly T[],
   id: string,

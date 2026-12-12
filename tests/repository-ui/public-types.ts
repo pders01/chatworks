@@ -1,16 +1,18 @@
 // Compile-only consumer of emitted declarations, independent of root export wiring.
+import { CwFileTabs } from "@jpahd/chatworks/file-tabs";
+import { reorderFileTabs } from "@jpahd/chatworks/file-tab-drag-controller";
 import {
-  CwFileTabs,
   CwFilePicker,
-  CwRepositoryTree,
-  CwSourcePreview,
-  SourcePreviewController,
-  type FileIdentity,
   type FileSearchClient,
   type RepositoryScope,
-  type RepositoryTreeClient,
+} from "@jpahd/chatworks/file-picker";
+import { CwRepositoryTree, type RepositoryTreeClient } from "@jpahd/chatworks/repository-tree";
+import { CwSourcePreview } from "@jpahd/chatworks/source-preview";
+import {
+  SourcePreviewController,
+  type FileIdentity,
   type SourcePreviewClient,
-} from "@jpahd/chatworks/repository-ui";
+} from "@jpahd/chatworks/source-preview-controller";
 
 const scope: RepositoryScope = { repositoryId: "fixture", ref: "immutable-fixture" };
 const search: FileSearchClient = {
@@ -46,11 +48,15 @@ const file: FileIdentity = { ...scope, path: "fixture.txt" };
 const controller = new SourcePreviewController(source);
 const tabs = new CwFileTabs();
 tabs.addEventListener("cw:file-tabs-change", (event) => {
-  tabs.tabs = event.detail.tabs;
+  tabs.tabs = reorderFileTabs(event.detail.tabs, event.detail.id, null);
 });
 const picker = new CwFilePicker();
 picker.client = search;
 picker.scope = scope;
+picker.addEventListener("cw:file-picker-close", ({ detail }) => {
+  const closed: undefined = detail;
+  void closed;
+});
 picker.addEventListener("cw:file-open", (event) => {
   void controller.open("reader", event.detail);
 });
@@ -59,4 +65,8 @@ tree.client = children;
 tree.scope = scope;
 const view = new CwSourcePreview();
 view.controller = controller;
+view.addEventListener("cw:source-preview-close", ({ detail }) => {
+  const closed: FileIdentity = detail;
+  void closed;
+});
 void controller.open("fixture", file);

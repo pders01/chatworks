@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
-import "@jpahd/chatworks/repository-ui";
+import "@jpahd/chatworks/file-tabs";
 import { paths } from "./fixtures/repository-ui.js";
 
 type Args = { empty: boolean };
@@ -21,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Optional /repository-ui primitive. Local file navigation and reorder/close intent, not editor buffers. The host supplies panel content.",
+          "Optional /file-tabs primitive. Local file navigation and reorder/close intent, not editor buffers. The host supplies panel content.",
       },
     },
   },

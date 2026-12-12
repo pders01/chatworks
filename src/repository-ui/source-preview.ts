@@ -1,8 +1,13 @@
+/**
+ * Register the plain text preview. Bind a controller from /source-preview-controller.
+ * @module source-preview
+ */
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repositoryStyles } from "./styles.js";
-import { emit } from "./contracts.js";
-import { SourcePreviewController, type SourcePreviewState } from "./source-preview-controller.js";
+import { emit, type FileIdentity } from "./contracts.js";
+export type { FileIdentity } from "./contracts.js";
+import type { SourcePreviewController, SourcePreviewState } from "./source-preview-controller.js";
 
 /** Plaintext source reader. Annotation selection belongs to SourceAnnotationPanel, not this view. */
 @customElement("cw-source-preview")
@@ -229,6 +234,9 @@ export class CwSourcePreview extends LitElement {
 }
 
 declare global {
+  interface HTMLElementEventMap {
+    "cw:source-preview-close": CustomEvent<FileIdentity>;
+  }
   interface HTMLElementTagNameMap {
     "cw-source-preview": CwSourcePreview;
   }

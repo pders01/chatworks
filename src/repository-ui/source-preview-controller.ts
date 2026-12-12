@@ -1,3 +1,7 @@
+/**
+ * Manage bounded file previews without registering a view.
+ * @module source-preview-controller
+ */
 import {
   copyScope,
   messageOf,
@@ -5,6 +9,12 @@ import {
   type FileIdentity,
   type SourcePreview,
   type SourcePreviewClient,
+} from "./contracts.js";
+export type {
+  FileIdentity,
+  RepositoryScope,
+  SourcePreview,
+  SourcePreviewClient,
 } from "./contracts.js";
 
 export const SOURCE_PREVIEW_MAX_BYTES = 256 * 1024;
@@ -20,8 +30,8 @@ export interface SourcePreviewState {
   readonly scrollTop: number;
 }
 
-/** UI snapshots, not editor buffers. Selection never implicitly re-reads a file. */
-/** Owns bounded preview snapshots for up to 20 surfaces. Dispose it when the host closes. */
+/** Owns bounded preview snapshots for up to 20 surfaces, not editor buffers.
+ * Selection never implicitly re-reads a file. Dispose when the host closes. */
 export class SourcePreviewController extends EventTarget {
   private readonly files = new Map<string, SourcePreviewState>();
   private readonly requests = new Map<string, AbortController>();

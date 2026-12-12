@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
-import "@jpahd/chatworks/repository-ui";
+import "@jpahd/chatworks/file-picker";
 import { scope, searchClient, type ReadState } from "./fixtures/repository-ui.js";
 
 type Args = { state: ReadState };
@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Optional /repository-ui primitive. Bounded asynchronous filename search in a native dialog; the host handles file-open intent.",
+          "Optional /file-picker primitive. Bounded asynchronous filename search in a native dialog; the host handles file-open intent.",
       },
     },
   },

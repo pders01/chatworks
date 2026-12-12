@@ -218,8 +218,10 @@ This updates the document root, so use it only for page-wide preferences.
 
 - Have a patch string? Give it to [`/diff-view`](/api/diff-view/overview/).
   No repository client is required.
-- Need a file browser? [Repository UI](/guides/repository-ui/) provides tabs,
-  a picker, a lazy tree and a source preview.
+- Need a file browser? Import [tabs](/api/file-tabs/overview/),
+  [a picker](/api/file-picker/overview/), [a lazy tree](/api/repository-tree/overview/)
+  or [a source preview](/api/source-preview/overview/) individually.
+  [Repository UI](/guides/repository-ui/) shows how to connect them.
 - Need history or notes? The [Commits reader](/guides/commits-reader/) and
   [annotation panel](/guides/source-annotations/) each take a separate client.
   You can use either without a conversation.

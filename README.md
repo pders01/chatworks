@@ -83,8 +83,10 @@ without copying/wrapping them; git-chat owns the Go wire schema.
 
 Import each feature explicitly. None is included in the default barrel:
 
-- [`/repository-ui`](docs/repository-ui.md) uses structural clients and has no
-  headless runtime dependency.
+- [`/repository-ui`](docs/repository-ui.md) registers four file controls.
+  Import `/file-picker`, `/file-tabs`, `/repository-tree` or `/source-preview`
+  for one element. `/source-preview-controller` and `/file-tab-drag-controller`
+  register none. No Repokit runtime is needed.
 - [`/annotation-card`](docs/source-annotations.md) displays one supplied note
   and its optional placement. No annotation client is required.
 - [`/source-annotations`](docs/source-annotations.md) references

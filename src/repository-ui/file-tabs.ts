@@ -1,12 +1,13 @@
+/**
+ * Register file navigation with a caller-owned panel.
+ * @module file-tabs
+ */
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { FileTabDragController, reorderFileTabs } from "./file-tab-drag-controller.js";
-import {
-  fileTabDomId,
-  fileTabsStyles,
-  renderFileTabs,
-  type FileTab,
-} from "./file-tabs-template.js";
+import { fileTabDomId, type FileTab } from "./file-tab-dom.js";
+export type { FileTab } from "./file-tab-dom.js";
+import { fileTabsStyles, renderFileTabs } from "./file-tabs-template.js";
 import { emit } from "./contracts.js";
 import { repositoryStyles } from "./styles.js";
 
@@ -102,6 +103,9 @@ export class CwFileTabs extends LitElement {
 }
 
 declare global {
+  interface HTMLElementEventMap {
+    "cw:file-tabs-change": CustomEvent<FileTabsChange>;
+  }
   interface HTMLElementTagNameMap {
     "cw-file-tabs": CwFileTabs;
   }

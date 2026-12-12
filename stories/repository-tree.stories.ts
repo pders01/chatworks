@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
-import "@jpahd/chatworks/repository-ui";
+import "@jpahd/chatworks/repository-tree";
 import { scope, treeClient, type ReadState } from "./fixtures/repository-ui.js";
 
 type Args = { state: ReadState };
@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Optional /repository-ui primitive. Lazy native directory disclosures and file-open events, bound to an immutable snapshot. No filesystem or backend access.",
+          "Optional /repository-tree primitive. Lazy native directory disclosures and file-open events, bound to an immutable snapshot. No filesystem or backend access.",
       },
     },
   },

@@ -1,3 +1,7 @@
+/**
+ * Register the filename search dialog. Supply a scoped search client.
+ * @module file-picker
+ */
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repositoryStyles } from "./styles.js";
@@ -10,6 +14,12 @@ import {
   type FileIdentity,
   type FileSearchClient,
   type RepositoryScope,
+} from "./contracts.js";
+export type {
+  FileIdentity,
+  FileSearchClient,
+  FileSearchResult,
+  RepositoryScope,
 } from "./contracts.js";
 
 export const FILE_PICKER_LIMIT = 100;
@@ -343,6 +353,9 @@ export class CwFilePicker extends LitElement {
 }
 
 declare global {
+  interface HTMLElementEventMap {
+    "cw:file-picker-close": CustomEvent<undefined>;
+  }
   interface HTMLElementTagNameMap {
     "cw-file-picker": CwFilePicker;
   }

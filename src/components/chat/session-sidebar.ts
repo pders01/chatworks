@@ -155,8 +155,13 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
 
   override render() {
     const { repoId, client, scope, sessions, sessionFilter } = this;
-    const current = () =>
-      this.isConnected && repoId === this.repoId && scope === this.scope && client === this.client;
+    // A filter or action can disappear and return with the same data but new controls.
+    const current = (event: Event) =>
+      this.isConnected &&
+      this.renderRoot.contains(event.currentTarget as Node) &&
+      repoId === this.repoId &&
+      scope === this.scope &&
+      client === this.client;
     const filter = this.sessionFilter.toLowerCase();
     const visible = this.sortedSessions().filter(
       (s) => !filter || s.title.toLowerCase().includes(filter),
@@ -166,8 +171,8 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
         ? html`<button
             class="new"
             part="new"
-            @click=${() => {
-              if (current() && this.allows("new")) this.fire("gc:new-chat", {});
+            @click=${(event: Event) => {
+              if (current(event) && this.allows("new")) this.fire("gc:new-chat", {});
             }}
             aria-label="New chat (${navigator.platform.includes("Mac") ? "⌘" : "Ctrl+"}K)"
           >
@@ -181,6 +186,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
         placeholder="Filter sessions…"
         .value=${this.sessionFilter}
         @input=${(e: Event) => {
+          if (!current(e)) return;
           this.resetInteraction();
           this.sessionFilter = (e.target as HTMLInputElement).value;
         }}
@@ -195,8 +201,10 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
               (s) =>
                 this.renderSession(
                   s,
-                  () =>
-                    current() && sessions === this.sessions && sessionFilter === this.sessionFilter,
+                  (event) =>
+                    current(event) &&
+                    sessions === this.sessions &&
+                    sessionFilter === this.sessionFilter,
                 ),
             )
           : html`<li class="sidebar-empty" part="sidebar-empty">
@@ -206,16 +214,17 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     `;
   }
 
-  private renderSession(session: S, current: () => boolean) {
+  private renderSession(session: S, current: (event: Event) => boolean) {
     const { id, title, pinned } = session;
     const selected = id === this.selected;
     const confirming = this.confirmingDeleteSession === id;
     const canRename = this.allows("rename");
-    const start = () => {
-      if (current() && this.allows("rename")) void this.startRename(id);
+    const start = (event: Event) => {
+      if (current(event) && this.allows("rename")) void this.startRename(id);
     };
-    const finish = (input: HTMLInputElement, save: boolean, restoreFocus: boolean) => {
-      if (!current() || this.editingSessionId !== id) return;
+    const finish = (event: Event, save: boolean, restoreFocus: boolean) => {
+      if (!current(event) || this.editingSessionId !== id) return;
+      const input = event.currentTarget as HTMLInputElement;
       this.editingSessionId = "";
       const row = input.closest("li");
       if (restoreFocus)
@@ -241,21 +250,21 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
                 if (e.key !== "Escape" && e.key !== "Enter") return;
                 e.preventDefault();
                 e.stopPropagation();
-                finish(e.currentTarget as HTMLInputElement, e.key === "Enter", true);
+                finish(e, e.key === "Enter", true);
               }}
-              @blur=${(e: Event) => finish(e.currentTarget as HTMLInputElement, true, false)}
+              @blur=${(e: Event) => finish(e, true, false)}
             />`
           : html`<button
               class="sess ${selected ? "selected" : ""}"
               part="sess ${selected ? "selected" : ""}"
-              @click=${() => {
-                if (current()) this.fire("gc:select-session", { sessionId: id });
+              @click=${(event: Event) => {
+                if (current(event)) this.fire("gc:select-session", { sessionId: id });
               }}
               @dblclick=${start}
               @keydown=${(e: KeyboardEvent) => {
                 if (e.key === "F2" && canRename) {
                   e.preventDefault();
-                  start();
+                  start(e);
                 }
               }}
               title=${canRename ? "Double-click or F2 to rename" : nothing}
@@ -273,7 +282,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
               @click=${(e: Event) => {
                 e.stopPropagation();
                 const client = this.client;
-                if (current() && this.allows("pin") && client?.pinSession)
+                if (current(e) && this.allows("pin") && client?.pinSession)
                   void this.mutate(id, () =>
                     client.pinSession!({ sessionId: id, pinned: !pinned }),
                   );
@@ -290,7 +299,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
               part="sess-delete ${confirming ? "confirming" : ""}"
               @click=${(e: Event) => {
                 e.stopPropagation();
-                if (current() && this.allows("delete")) this.deleteSession(id);
+                if (current(e) && this.allows("delete")) this.deleteSession(id);
               }}
               aria-label=${confirming ? "Click again to confirm delete" : "Delete session"}
               title=${confirming ? "Click again to confirm" : "Delete"}

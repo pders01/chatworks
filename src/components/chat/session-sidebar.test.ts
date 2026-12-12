@@ -30,6 +30,87 @@ test("navigation needs only summaries and the host acknowledges selection", asyn
   expect(selected).toEqual(["two"]);
 });
 
+test("restoring actions does not reactivate detached buttons", async () => {
+  const box = sidebar();
+  const calls: string[] = [];
+  box.mutations = {
+    async pinSession() {
+      calls.push("pin");
+    },
+  };
+  box.addEventListener("gc:new-chat", () => calls.push("new"));
+  box.addEventListener("gc:delete-session", () => calls.push("delete"));
+  await box.updateComplete;
+  const root = box.shadowRoot!;
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>(".new, .sess-pin, .sess-delete")];
+  expect(buttons.length).toBe(5);
+  box.actions = [];
+  await box.updateComplete;
+  box.actions = undefined;
+  await box.updateComplete;
+  for (const button of buttons) {
+    expect(button.isConnected).toBe(false);
+    button.click();
+    button.click();
+  }
+  await box.updateComplete;
+  expect(calls).toEqual([]);
+  expect(root.querySelector(".confirming")).toBeNull();
+});
+
+test("clearing a filter does not reactivate a removed session row", async () => {
+  const box = sidebar();
+  const selections: string[] = [];
+  box.addEventListener("gc:select-session", (e) => selections.push(e.detail.sessionId));
+  box.mutations = { async renameSession() {} };
+  await box.updateComplete;
+  const root = box.shadowRoot!;
+  const row = root.querySelector<HTMLButtonElement>(".sess")!;
+  const filter = root.querySelector<HTMLInputElement>(".session-filter")!;
+  for (const value of ["missing", ""]) {
+    filter.value = value;
+    filter.dispatchEvent(new Event("input"));
+    await box.updateComplete;
+  }
+  row.click();
+  row.dispatchEvent(new KeyboardEvent("keydown", { key: "F2" }));
+  await box.updateComplete;
+  expect(selections).toEqual([]);
+  expect(root.querySelector(".rename-input")).toBeNull();
+  root.querySelector<HTMLButtonElement>(".sess")!.click();
+  expect(selections).toEqual(["two"]);
+});
+
+test("a discarded editor cannot finish a later rename of the same session", async () => {
+  const box = sidebar();
+  const writes: string[] = [];
+  box.mutations = {
+    async renameSession({ title }) {
+      writes.push(title);
+    },
+  };
+  await box.updateComplete;
+  const root = box.shadowRoot!;
+  const start = async () => {
+    root.querySelector(".sess")!.dispatchEvent(new KeyboardEvent("keydown", { key: "F2" }));
+    await box.updateComplete;
+    return root.querySelector<HTMLInputElement>(".rename-input")!;
+  };
+  const old = await start();
+  old.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  await box.updateComplete;
+  const current = await start();
+  old.value = "obsolete";
+  old.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  old.dispatchEvent(new Event("blur"));
+  await box.updateComplete;
+  expect(writes).toEqual([]);
+  expect(root.activeElement).toBe(current);
+  current.value = "current";
+  current.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(writes).toEqual(["current"]);
+});
+
 test("replacing a mutation client fences stale controls and a pending write", async () => {
   const box = sidebar();
   const task = Promise.withResolvers<void>();

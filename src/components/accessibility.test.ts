@@ -41,6 +41,42 @@ describe("component accessibility semantics", () => {
     ).toBe(true);
   });
 
+  test("combobox rejects old rows and active indices when choices are replaced", async () => {
+    const box = new GcCombobox();
+    box.options = [{ value: "first", label: "First" }];
+    box.value = "first";
+    const selected: Event[] = [];
+    box.addEventListener("gc-select", (e) => selected.push(e));
+    document.body.append(box);
+    await box.updateComplete;
+    const input = box.shadowRoot!.querySelector("input")!;
+    input.focus();
+    const key = (key: string) => input.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    key("ArrowDown");
+    await box.updateComplete;
+    const old = box.shadowRoot!.querySelector('[role="option"]')!;
+    box.options = [{ value: "next", label: "Next" }];
+    box.value = "";
+    old.dispatchEvent(new MouseEvent("mousedown"));
+    key("Enter");
+    await box.updateComplete;
+    expect(input.value).toBe("");
+    expect(selected).toHaveLength(0);
+    key("ArrowDown");
+    await box.updateComplete;
+    box.options = [{ value: "new", label: "Replacement" }];
+    await box.updateComplete;
+    expect(input.getAttribute("aria-activedescendant")).toBe("");
+    key("Enter");
+    expect(selected).toHaveLength(0);
+    box.value = "new";
+    await box.updateComplete;
+    expect(input.value).toBe("Replacement");
+    box.options = [{ value: "new", label: "Renamed" }];
+    await box.updateComplete;
+    expect(input.value).toBe("Renamed");
+  });
+
   test("announces an empty combobox without requiring a sentinel value", async () => {
     const combobox = new GcCombobox();
     combobox.label = "Assistant model";

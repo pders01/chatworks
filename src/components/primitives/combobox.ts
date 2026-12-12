@@ -72,9 +72,12 @@ export class GcCombobox extends LitElement {
     );
   }
 
+  private renderedOptions = this.options;
+  private blurTimer?: ReturnType<typeof setTimeout>;
   private _scrollListener = () => this.positionListbox();
 
   private show() {
+    clearTimeout(this.blurTimer);
     this.open = true;
     this.activeIndex = -1;
     // Track scroll on any ancestor to keep the dropdown aligned.
@@ -90,6 +93,13 @@ export class GcCombobox extends LitElement {
   }
 
   private select(opt: ComboboxOption) {
+    if (
+      !this.isConnected ||
+      !this.open ||
+      this.options !== this.renderedOptions ||
+      !this.filtered.includes(opt)
+    )
+      return;
     this.value = opt.value;
     this.filter = opt.label;
     this.hide();
@@ -217,7 +227,7 @@ export class GcCombobox extends LitElement {
 
   private onBlur() {
     // Delay to allow click events on the listbox to fire first.
-    setTimeout(() => this.hide(), 150);
+    this.blurTimer = setTimeout(() => this.hide(), 150);
   }
 
   /** Resolve the display label for the current value. */
@@ -226,11 +236,22 @@ export class GcCombobox extends LitElement {
     return match ? match.label : this.value;
   }
 
-  override updated(changed: Map<string, unknown>) {
-    // Sync the input display when value changes externally.
-    if (changed.has("value") && !this.open) {
-      this.filter = this.displayValue();
+  override willUpdate(changed: Map<string, unknown>) {
+    if (changed.has("options")) {
+      this.renderedOptions = this.options;
+      this.activeIndex = -1;
     }
+    // Preserve a typed query, but reflect host resets even while focused.
+    if (
+      (changed.has("value") && (!this.open || this.filter !== this.value)) ||
+      (changed.has("options") && !this.open)
+    ) {
+      this.filter = this.displayValue();
+      this.activeIndex = -1;
+    }
+  }
+
+  override updated() {
     // Position the listbox after Lit has rendered it into the DOM.
     if (this.open) {
       this.positionListbox();
@@ -244,9 +265,8 @@ export class GcCombobox extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener("scroll", this._scrollListener, {
-      capture: true,
-    } as EventListenerOptions);
+    clearTimeout(this.blurTimer);
+    this.hide();
   }
 
   override render() {
@@ -382,4 +402,10 @@ export class GcCombobox extends LitElement {
       color: inherit;
     }
   `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "cw-combobox": GcCombobox;
+  }
 }

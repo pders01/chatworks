@@ -8,7 +8,10 @@ import { customElement, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { browserStyles } from "../../styles.js";
 
-type ToastKind = "info" | "success" | "warn" | "error";
+import type { ToastDetail } from "../../lib/events.js";
+export { toast } from "../../lib/notify.js";
+
+type ToastKind = ToastDetail["kind"];
 
 type ToastItem = {
   id: number;
@@ -34,29 +37,27 @@ const DISMISS_MS: Record<ToastKind, number> = {
 
 let nextId = 0;
 
-// cw-toast is a singleton mounted at the app level. Any component can
-// dispatch a gc:toast CustomEvent (bubbles + composed) and the toast
-// will appear. Auto-dismisses after 4s; click to dismiss early.
-//
-// Usage from any child component:
-//   this.dispatchEvent(new CustomEvent("gc:toast", {
-//     bubbles: true, composed: true,
-//     detail: { message: "Copied!", kind: "success" },
-//   }));
-
+/** Display `gc:toast` events from the same root. Mount once per notification area. */
 @customElement("cw-toast")
 export class GcToast extends LitElement {
   @state() private items: ToastItem[] = [];
 
+  private listeningRoot?: Node;
+  private timers = new Map<number, ReturnType<typeof setTimeout>>();
+
   override connectedCallback() {
     super.connectedCallback();
-    // Listen at the host level — composed events cross shadow DOM.
-    this.getRootNode().addEventListener("gc:toast", this.onToast as EventListener);
+    this.listeningRoot = this.getRootNode();
+    this.listeningRoot.addEventListener("gc:toast", this.onToast as EventListener);
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    this.getRootNode().removeEventListener("gc:toast", this.onToast as EventListener);
+    this.listeningRoot?.removeEventListener("gc:toast", this.onToast as EventListener);
+    this.listeningRoot = undefined;
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+    this.items = [];
   }
 
   private onToast = (e: CustomEvent<{ message: string; kind?: string }>) => {
@@ -64,10 +65,15 @@ export class GcToast extends LitElement {
     const kind = normalizeKind(e.detail.kind);
     const item: ToastItem = { id, message: e.detail.message, kind };
     this.items = [...this.items, item];
-    setTimeout(() => this.dismiss(id), DISMISS_MS[kind]);
+    this.timers.set(
+      id,
+      setTimeout(() => this.dismiss(id), DISMISS_MS[kind]),
+    );
   };
 
   private dismiss(id: number) {
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
     this.items = this.items.filter((t) => t.id !== id);
   }
 
@@ -159,15 +165,4 @@ export class GcToast extends LitElement {
 function normalizeKind(raw: unknown): ToastKind {
   if (raw === "success" || raw === "warn" || raw === "error" || raw === "info") return raw;
   return "info";
-}
-
-// Helper for dispatching toast from anywhere.
-export function toast(el: HTMLElement, message: string, kind: ToastKind = "info") {
-  el.dispatchEvent(
-    new CustomEvent("gc:toast", {
-      bubbles: true,
-      composed: true,
-      detail: { message, kind },
-    }),
-  );
 }

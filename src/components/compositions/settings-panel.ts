@@ -27,6 +27,7 @@ import "../primitives/combobox.js";
 import "./connection-wizard.js";
 import "../primitives/loading-indicator.js";
 import type { ComboboxOption } from "../primitives/combobox.js";
+import { toast } from "../../lib/notify.js";
 import { browserStyles } from "../../styles.js";
 
 @customElement("cw-settings-panel")
@@ -136,16 +137,6 @@ export class GcSettingsPanel extends LitElement {
   /** Dispatch a gc:toast with the given kind + message. Factored out
    * so every mutation path in this panel surfaces failures the same
    * way — silent catches are how safe-config guarantees quietly drift. */
-  private toast(kind: "info" | "success" | "warn" | "error", message: string) {
-    this.dispatchEvent(
-      new CustomEvent("gc:toast", {
-        bubbles: true,
-        composed: true,
-        detail: { kind, message },
-      }),
-    );
-  }
-
   private errorMessage(e: unknown, fallback: string): string {
     if (e instanceof Error && e.message) return `${fallback}: ${e.message}`;
     return fallback;
@@ -157,9 +148,9 @@ export class GcSettingsPanel extends LitElement {
       if (!profile.id) profile.id = resp.id;
       await this.loadProfiles();
       this.editingProfile = null;
-      this.toast("success", `profile "${profile.name}" saved`);
+      toast(this, `profile "${profile.name}" saved`, "success");
     } catch (e) {
-      this.toast("error", this.errorMessage(e, "could not save profile"));
+      toast(this, this.errorMessage(e, "could not save profile"), "error");
     }
   }
 
@@ -170,7 +161,7 @@ export class GcSettingsPanel extends LitElement {
       await this.loadConfig();
       this.editingProfile = null;
     } catch (e) {
-      this.toast("error", this.errorMessage(e, "could not delete profile"));
+      toast(this, this.errorMessage(e, "could not delete profile"), "error");
     }
   }
 
@@ -190,9 +181,9 @@ export class GcSettingsPanel extends LitElement {
     try {
       const resp = await this.llmConfigHost.refreshProviderCatalog({});
       this.catalog = resp.providers ?? [];
-      this.toast("success", `catalog refreshed · ${this.catalog.length} providers`);
+      toast(this, `catalog refreshed · ${this.catalog.length} providers`, "success");
     } catch (e) {
-      this.toast("error", this.errorMessage(e, "catalog refresh failed"));
+      toast(this, this.errorMessage(e, "catalog refresh failed"), "error");
     } finally {
       this.catalogLoading = false;
     }
@@ -204,11 +195,11 @@ export class GcSettingsPanel extends LitElement {
       const resp = await this.llmConfigHost.discoverLocalEndpoints({});
       this.localEndpoints = resp.endpoints ?? [];
       if (this.localEndpoints.length === 0) {
-        this.toast("info", "no local endpoints detected on the usual ports");
+        toast(this, "no local endpoints detected on the usual ports", "info");
       }
     } catch (e) {
       this.localEndpoints = [];
-      this.toast("error", this.errorMessage(e, "local endpoint discovery failed"));
+      toast(this, this.errorMessage(e, "local endpoint discovery failed"), "error");
     } finally {
       this.localDiscovering = false;
     }
@@ -220,7 +211,7 @@ export class GcSettingsPanel extends LitElement {
       await this.loadProfiles();
       await this.loadConfig();
     } catch (e) {
-      this.toast("error", this.errorMessage(e, "could not activate profile"));
+      toast(this, this.errorMessage(e, "could not activate profile"), "error");
     }
   }
 
@@ -238,7 +229,7 @@ export class GcSettingsPanel extends LitElement {
         try {
           await this.llmConfigHost.updateConfig({ key, value });
         } catch (e) {
-          this.toast("error", this.errorMessage(e, `could not save ${key}`));
+          toast(this, this.errorMessage(e, `could not save ${key}`), "error");
         }
         this.configDebounceTimers.delete(key);
       }, 300),
@@ -273,10 +264,11 @@ export class GcSettingsPanel extends LitElement {
     // Local endpoints don't use the key — no leak risk, skip the warn.
     if (isLocalhostURL(newValue)) return;
 
-    this.toast(
-      "warn",
+    toast(
+      this,
       "LLM_BASE_URL changed but LLM_API_KEY is still set. " +
         "If the new provider differs, update or clear the key before sending.",
+      "warn",
     );
   }
 

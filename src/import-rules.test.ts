@@ -1,46 +1,56 @@
-import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
-const SRC = new URL(".", import.meta.url).pathname;
+const root = fileURLToPath(new URL(".", import.meta.url));
+const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter(
+  (path) => path.endsWith(".ts") && !path.endsWith(".test.ts"),
+);
 
-function walk(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    const s = statSync(full);
-    if (s.isDirectory()) out.push(...walk(full));
-    else if (entry.endsWith(".ts") && !entry.endsWith(".test.ts")) out.push(full);
-  }
-  return out;
-}
-
-// Forbidden: anything resolving into ../adapters or ../gen from a file
-// in src/components/ or from src/host.ts. Encoded as a regex over
-// relative-import specifiers (any depth of `..`).
-const FORBIDDEN = /from\s+["'](?:\.\.\/)+(adapters|gen)\//;
-
-describe("architecture: host-injection boundary", () => {
-  test("components/ does not import from adapters/ or gen/", () => {
-    const files = walk(join(SRC, "components"));
-    const violations: string[] = [];
-    for (const f of files) {
-      const src = readFileSync(f, "utf8");
-      const lines = src.split("\n");
-      for (let i = 0; i < lines.length; i++) {
-        if (FORBIDDEN.test(lines[i])) violations.push(`${f}:${i + 1}: ${lines[i].trim()}`);
-      }
+// Check every edge, including type imports, re-exports and lazy imports. An
+// indirect dependency through a helper must not bypass the host boundary.
+test("only integrations and the compatibility barrel may pull in RPC code", () => {
+  const violations: string[] = [];
+  for (const file of files) {
+    if (/^(?:adapters\/|gen\/|index\.ts$)/.test(file)) continue;
+    const source = readFileSync(join(root, file), "utf8");
+    for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
+      const target = fileName.startsWith(".")
+        ? relative(root, resolve(root, dirname(file), fileName))
+        : fileName;
+      if (
+        /^(?:adapters\/|gen\/|index\.js$|@connectrpc\/|@bufbuild\/|@jpahd\/(?:git-chat-protocol|chatworks)(?:\/|$))/.test(
+          target,
+        )
+      )
+        violations.push(`${file} → ${target}`);
     }
-    expect(violations).toEqual([]);
-  });
+  }
+  expect(violations).toEqual([]);
+});
 
-  test("host.ts does not import from adapters/ or gen/", () => {
-    const src = readFileSync(join(SRC, "host.ts"), "utf8");
-    const violations = src
-      .split("\n")
-      .map((l, i) => ({ l, i }))
-      .filter(({ l }) => FORBIDDEN.test(l))
-      .map(({ l, i }) => `host.ts:${i + 1}: ${l.trim()}`);
-    expect(violations).toEqual([]);
-  });
+test("helpers and primitives never import higher-level views", () => {
+  const violations: string[] = [];
+  for (const file of files) {
+    const source = readFileSync(join(root, file), "utf8");
+    for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
+      if (!fileName.startsWith(".")) continue;
+      const target = relative(root, resolve(root, dirname(file), fileName));
+      const foundation = /^(?:lib\/|host\.ts|styles\.ts)/.test(file);
+      const primitive = file.startsWith("components/primitives/");
+      const view = /^(?:components\/|commits-reader\/|repository-ui\/|source-annotations\/)/.test(
+        target,
+      );
+      if (
+        (view && (foundation || (primitive && !target.startsWith("components/primitives/")))) ||
+        (target.startsWith("components/compositions/") &&
+          !file.startsWith("components/compositions/") &&
+          file !== "index.ts")
+      )
+        violations.push(`${file} → ${target}`);
+    }
+  }
+  expect(violations).toEqual([]);
 });

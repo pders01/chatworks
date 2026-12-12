@@ -50,6 +50,7 @@ import "../chat/composer.js";
 import type { GcComposer } from "../chat/composer.js";
 import type { GcMessageList } from "../chat/message-list.js";
 import type { GcSessionSidebar } from "../chat/session-sidebar.js";
+import { toast } from "../../lib/notify.js";
 import { browserStyles } from "../../styles.js";
 
 // The markdown renderer pulls in `marked` and the host-configurable code
@@ -972,7 +973,7 @@ export class GcChatView extends LitElement {
       if (command === "model") {
         const modelId = args[0] ?? "";
         if (!modelId) {
-          this.toast("warn", "usage: /model <model-id>");
+          toast(this, "usage: /model <model-id>", "warn");
           return;
         }
         // Validate before committing. Setting LLM_MODEL to an ID that
@@ -983,41 +984,35 @@ export class GcChatView extends LitElement {
         // `/model` needs to check catalog + local + routing context.
         const availability = await this.checkModelAvailability(modelId);
         if (!availability.ok) {
-          this.toast("warn", availability.reason);
+          toast(this, availability.reason, "warn");
           return;
         }
         await this.llmConfigHost.updateConfig({ key: "LLM_MODEL", value: modelId });
-        this.toast("success", `model set to ${modelId}`);
+        toast(this, `model set to ${modelId}`, "success");
       } else if (command === "profile") {
         const name = args[0] ?? "";
         if (!name) {
-          this.toast("warn", "usage: /profile <name>");
+          toast(this, "usage: /profile <name>", "warn");
           return;
         }
         const resp = await this.llmConfigHost.listProfiles({});
         const match = resp.profiles?.find((p) => p.name === name);
         if (!match) {
-          this.toast("warn", `no profile named "${name}" — check spelling`);
+          toast(this, `no profile named "${name}" — check spelling`, "warn");
           return;
         }
         await this.llmConfigHost.activateProfile({ id: match.id });
-        this.toast("success", `profile "${name}" activated`);
+        toast(this, `profile "${name}" activated`, "success");
       } else {
-        this.toast("warn", `unknown slash command: /${command}`);
+        toast(this, `unknown slash command: /${command}`, "warn");
       }
       // Refresh the persistent model indicator so the chip under the
       // composer reflects the change the user just made.
       void this.loadActiveModel();
     } catch (err) {
-      this.toast("error", err instanceof Error ? err.message : String(err));
+      toast(this, err instanceof Error ? err.message : String(err), "error");
     }
   };
-
-  private toast(kind: "info" | "success" | "warn" | "error", message: string) {
-    this.dispatchEvent(
-      new CustomEvent("gc:toast", { bubbles: true, composed: true, detail: { kind, message } }),
-    );
-  }
 
   /** Verify that a model ID is callable under the current config.
    * Returns {ok:true} if the ID matches either a local endpoint's

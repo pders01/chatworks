@@ -138,7 +138,23 @@ void (undefined as ChatHost|undefined); void (undefined as AnnotationClient|unde
 import assert from 'node:assert/strict';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 GlobalRegistrator.register();
+const registrations = [];
+const define = customElements.define.bind(customElements);
+customElements.define = (name, ...args) => {
+  registrations.push(name);
+  return define(name, ...args);
+};
+await import('@jpahd/chatworks/attachments');
+await import('@jpahd/chatworks/clipboard');
+await import('@jpahd/chatworks/workbench');
+assert.deepEqual(registrations, []);
+await import('@jpahd/chatworks/chat-turn');
+assert.deepEqual([...registrations].sort(), ['cw-attachment','cw-chat-turn','cw-thinking-disclosure','cw-tool-event']);
 await import('@jpahd/chatworks');
+assert(customElements.get('cw-toast'));
+for (const tag of ['source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {
+  assert.equal(customElements.get(tag), undefined, tag);
+}
 const {SourceAnnotationPanel}=await import('@jpahd/chatworks/source-annotations');
 const {PortableCommitsReader}=await import('@jpahd/chatworks/commits-reader');
 const repositoryUI=await import('@jpahd/chatworks/repository-ui');

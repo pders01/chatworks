@@ -66,6 +66,34 @@ To adopt a Repokit update, first push its intended commit to GitHub, then change
 them in Chatworks CI. A branch name is not an immutable dependency selection.
 This workflow does not automatically follow Repokit's `main` or publish packages.
 
+## Component boundaries
+
+Match the source group and Storybook category to the smallest usable unit:
+
+- `src/components/primitives/`: inputs and feedback without chat or repository
+  knowledge. Prefer native elements when they already express the interaction.
+- `src/components/{chat,repository,workbench}/`: domain components. Keep
+  feature-specific helpers beside the component, not in the public API.
+  The three optional source-reading entries keep their own directories under
+  `src/` and stay out of the default registration list.
+- `src/components/compositions/`: assembled workflows. These can use domain
+  components, never the reverse. The dashboard belongs to the chat view.
+- `src/lib/`: helpers and the workbench runtime. Don't import renderers here.
+  `src/host.ts` defines capabilities. Only the adapter layer in `src/adapters/`
+  needs to know how to reach git-chat; `src/gen/` forwards wire descriptors.
+
+For a new element, document the import, required properties or host, events
+and failure states. Use a `cw-` tag, a `Cw` class and a typed tag map. Pass
+structured inputs as properties, keep transient UI state local, and emit typed
+`cw:` events for user intent. Keep existing tags, event names and payloads
+compatible. Use slots for caller content, parts for styling, and clean up
+external subscriptions on disconnect. Don't introduce a new tag just to
+split up a long implementation.
+
+A component entry registers the element and its rendered children, not an
+application. Check new boundaries in `src/import-rules.test.ts` and through
+the packed consumer. Avoid relying on registrations from another story.
+
 ## Documentation
 
 After staging the six packages and running `npm run build`, use Node 22.23.4+

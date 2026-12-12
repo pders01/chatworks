@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { layoutGraph } from "../lib/commit-graph.js";
 import type { CommitEntry } from "@jpahd/commits-core/contracts";
-import "../components/diff-view.js";
+import "../components/repository/diff-view.js";
 import { componentPresentation } from "./presentation.js";
 import {
   patchPresentation,

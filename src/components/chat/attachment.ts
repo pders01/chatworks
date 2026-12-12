@@ -5,11 +5,11 @@
  */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { fmtBytes, type AttachmentInfo } from "../lib/chat-types.js";
-import type { RemoveAttachmentDetail } from "../lib/events.js";
-import { browserStyles } from "../styles.js";
+import { fmtBytes, type AttachmentInfo } from "../../lib/chat-types.js";
+import type { RemoveAttachmentDetail } from "../../lib/events.js";
+import { browserStyles } from "../../styles.js";
 
-export type { RemoveAttachmentDetail } from "../lib/events.js";
+export type { RemoveAttachmentDetail } from "../../lib/events.js";
 
 /**
  * A transport-free file or image attachment.

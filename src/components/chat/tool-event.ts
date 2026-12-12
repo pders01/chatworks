@@ -5,11 +5,11 @@
  */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { fmtJSON, fmtToolSummary, type ToolEvent } from "../lib/chat-types.js";
-import type { ToggleToolEventDetail } from "../lib/events.js";
-import { browserStyles } from "../styles.js";
+import { fmtJSON, fmtToolSummary, type ToolEvent } from "../../lib/chat-types.js";
+import type { ToggleToolEventDetail } from "../../lib/events.js";
+import { browserStyles } from "../../styles.js";
 
-export type { ToggleToolEventDetail } from "../lib/events.js";
+export type { ToggleToolEventDetail } from "../../lib/events.js";
 
 /**
  * A transport-free summary and disclosure for one agentic tool invocation.

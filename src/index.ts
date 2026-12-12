@@ -16,20 +16,20 @@
 // and is no longer the recommended path.
 
 // ── Custom-element registrations ─────────────────────────────────
-import "./components/toast.js";
-import "./components/loading-indicator.js";
-import "./components/attachment.js";
-import "./components/chat-turn.js";
-import "./components/thinking-disclosure.js";
-import "./components/tool-event.js";
-import "./components/combobox.js";
-import "./components/connection-wizard.js";
-import "./components/chat-view.js";
-import "./components/diff-view.js";
-import "./components/settings-panel.js";
-import "./components/workbench-view.js";
-import "./components/workbench-switcher.js";
-import "./components/command-palette.js";
+import "./components/primitives/toast.js";
+import "./components/primitives/loading-indicator.js";
+import "./components/chat/attachment.js";
+import "./components/chat/chat-turn.js";
+import "./components/chat/thinking-disclosure.js";
+import "./components/chat/tool-event.js";
+import "./components/primitives/combobox.js";
+import "./components/compositions/connection-wizard.js";
+import "./components/compositions/chat-view.js";
+import "./components/repository/diff-view.js";
+import "./components/compositions/settings-panel.js";
+import "./components/workbench/workbench-view.js";
+import "./components/workbench/workbench-switcher.js";
+import "./components/workbench/command-palette.js";
 
 // ── Event-map augmentations ──────────────────────────────────────
 import "./lib/events.js";
@@ -91,7 +91,7 @@ export {
   type GraphLayout,
   type GraphNode,
 } from "./lib/commit-graph.js";
-export { toast } from "./components/toast.js";
+export { toast } from "./components/primitives/toast.js";
 
 // ── Public types (event payloads) ────────────────────────────────
 export type * from "./lib/events.js";

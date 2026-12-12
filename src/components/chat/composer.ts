@@ -35,7 +35,7 @@ import {
 } from "../../lib/slash.js";
 import { buildAvailabilityContext, formatSources, isProviderAvailable } from "../../lib/catalog.js";
 import { browserStyles } from "../../styles.js";
-import "../attachment.js";
+import "./attachment.js";
 
 // Rendered form of an action-arg suggestion. Shape mirrors ComboboxOption
 // but is local to the composer so slash.ts stays pure — lib/ has no DOM

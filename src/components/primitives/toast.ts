@@ -6,7 +6,7 @@
 import { LitElement, html, css } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { browserStyles } from "../styles.js";
+import { browserStyles } from "../../styles.js";
 
 type ToastKind = "info" | "success" | "warn" | "error";
 

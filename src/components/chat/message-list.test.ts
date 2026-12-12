@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { GcMessageList } from "./chat-view/message-list.js";
-import { MessageRole, type Turn } from "../lib/chat-types.js";
+import { GcMessageList } from "./message-list.js";
+import { MessageRole, type Turn } from "../../lib/chat-types.js";
 
 const completedPair: Turn[] = [
   {

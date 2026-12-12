@@ -37,15 +37,7 @@ const preview: Preview = {
     },
     options: {
       storySort: {
-        order: [
-          "Introduction",
-          "Primitives",
-          "Chat",
-          "Repository",
-          "Workbench",
-          "Configuration",
-          "Compositions",
-        ],
+        order: ["Introduction", "Primitives", "Chat", "Repository", "Workbench", "Compositions"],
       },
     },
   },

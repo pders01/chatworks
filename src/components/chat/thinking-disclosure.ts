@@ -5,10 +5,10 @@
  */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { ToggleThinkingDetail } from "../lib/events.js";
-import { browserStyles } from "../styles.js";
+import type { ToggleThinkingDetail } from "../../lib/events.js";
+import { browserStyles } from "../../styles.js";
 
-export type { ToggleThinkingDetail } from "../lib/events.js";
+export type { ToggleThinkingDetail } from "../../lib/events.js";
 
 /**
  * A transport-free disclosure for assistant reasoning or progress text.

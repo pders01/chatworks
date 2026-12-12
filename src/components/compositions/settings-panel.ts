@@ -13,8 +13,8 @@ import {
   type LLMProfile,
   type LlmConfigHost,
   type LocalEndpoint,
-} from "../host.js";
-import * as settings from "../lib/settings.js";
+} from "../../host.js";
+import * as settings from "../../lib/settings.js";
 import {
   buildAvailabilityContext,
   formatSources,
@@ -22,12 +22,12 @@ import {
   isProviderAvailable,
   isLocalhostURL,
   hostOf,
-} from "../lib/catalog.js";
-import "./combobox.js";
+} from "../../lib/catalog.js";
+import "../primitives/combobox.js";
 import "./connection-wizard.js";
-import "./loading-indicator.js";
-import type { ComboboxOption } from "./combobox.js";
-import { browserStyles } from "../styles.js";
+import "../primitives/loading-indicator.js";
+import type { ComboboxOption } from "../primitives/combobox.js";
+import { browserStyles } from "../../styles.js";
 
 @customElement("cw-settings-panel")
 export class GcSettingsPanel extends LitElement {

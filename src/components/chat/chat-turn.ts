@@ -6,9 +6,15 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { copyText } from "../lib/clipboard.js";
-import { estimateCost, fmtNum, MessageRole, type ToolEvent, type Turn } from "../lib/chat-types.js";
-import { browserStyles } from "../styles.js";
+import { copyText } from "../../lib/clipboard.js";
+import {
+  estimateCost,
+  fmtNum,
+  MessageRole,
+  type ToolEvent,
+  type Turn,
+} from "../../lib/chat-types.js";
+import { browserStyles } from "../../styles.js";
 import "./attachment.js";
 import "./thinking-disclosure.js";
 import "./tool-event.js";

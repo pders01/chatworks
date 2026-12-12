@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { CwAttachment } from "./attachment.js";
-import type { AttachmentInfo } from "../lib/chat-types.js";
+import type { AttachmentInfo } from "../../lib/chat-types.js";
 
 const file: AttachmentInfo = {
   filename: "notes.md",

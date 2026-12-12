@@ -31,7 +31,7 @@ type AttachmentArgs = {
 };
 
 const meta = {
-  title: "Primitives/Attachment",
+  title: "Chat/Attachment",
   component: "cw-attachment",
   parameters: {
     docs: {

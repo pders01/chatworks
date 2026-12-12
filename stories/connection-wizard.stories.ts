@@ -17,7 +17,7 @@ type ConnectionWizardArgs = {
 };
 
 const meta = {
-  title: "Configuration/Connection wizard",
+  title: "Compositions/Connection wizard",
   component: "cw-connection-wizard",
   parameters: {
     docs: {

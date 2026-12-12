@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { GcComposer } from "./chat-view/composer.js";
-import { GcMessageList } from "./chat-view/message-list.js";
-import { CwChatTurn } from "./chat-turn.js";
-import { GcCombobox } from "./combobox.js";
-import { CwDiffView } from "./diff-view.js";
+import { GcComposer } from "./chat/composer.js";
+import { GcMessageList } from "./chat/message-list.js";
+import { CwChatTurn } from "./chat/chat-turn.js";
+import { GcCombobox } from "./primitives/combobox.js";
+import { CwDiffView } from "./repository/diff-view.js";
 import { MessageRole, type Turn } from "../lib/chat-types.js";
 
 afterEach(() => {

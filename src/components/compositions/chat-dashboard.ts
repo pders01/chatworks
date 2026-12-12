@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { chatHostContext, repoHostContext, type ChatHost, type RepoHost } from "../../host.js";
-import "./../../components/loading-indicator.js";
+import "../primitives/loading-indicator.js";
 import { browserStyles } from "../../styles.js";
 
 // Lazy-import markdown because it pulls the parser and code pipeline. A static

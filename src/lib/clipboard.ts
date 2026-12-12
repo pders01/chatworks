@@ -1,4 +1,4 @@
-import { toast } from "../components/toast.js";
+import { toast } from "../components/primitives/toast.js";
 
 /**
  * Copy text in response to a user action and report success or failure through a toast.

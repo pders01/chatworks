@@ -9,11 +9,11 @@ import {
   type LLMProfile,
   type LlmConfigHost,
   type LocalEndpoint,
-} from "../host.js";
-import { formatSources, providerSources, isLocalhostURL } from "../lib/catalog.js";
-import "./combobox.js";
-import type { ComboboxOption } from "./combobox.js";
-import { browserStyles } from "../styles.js";
+} from "../../host.js";
+import { formatSources, providerSources, isLocalhostURL } from "../../lib/catalog.js";
+import "../primitives/combobox.js";
+import type { ComboboxOption } from "../primitives/combobox.js";
+import { browserStyles } from "../../styles.js";
 
 type Step = "provider" | "auth" | "model" | "save";
 

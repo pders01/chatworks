@@ -10,7 +10,7 @@ import { copyText } from "../../lib/clipboard.js";
 import { type Turn, MessageRole } from "../../lib/chat-types.js";
 import type { ToggleThinkingDetail, ToggleToolEventDetail } from "../../lib/events.js";
 import { browserStyles } from "../../styles.js";
-import "../chat-turn.js";
+import "./chat-turn.js";
 
 @customElement("cw-message-list")
 export class GcMessageList extends LitElement {

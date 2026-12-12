@@ -17,10 +17,10 @@ import {
   type ParsedDiffHunk,
   type ParsedDiffLine,
   type SplitDiffRow,
-} from "../lib/diff.js";
-import { highlight } from "../lib/highlight.js";
-import "./loading-indicator.js";
-import { browserStyles } from "../styles.js";
+} from "../../lib/diff.js";
+import { highlight } from "../../lib/highlight.js";
+import "../primitives/loading-indicator.js";
+import { browserStyles } from "../../styles.js";
 
 /**
  * Transport-independent unified diff renderer.

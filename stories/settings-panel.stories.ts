@@ -12,7 +12,7 @@ type SettingsArgs = {
 };
 
 const meta = {
-  title: "Configuration/Settings panel",
+  title: "Compositions/Settings panel",
   component: "cw-settings-panel",
   parameters: {
     docs: {

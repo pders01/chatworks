@@ -49,56 +49,56 @@
       "import": "./dist/index.js"
     },
     "./chat-view": {
-      "types": "./dist/components/chat-view.d.ts",
-      "import": "./dist/components/chat-view.js"
+      "types": "./dist/components/compositions/chat-view.d.ts",
+      "import": "./dist/components/compositions/chat-view.js"
     },
     "./composer": {
-      "types": "./dist/components/chat-view/composer.d.ts",
-      "import": "./dist/components/chat-view/composer.js"
+      "types": "./dist/components/chat/composer.d.ts",
+      "import": "./dist/components/chat/composer.js"
     },
     "./attachment": {
-      "types": "./dist/components/attachment.d.ts",
-      "import": "./dist/components/attachment.js"
+      "types": "./dist/components/chat/attachment.d.ts",
+      "import": "./dist/components/chat/attachment.js"
     },
     "./tool-event": {
-      "types": "./dist/components/tool-event.d.ts",
-      "import": "./dist/components/tool-event.js"
+      "types": "./dist/components/chat/tool-event.d.ts",
+      "import": "./dist/components/chat/tool-event.js"
     },
     "./thinking-disclosure": {
-      "types": "./dist/components/thinking-disclosure.d.ts",
-      "import": "./dist/components/thinking-disclosure.js"
+      "types": "./dist/components/chat/thinking-disclosure.d.ts",
+      "import": "./dist/components/chat/thinking-disclosure.js"
     },
     "./chat-turn": {
-      "types": "./dist/components/chat-turn.d.ts",
-      "import": "./dist/components/chat-turn.js"
+      "types": "./dist/components/chat/chat-turn.d.ts",
+      "import": "./dist/components/chat/chat-turn.js"
     },
     "./message-list": {
-      "types": "./dist/components/chat-view/message-list.d.ts",
-      "import": "./dist/components/chat-view/message-list.js"
+      "types": "./dist/components/chat/message-list.d.ts",
+      "import": "./dist/components/chat/message-list.js"
     },
     "./session-sidebar": {
-      "types": "./dist/components/chat-view/session-sidebar.d.ts",
-      "import": "./dist/components/chat-view/session-sidebar.js"
+      "types": "./dist/components/chat/session-sidebar.d.ts",
+      "import": "./dist/components/chat/session-sidebar.js"
     },
     "./diff-view": {
-      "types": "./dist/components/diff-view.d.ts",
-      "import": "./dist/components/diff-view.js"
+      "types": "./dist/components/repository/diff-view.d.ts",
+      "import": "./dist/components/repository/diff-view.js"
     },
     "./workbench": {
       "types": "./dist/lib/workbench.d.ts",
       "import": "./dist/lib/workbench.js"
     },
     "./workbench-view": {
-      "types": "./dist/components/workbench-view.d.ts",
-      "import": "./dist/components/workbench-view.js"
+      "types": "./dist/components/workbench/workbench-view.d.ts",
+      "import": "./dist/components/workbench/workbench-view.js"
     },
     "./workbench-switcher": {
-      "types": "./dist/components/workbench-switcher.d.ts",
-      "import": "./dist/components/workbench-switcher.js"
+      "types": "./dist/components/workbench/workbench-switcher.d.ts",
+      "import": "./dist/components/workbench/workbench-switcher.js"
     },
     "./command-palette": {
-      "types": "./dist/components/command-palette.d.ts",
-      "import": "./dist/components/command-palette.js"
+      "types": "./dist/components/workbench/command-palette.d.ts",
+      "import": "./dist/components/workbench/command-palette.js"
     },
     "./diff": {
       "types": "./dist/lib/diff.d.ts",
@@ -109,20 +109,20 @@
       "import": "./dist/lib/commit-graph.js"
     },
     "./settings-panel": {
-      "types": "./dist/components/settings-panel.d.ts",
-      "import": "./dist/components/settings-panel.js"
+      "types": "./dist/components/compositions/settings-panel.d.ts",
+      "import": "./dist/components/compositions/settings-panel.js"
     },
     "./toast": {
-      "types": "./dist/components/toast.d.ts",
-      "import": "./dist/components/toast.js"
+      "types": "./dist/components/primitives/toast.d.ts",
+      "import": "./dist/components/primitives/toast.js"
     },
     "./loading-indicator": {
-      "types": "./dist/components/loading-indicator.d.ts",
-      "import": "./dist/components/loading-indicator.js"
+      "types": "./dist/components/primitives/loading-indicator.d.ts",
+      "import": "./dist/components/primitives/loading-indicator.js"
     },
     "./combobox": {
-      "types": "./dist/components/combobox.d.ts",
-      "import": "./dist/components/combobox.js"
+      "types": "./dist/components/primitives/combobox.d.ts",
+      "import": "./dist/components/primitives/combobox.js"
     },
     "./host": {
       "types": "./dist/host.d.ts",
@@ -137,8 +137,8 @@
       "import": "./dist/adapters/connect-rpc.js"
     },
     "./transport": {
-      "types": "./dist/lib/transport.d.ts",
-      "import": "./dist/lib/transport.js"
+      "types": "./dist/adapters/transport.d.ts",
+      "import": "./dist/adapters/transport.js"
     },
     "./settings": {
       "types": "./dist/lib/settings.d.ts",

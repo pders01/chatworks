@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { CwToolEvent } from "./tool-event.js";
-import type { ToolEvent } from "../lib/chat-types.js";
+import type { ToolEvent } from "../../lib/chat-types.js";
 
 const completed: ToolEvent = {
   id: "read-contract",

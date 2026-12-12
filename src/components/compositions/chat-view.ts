@@ -14,7 +14,7 @@ import {
   type ChatHost,
   type LlmConfigHost,
   type RepoHost,
-} from "../host.js";
+} from "../../host.js";
 import {
   readFocus,
   writeFocus,
@@ -23,7 +23,7 @@ import {
   focusGlyph,
   focusNextLabel,
   type FocusMode,
-} from "../lib/focus.js";
+} from "../../lib/focus.js";
 import {
   isProviderAvailable,
   isLocalhostURL,
@@ -31,7 +31,7 @@ import {
   findModelPricing,
   estimateTokensFromChars,
   estimateCostUsd,
-} from "../lib/catalog.js";
+} from "../../lib/catalog.js";
 import {
   type Turn,
   type ClientAttachment,
@@ -41,26 +41,26 @@ import {
   fmtNum,
   messageOf,
   turnFromMessage,
-} from "../lib/chat-types.js";
-import "./loading-indicator.js";
-import "./chat-view/chat-dashboard.js";
-import "./chat-view/session-sidebar.js";
-import "./chat-view/message-list.js";
-import "./chat-view/composer.js";
-import type { GcComposer } from "./chat-view/composer.js";
-import type { GcMessageList } from "./chat-view/message-list.js";
-import type { GcSessionSidebar } from "./chat-view/session-sidebar.js";
-import { browserStyles } from "../styles.js";
+} from "../../lib/chat-types.js";
+import "../primitives/loading-indicator.js";
+import "./chat-dashboard.js";
+import "../chat/session-sidebar.js";
+import "../chat/message-list.js";
+import "../chat/composer.js";
+import type { GcComposer } from "../chat/composer.js";
+import type { GcMessageList } from "../chat/message-list.js";
+import type { GcSessionSidebar } from "../chat/session-sidebar.js";
+import { browserStyles } from "../../styles.js";
 
 // The markdown renderer pulls in `marked` and the host-configurable code
 // pipeline. Loading it eagerly would
 // balloon the cold-start bundle for users who haven't sent a chat turn
 // yet, so we lazy-import the module the first time it's needed. The
 // same module instance is cached across calls via this memoized promise.
-let markdownModule: Promise<typeof import("../lib/markdown.js")> | null = null;
+let markdownModule: Promise<typeof import("../../lib/markdown.js")> | null = null;
 function loadMarkdown() {
   if (!markdownModule) {
-    markdownModule = import("../lib/markdown.js");
+    markdownModule = import("../../lib/markdown.js");
   }
   return markdownModule;
 }
@@ -136,7 +136,7 @@ export class GcChatView extends LitElement {
   // in the indicator as the user types. Null when the model isn't in
   // the catalog or pricing isn't known; indicator falls back to
   // showing tokens only in that case.
-  @state() private activeModelPricing: import("../lib/catalog.js").ModelPricing | null = null;
+  @state() private activeModelPricing: import("../../lib/catalog.js").ModelPricing | null = null;
   @state() private activeRouteIsLocal = true;
   @state() private composerTextLength = 0;
   @state() private composerAttachmentBytes = 0;

@@ -5,7 +5,7 @@
  */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { browserStyles } from "../styles.js";
+import { browserStyles } from "../../styles.js";
 
 /**
  * A combobox option with a value and display label.

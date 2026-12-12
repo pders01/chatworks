@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { WorkbenchRegistry } from "../lib/workbench.js";
+import { WorkbenchRegistry } from "../../lib/workbench.js";
 import { CwWorkbenchView } from "./workbench-view.js";
 
 describe("cw-workbench-view", () => {

@@ -5,7 +5,7 @@
  */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { browserStyles } from "../styles.js";
+import { browserStyles } from "../../styles.js";
 
 /**
  * Structurally sized loading marker. Applications own its shape and motion

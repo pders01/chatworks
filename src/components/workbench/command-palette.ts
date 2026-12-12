@@ -5,8 +5,8 @@
  */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { WorkbenchCommand, WorkbenchRegistry } from "../lib/workbench.js";
-import { browserStyles } from "../styles.js";
+import type { WorkbenchCommand, WorkbenchRegistry } from "../../lib/workbench.js";
+import { browserStyles } from "../../styles.js";
 
 @customElement("cw-command-palette")
 export class CwCommandPalette extends LitElement {

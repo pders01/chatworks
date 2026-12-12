@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { CwChatTurn } from "./chat-turn.js";
-import { MessageRole, type Turn } from "../lib/chat-types.js";
+import { MessageRole, type Turn } from "../../lib/chat-types.js";
 
 const assistantTurn: Turn = {
   id: "assistant-1",

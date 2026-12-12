@@ -1,7 +1,6 @@
-import { LitElement, css, html, nothing, svg } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { repeat } from "lit/directives/repeat.js";
-import { layoutGraph } from "../lib/commit-graph.js";
+import { commitRows, commitRowStyles, visibleCommits } from "./commit-rows.js";
 import type { CommitEntry } from "@jpahd/commits-core/contracts";
 import "../components/repository/diff-view.js";
 import { componentPresentation } from "./presentation.js";
@@ -137,6 +136,8 @@ export class PortableCommitsReader extends LitElement {
   }
   override render() {
     const s = this.reader.snapshot;
+    const visible = visibleCommits(s.commits, this.filter);
+    const filter = this.filter;
     return html`<div class="reader" ?hidden=${!this.exposed} .inert=${!this.exposed}>
       <header>
         <strong class="scope-label">${s.scope?.label ?? "Commits"}</strong>
@@ -254,8 +255,15 @@ export class PortableCommitsReader extends LitElement {
               })}
           /></label>
           <ol role="list" @scroll=${(event: Event) => this.remember(event, "list")}>
-            ${this.renderRows()}
+            ${commitRows(visible, s.selected?.sha, (sha) =>
+              this.action(() => {
+                if (this.filter === filter) this.navigate({ commit: sha });
+              }),
+            )}
           </ol>
+          ${s.commits.length && !visible.length
+            ? html`<p role="status">No matching commits.</p>`
+            : nothing}
           ${s.loading ? html`<p role="status">Loading history…</p>` : nothing}
           ${!s.loading && s.revision && !s.commits.length
             ? html`<p>No commits for this exact path.</p>`
@@ -283,61 +291,6 @@ export class PortableCommitsReader extends LitElement {
         </article>
       </div>
     </div>`;
-  }
-  private renderRows() {
-    const query = this.filter.trim().toLowerCase();
-    const commits = this.reader.snapshot.commits.filter(
-      (commit) =>
-        !query ||
-        commit.message.toLowerCase().includes(query) ||
-        commit.authorName.toLowerCase().includes(query) ||
-        commit.sha.startsWith(query),
-    );
-    const graph = layoutGraph(commits);
-    const rows = new Map(commits.map((commit, index) => [commit.sha, graph.nodes[index]]));
-    return repeat(
-      commits,
-      (commit) => commit.sha,
-      (commit, row) => {
-        const node = graph.nodes[row];
-        const width = (graph.maxLane + 1) * 12;
-        const paths: string[] = [];
-        for (const child of graph.nodes)
-          for (const sha of child.parents) {
-            const parent = rows.get(sha);
-            const x = child.lane * 12 + 6;
-            if (!parent) {
-              if (child.row === row) paths.push(`M ${x} 22 L ${x} 44`);
-              continue;
-            }
-            const px = parent.lane * 12 + 6;
-            if (parent.row <= child.row) continue;
-            if (row === child.row) paths.push(`M ${x} 22 L ${px} 44`);
-            else if (row > child.row && row < parent.row) paths.push(`M ${px} 0 L ${px} 44`);
-            else if (row === parent.row) paths.push(`M ${px} 0 L ${px} 22`);
-          }
-        return html`<li>
-          <button
-            aria-pressed=${this.reader.snapshot.selected?.sha === commit.sha}
-            @click=${this.action(() => this.navigate({ commit: commit.sha }))}
-          >
-            <svg
-              aria-hidden="true"
-              width=${Math.min(width, 120)}
-              viewBox=${`0 0 ${width} 44`}
-              preserveAspectRatio="none"
-            >
-              ${paths.map((d) => svg`<path d=${d}></path>`)}
-              <circle cx=${node.lane * 12 + 6} cy="22" r="3"></circle>
-            </svg>
-            <span
-              ><strong>${commit.message}</strong
-              ><small>${commit.shortSha} · ${commit.authorName}</small></span
-            >
-          </button>
-        </li>`;
-      },
-    );
   }
   private renderDetail() {
     const s = this.reader.snapshot;
@@ -631,63 +584,7 @@ ${rendered.tail}</pre
     .history-help p {
       margin-bottom: 0;
     }
-    ol {
-      list-style: none;
-      margin: 0 -12px;
-      padding: 0 6px;
-      overflow: auto;
-      flex: 1;
-      min-height: 0;
-      scrollbar-width: thin;
-    }
-    li > button {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      width: 100%;
-      min-height: 58px;
-      padding: 6px 10px;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      background: transparent;
-      text-align: left;
-    }
-    li > button[aria-pressed="true"] {
-      border-color: var(--reader-border, #dce1dc);
-      background: var(--reader-selected, #eaf0eb);
-    }
-    li > button span {
-      min-width: 0;
-    }
-    li strong {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 13px;
-      font-weight: 500;
-    }
-    small {
-      display: block;
-      margin-top: 3px;
-      color: var(--reader-muted, #58665d);
-      font-size: 11px;
-      font-weight: 400;
-    }
-    svg {
-      align-self: stretch;
-      flex-shrink: 0;
-      min-height: 44px;
-      color: var(--reader-focus, #4e6b82);
-    }
-    svg path {
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.25;
-    }
-    svg circle {
-      fill: currentColor;
-    }
+    ${commitRowStyles}
     article {
       min-width: 0;
       min-height: 0;

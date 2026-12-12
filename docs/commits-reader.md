@@ -27,6 +27,20 @@ function mountReader(provider: CommitsProvider, target: HTMLElement) {
 }
 ```
 
+## Show commits you already have
+
+Import `@jpahd/chatworks/commit-list` instead for a standalone `cw-commit-list`.
+Set `commits` to an array of summaries, newest first. Each row has a lowercase
+full `sha`, `message`, `authorName`, optional display `shortSha` and optional
+`parentShas` in Git order. Supply at most 400 distinct commits with up to 64
+parents per commit. Invalid IDs and excessive counts produce an alert, not
+partial rows. Graph edges only describe the rows in view.
+
+Set `filter` to match a message, author or SHA prefix. Listen for
+`cw:commit-select` and set `selected` to the accepted `detail.sha`.
+Changing the filter doesn't clear selection. The list doesn't fetch
+history or emit `commits-intent`. It needs no Repokit peer.
+
 ## Provider and host contracts
 
 The public `CommitsProvider` in `@jpahd/commits-core/contracts` has a stable

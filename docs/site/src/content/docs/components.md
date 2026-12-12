@@ -224,6 +224,48 @@ This updates the document root, so use it only for page-wide preferences.
   [annotation panel](/guides/source-annotations/) each take a separate client.
   You can use either without a conversation.
 
+### Select a commit from local data
+
+If you already have a page of history, [`cw-commit-list`](/api/commit-list/overview/)
+only needs the rows. Leave the filter empty to show all of them. A parent
+outside this page or hidden by the filter isn't necessarily a root.
+
+<div class="dark:sl-hidden">
+
+![Four commits in a garden project, with two lines of development joining at a merge. The planting bed change is selected.](../../assets/screenshots/commit-list-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![Four commits in a garden project, with two lines of development joining at a merge. The planting bed change is selected.](../../assets/screenshots/commit-list-dark.png)
+
+</div>
+
+```ts
+import "@jpahd/chatworks/commit-list";
+
+const list = document.createElement("cw-commit-list");
+const parent = "b".repeat(40);
+list.commits = [
+  { sha: "a".repeat(40), message: "Add the watering rota", authorName: "Noor", parentShas: [parent] },
+  { sha: parent, message: "Label the beds", authorName: "Mira" },
+];
+list.addEventListener("cw:commit-select", ({ detail }) => {
+  list.selected = detail.sha;
+});
+
+const search = document.createElement("input");
+search.type = "search";
+search.setAttribute("aria-label", "Filter commits");
+search.oninput = () => { list.filter = search.value; };
+document.body.append(search, list);
+```
+
+Supply up to 400 unique full lowercase commit IDs, newest first. The list
+emits the full SHA even if you supply a shorter display label. Your host
+decides whether to load details or navigate.
+
 ## Add controls or switch views
 
 [`/combobox`](/api/combobox/overview/) accepts free text alongside suggestions.

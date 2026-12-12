@@ -36,6 +36,10 @@
       "types": "./dist/source-annotations/index.d.ts",
       "import": "./dist/source-annotations/index.js"
     },
+    "./commit-list": {
+      "types": "./dist/commits-reader/commit-list.d.ts",
+      "import": "./dist/commits-reader/commit-list.js"
+    },
     "./commits-reader": {
       "types": "./dist/commits-reader/index.d.ts",
       "import": "./dist/commits-reader/index.js"

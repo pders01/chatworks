@@ -49,6 +49,7 @@ const shots = [
     "source-annotation-panel",
     'select:has(option:checked[value="invariant"])',
   ],
+  ["commit-list", reading + "commit-list--merge", "cw-commit-list", "button[aria-pressed=true]"],
   [
     "commits-reader",
     reading + "commits-reader--selected",

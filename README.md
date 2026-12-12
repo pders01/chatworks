@@ -87,6 +87,8 @@ Import each feature explicitly. None is included in the default barrel:
   headless runtime dependency.
 - [`/source-annotations`](docs/source-annotations.md) references
   `@jpahd/source-annotations/contracts` for types, not its Node service.
+- [`/commit-list`](docs/commits-reader.md) displays supplied commit summaries
+  and emits selection requests without a provider or Repokit dependency.
 - [`/commits-reader`](docs/commits-reader.md) uses `@jpahd/commits-core` for shared
   contracts and runtime state.
 

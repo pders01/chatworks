@@ -85,6 +85,8 @@ Import each feature explicitly. None is included in the default barrel:
 
 - [`/repository-ui`](docs/repository-ui.md) uses structural clients and has no
   headless runtime dependency.
+- [`/annotation-card`](docs/source-annotations.md) displays one supplied note
+  and its optional placement. No annotation client is required.
 - [`/source-annotations`](docs/source-annotations.md) references
   `@jpahd/source-annotations/contracts` for types, not its Node service.
 - [`/commit-list`](docs/commits-reader.md) displays supplied commit summaries

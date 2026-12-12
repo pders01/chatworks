@@ -61,6 +61,8 @@ Common groups include:
   `setting-value` are available on both the standalone editor and settings panel;
 - sessions and settings: controls expose their semantic names plus state tokens
   such as `selected`, `pinned`, `confirming`, `active`, and `danger`;
+- commit list: `list`, `commit`, `graph`, `message`, and `byline`;
+- annotation card: `item`, `header`, `placement`, `body`, `provenance`, and `original`;
 - diffs: `viewport`, `diff`, `file`, `hunk`, `line`, `addition`, `deletion`,
   `gutter`, `marker`, `code`, `word-add`, and `word-del`;
 - overlays and feedback: `backdrop`, `palette`, `command`, `toast`, `info`,

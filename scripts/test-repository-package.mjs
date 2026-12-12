@@ -86,7 +86,13 @@ try {
   );
   const choices = await readFile(join(root, "docs/site/src/content/docs/components.md"), "utf8");
   const examples = [...choices.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
-  for (const entry of ["catalog", "layout-preferences", "connection-wizard", "commit-list"]) {
+  for (const entry of [
+    "catalog",
+    "layout-preferences",
+    "connection-wizard",
+    "commit-list",
+    "annotation-card",
+  ]) {
     const example = examples.find((code) => code.includes(`"@jpahd/chatworks/${entry}"`));
     assert(example, `Missing ${entry} example`);
     await writeFile(join(consumer.directory, `docs-example-${entry}.ts`), example);
@@ -193,13 +199,16 @@ assert.equal(customElements.get('cw-connection-wizard'), wizard.GcConnectionWiza
 assert.deepEqual(registrations.slice(4).sort(), ['cw-combobox', 'cw-connection-wizard']);
 await import('@jpahd/chatworks');
 assert(customElements.get('cw-toast'));
-for (const tag of ['cw-commit-list','source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {
+for (const tag of ['cw-annotation-card','cw-commit-list','source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {
   assert.equal(customElements.get(tag), undefined, tag);
 }
 registrations.length=0;
 const {CwCommitList}=await import('@jpahd/chatworks/commit-list');
 assert.equal(customElements.get('cw-commit-list'),CwCommitList);
 assert.deepEqual(registrations.splice(0),['cw-commit-list']);
+const {CwAnnotationCard}=await import('@jpahd/chatworks/annotation-card');
+assert.equal(customElements.get('cw-annotation-card'),CwAnnotationCard);
+assert.deepEqual(registrations.splice(0),['cw-annotation-card']);
 const {SourceAnnotationPanel}=await import('@jpahd/chatworks/source-annotations');
 const {PortableCommitsReader}=await import('@jpahd/chatworks/commits-reader');
 const repositoryUI=await import('@jpahd/chatworks/repository-ui');
@@ -299,6 +308,18 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     assert(
       !id.includes("/node_modules/@jpahd/commits-core/"),
       "Standalone list imported reader state",
+    );
+  const card = await browserModules("docs-example-annotation-card.ts");
+  assert.deepEqual(
+    [...card].filter((id) => id.startsWith(library + sep)).sort(),
+    ["annotation-card", "annotation-item"].map((id) =>
+      join(library, "dist/source-annotations", id + ".js"),
+    ),
+  );
+  for (const id of card)
+    assert(
+      !id.includes("/node_modules/@jpahd/source-annotations/"),
+      "Annotation card needs types only",
     );
   const modules = await browserModules("main.ts");
   for (const feature of ["source-annotations", "commits-reader", "repository-ui"]) {

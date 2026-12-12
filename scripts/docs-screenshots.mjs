@@ -43,6 +43,7 @@ const shots = [
     "cw-source-preview",
     'code:has-text("<seedling>")',
   ],
+  ["annotation-card", reading + "annotation-card--stale", "cw-annotation-card", ".placement.stale"],
   [
     "source-annotations",
     reading + "source-annotations--loaded",

@@ -32,6 +32,10 @@
     "./dist/lib/events.js"
   ],
   "exports": {
+    "./annotation-card": {
+      "types": "./dist/source-annotations/annotation-card.d.ts",
+      "import": "./dist/source-annotations/annotation-card.js"
+    },
     "./source-annotations": {
       "types": "./dist/source-annotations/index.d.ts",
       "import": "./dist/source-annotations/index.js"

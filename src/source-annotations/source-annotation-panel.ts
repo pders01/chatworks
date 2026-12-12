@@ -17,6 +17,7 @@ import type {
   ResolvedAnnotation,
   SourceAnnotation,
 } from "@jpahd/source-annotations/contracts";
+import { annotationBody, annotationItem, formatDate, originalQuote } from "./annotation-item.js";
 import { panelStyles } from "./styles.js";
 
 const categories: AnnotationCategory[] = ["explanation", "invariant", "review", "question"];
@@ -1059,13 +1060,7 @@ export class SourceAnnotationPanel extends LitElement {
 
   private renderVirtualAnnotation(item: ResolvedAnnotation): TemplateResult {
     const annotation = item.annotation;
-    const scope = this.currentScope();
-    const editing = this.editingScope === scope && this.editingId === annotation.id;
-    const busy = this.busyId !== "";
-    const edit = this.editDrafts.get(this.editKey(scope, annotation.id)) ?? {
-      body: annotation.body,
-      category: annotation.category,
-    };
+    const { editing, body, actions } = this.noteControls(item);
     return html`<article
       class="virtual-annotation ${annotation.state}"
       data-annotation-id=${annotation.id}
@@ -1082,34 +1077,7 @@ export class SourceAnnotationPanel extends LitElement {
             ${item.placement.endLine}${item.placement.status === "moved" ? " · moved" : ""}</span
           >
         </div>
-        ${editing
-          ? html`<textarea
-                aria-label="Edit annotation"
-                ?disabled=${busy}
-                .value=${live(edit.body)}
-                @input=${this.renderedAction((event: Event) => {
-                  this.setEditDraft(scope, annotation.id, {
-                    body: (event.target as HTMLTextAreaElement).value,
-                  });
-                })}
-              ></textarea
-              ><label
-                >Category
-                <select
-                  ?disabled=${busy}
-                  .value=${live(edit.category)}
-                  @change=${this.renderedAction((event: Event) => {
-                    this.setEditDraft(scope, annotation.id, {
-                      category: (event.target as HTMLSelectElement).value as AnnotationCategory,
-                    });
-                  })}
-                >
-                  ${categories.map(
-                    (category) => html`<option value=${category}>${category}</option>`,
-                  )}
-                </select></label
-              >`
-          : html`<p class="body">${annotation.body}</p>`}
+        ${body}
         <details class="note-details" .open=${editing}>
           <summary>Details</summary>
           <div class="provenance">
@@ -1124,52 +1092,7 @@ export class SourceAnnotationPanel extends LitElement {
               ${annotation.target.whitespace}</span
             ><span>revision ${annotation.revision} · ${formatDate(annotation.createdAt)}</span>
           </div>
-          <details class="original">
-            <summary>Original selected text</summary>
-            <pre>${annotation.target.quote.exact}</pre>
-          </details>
-          <div class="actions">
-            ${editing
-              ? html`<button
-                    ?disabled=${this.readOnly || busy}
-                    @click=${this.renderedAction(
-                      (_event, client) => void this.saveEdit(item, client),
-                      true,
-                    )}
-                  >
-                    Save edit</button
-                  ><button
-                    ?disabled=${busy}
-                    @click=${this.renderedAction(() => this.cancelEdit(item), true)}
-                  >
-                    Cancel
-                  </button>`
-              : html`<button
-                  ?disabled=${this.readOnly || busy}
-                  @click=${this.renderedAction(() => this.beginEdit(item), true)}
-                >
-                  Edit
-                </button>`}
-            <button
-              ?disabled=${this.readOnly || busy}
-              @click=${this.renderedAction(
-                (_event, client) => void this.toggleState(item, client),
-                true,
-              )}
-            >
-              ${annotation.state === "resolved" ? "Reopen" : "Resolve"}
-            </button>
-            <button
-              class="danger"
-              ?disabled=${this.readOnly || busy}
-              @click=${this.renderedAction(
-                (_event, client) => void this.deleteAnnotation(item, client),
-                true,
-              )}
-            >
-              Delete
-            </button>
-          </div>
+          ${originalQuote(annotation.target.quote)} ${actions}
         </details>
       </div>
     </article>`;
@@ -1245,6 +1168,11 @@ export class SourceAnnotationPanel extends LitElement {
   };
 
   private renderItem(item: ResolvedAnnotation): TemplateResult {
+    const { body, actions } = this.noteControls(item);
+    return annotationItem(item, body, actions);
+  }
+
+  private noteControls(item: ResolvedAnnotation) {
     const annotation = item.annotation;
     const scope = this.currentScope();
     const editing = this.editingScope === scope && this.editingId === annotation.id;
@@ -1253,108 +1181,73 @@ export class SourceAnnotationPanel extends LitElement {
       body: annotation.body,
       category: annotation.category,
     };
-    return html`<article class="item ${annotation.state}" data-annotation-id=${annotation.id}>
-      <div class="item-head">
-        <span class="category">${annotation.category}</span>
-        <span class="state-label">${annotation.state}</span>
-        <span class="author"
-          >${annotation.author.name} ·
-          ${annotation.author.kind}${annotation.author.model
-            ? ` · ${annotation.author.model}`
-            : ""}${annotation.author.sessionId ? ` · ${annotation.author.sessionId}` : ""}</span
-        >
-      </div>
-      <div class="placement ${item.placement.status}">
-        <strong>${placementLabel(item.placement.status)}</strong>
-        ${placementCoordinates(item.placement)}
-        <span
-          >${item.placement.reason ||
-          "Anchor status is positional only; it does not validate meaning."}</span
-        >
-      </div>
-      ${editing
-        ? html`<textarea
-              aria-label="Edit annotation"
+    const body = editing
+      ? html`<textarea
+            aria-label="Edit annotation"
+            ?disabled=${busy}
+            .value=${live(edit.body)}
+            @input=${this.renderedAction((event: Event) => {
+              this.setEditDraft(scope, annotation.id, {
+                body: (event.target as HTMLTextAreaElement).value,
+              });
+            })}
+          ></textarea>
+          <label
+            >Category
+            <select
               ?disabled=${busy}
-              .value=${live(edit.body)}
-              @input=${this.renderedAction((event: Event) => {
+              .value=${live(edit.category)}
+              @change=${this.renderedAction((event: Event) => {
                 this.setEditDraft(scope, annotation.id, {
-                  body: (event.target as HTMLTextAreaElement).value,
+                  category: (event.target as HTMLSelectElement).value as AnnotationCategory,
                 });
               })}
-            ></textarea>
-            <label
-              >Category
-              <select
-                ?disabled=${busy}
-                .value=${live(edit.category)}
-                @change=${this.renderedAction((event: Event) => {
-                  this.setEditDraft(scope, annotation.id, {
-                    category: (event.target as HTMLSelectElement).value as AnnotationCategory,
-                  });
-                })}
-              >
-                ${categories.map(
-                  (category) => html`<option value=${category}>${category}</option>`,
-                )}
-              </select></label
-            >`
-        : html`<p class="body">${annotation.body}</p>`}
-      <div class="provenance">
-        <span
-          >${`Original ${annotation.target.commit.slice(0, 12)} · lines ${annotation.target.startLine}–${annotation.target.endLine}`}</span
-        >
-        <span>${annotation.target.path} · ${annotation.target.whitespace}</span>
-        <span>revision ${annotation.revision} · ${formatDate(annotation.createdAt)}</span>
-      </div>
-      <details class="original">
-        <summary>Original selected text</summary>
-        <pre>${annotation.target.quote.exact}</pre>
-      </details>
-      <div class="actions">
-        ${editing
-          ? html`<button
-                ?disabled=${this.readOnly || busy}
-                @click=${this.renderedAction(
-                  (_event, client) => void this.saveEdit(item, client),
-                  true,
-                )}
-              >
-                Save edit
-              </button>
-              <button
-                ?disabled=${busy}
-                @click=${this.renderedAction(() => this.cancelEdit(item), true)}
-              >
-                Cancel
-              </button>`
-          : html`<button
-              ?disabled=${this.readOnly || busy}
-              @click=${this.renderedAction(() => this.beginEdit(item), true)}
             >
-              Edit
-            </button>`}
-        <button
-          ?disabled=${this.readOnly || busy}
-          @click=${this.renderedAction(
-            (_event, client) => void this.toggleState(item, client),
-            true,
-          )}
-        >
-          ${annotation.state === "resolved" ? "Reopen" : "Resolve"}
-        </button>
-        <button
-          class="danger"
-          ?disabled=${this.readOnly || busy}
-          @click=${this.renderedAction(
-            (_event, client) => void this.deleteAnnotation(item, client),
-            true,
-          )}
-        >
-          Delete
-        </button>
-      </div>
-    </article>`;
+              ${categories.map((category) => html`<option value=${category}>${category}</option>`)}
+            </select></label
+          >`
+      : annotationBody(annotation.body);
+    const actions = html`<div class="actions">
+      ${editing
+        ? html`<button
+              ?disabled=${this.readOnly || busy}
+              @click=${this.renderedAction(
+                (_event, client) => void this.saveEdit(item, client),
+                true,
+              )}
+            >
+              Save edit
+            </button>
+            <button
+              ?disabled=${busy}
+              @click=${this.renderedAction(() => this.cancelEdit(item), true)}
+            >
+              Cancel
+            </button>`
+        : html`<button
+            ?disabled=${this.readOnly || busy}
+            @click=${this.renderedAction(() => this.beginEdit(item), true)}
+          >
+            Edit
+          </button>`}
+      <button
+        ?disabled=${this.readOnly || busy}
+        @click=${this.renderedAction((_event, client) => void this.toggleState(item, client), true)}
+      >
+        ${annotation.state === "resolved" ? "Reopen" : "Resolve"}
+      </button>
+      <button
+        class="danger"
+        ?disabled=${this.readOnly || busy}
+        @click=${this.renderedAction(
+          (_event, client) => void this.deleteAnnotation(item, client),
+          true,
+        )}
+      >
+        Delete
+      </button>
+    </div>`;
+    return { editing, body, actions };
   }
 
   private cancelEdit(item: ResolvedAnnotation): void {
@@ -1572,19 +1465,6 @@ function validLine(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
-function placementLabel(status: ResolvedAnnotation["placement"]["status"]): string {
-  switch (status) {
-    case "unchanged":
-      return "Unchanged anchor";
-    case "moved":
-      return "Moved anchor — review location";
-    case "stale":
-      return "Stale anchor — source differs";
-    case "unplaced":
-      return "Unplaced anchor — no safe match";
-  }
-}
-
 function unchangedPlacement(
   annotation: SourceAnnotation,
   ref: string,
@@ -1598,17 +1478,6 @@ function unchangedPlacement(
   };
 }
 
-function placementCoordinates(
-  placement: ResolvedAnnotation["placement"],
-): TemplateResult | typeof nothing {
-  if (!placement.path || placement.startLine === undefined || placement.endLine === undefined) {
-    return nothing;
-  }
-  return html`<span
-    >Current ${placement.path} · lines ${placement.startLine}–${placement.endLine}</span
-  >`;
-}
-
 function clientScopeId(client: AnnotationClient | undefined): number {
   if (!client) return 0;
   const existing = clientScopeIds.get(client);
@@ -1620,11 +1489,6 @@ function clientScopeId(client: AnnotationClient | undefined): number {
 
 function completeSha(value: string): boolean {
   return /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value);
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? value : date.toLocaleDateString();
 }
 
 function messageOf(error: unknown): string {

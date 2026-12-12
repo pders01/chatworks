@@ -1,29 +1,9 @@
 import { css } from "lit";
+import { annotationStyles } from "./annotation-item.js";
 
 /** Self-contained presentation. Only --sa-* variables are part of the public API. */
 export const panelStyles = css`
-  :host {
-    --_sa-bg: var(--sa-background, light-dark(#ffffff, #141414));
-    --_sa-surface: var(--sa-surface, light-dark(#fafafa, #191919));
-    --_sa-muted: var(--sa-muted-surface, light-dark(#f5f5f5, #202020));
-    --_sa-border: var(--sa-border, light-dark(#e8e8e8, #303030));
-    --_sa-text: var(--sa-text, light-dark(#202020, #ededed));
-    --_sa-secondary: var(--sa-secondary, light-dark(#686868, #a4a4a4));
-    --_sa-accent: var(--sa-accent, light-dark(#245edb, #91b5ff));
-    --_sa-on-accent: var(--sa-on-accent, light-dark(#ffffff, #101d38));
-    --_sa-danger: var(--sa-danger, light-dark(#b62b32, #ff9a9f));
-    --_sa-warning: var(--sa-warning, light-dark(#856019, #e1bd77));
-    --_sa-mono: var(--sa-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-    display: block;
-    container: source-annotations / inline-size;
-    min-inline-size: 0;
-    min-block-size: 0;
-    color: var(--_sa-text);
-    background: var(--_sa-bg);
-    font: 400 0.875rem/1.6 var(--sa-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-    text-align: start;
-    -webkit-font-smoothing: antialiased;
-  }
+  ${annotationStyles}
   :host(:not([active])) {
     display: none;
   }
@@ -95,17 +75,6 @@ export const panelStyles = css`
   .filter {
     font-size: 0.75rem;
     color: var(--_sa-secondary);
-  }
-  .eyebrow,
-  .category {
-    color: var(--_sa-secondary);
-    font-size: 0.6875rem;
-    font-weight: 500;
-    letter-spacing: 0.065em;
-    text-transform: uppercase;
-  }
-  .category {
-    color: var(--_sa-accent);
   }
   button,
   input,
@@ -203,82 +172,6 @@ export const panelStyles = css`
     display: grid;
     gap: 0.875rem;
     padding: 1.25rem;
-  }
-  .item,
-  .create {
-    display: grid;
-    gap: 0.875rem;
-    padding: 1.25rem;
-    border: 1px solid var(--_sa-border);
-    border-radius: 8px;
-    background: var(--_sa-bg);
-  }
-  .item-head,
-  .actions,
-  .range {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-  }
-  .state-label,
-  .author,
-  .placement-label {
-    color: var(--_sa-secondary);
-    font-size: 0.75rem;
-  }
-  .author {
-    margin-inline-start: auto;
-  }
-  .body {
-    margin: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    line-height: 1.65;
-  }
-  .placement {
-    display: grid;
-    gap: 0.125rem;
-    padding: 0.75rem;
-    border-inline-start: 2px solid var(--_sa-accent);
-    background: var(--_sa-surface);
-    font-size: 0.75rem;
-  }
-  .placement.moved {
-    border-color: var(--_sa-warning);
-  }
-  .placement.stale,
-  .placement.unplaced {
-    border-color: var(--_sa-danger);
-  }
-  .placement span,
-  .provenance {
-    color: var(--_sa-secondary);
-  }
-  .provenance {
-    display: grid;
-    gap: 0.125rem;
-    font: 0.6875rem/1.65 var(--_sa-mono);
-    overflow-wrap: anywhere;
-  }
-  summary {
-    inline-size: fit-content;
-    cursor: pointer;
-    color: var(--_sa-secondary);
-    font-size: 0.75rem;
-    min-block-size: 1.5rem;
-  }
-  .original pre,
-  .preview pre {
-    max-block-size: 8rem;
-    margin: 0.5rem 0 0;
-    overflow: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font: 0.75rem/1.6 var(--_sa-mono);
-  }
-  .actions {
-    justify-content: flex-end;
   }
   .actions .danger {
     color: var(--_sa-danger);
@@ -449,9 +342,6 @@ export const panelStyles = css`
     max-inline-size: 86ch;
     font-size: 0.875rem;
   }
-  .resolved .category {
-    color: var(--_sa-secondary);
-  }
   .virtual-content textarea {
     min-block-size: 8rem;
   }
@@ -523,10 +413,6 @@ export const panelStyles = css`
     }
     .virtual-content {
       padding: 1rem;
-    }
-    .author {
-      margin-inline-start: 0;
-      inline-size: 100%;
     }
     .actions {
       gap: 0.5rem;

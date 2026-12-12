@@ -266,6 +266,59 @@ Supply up to 400 unique full lowercase commit IDs, newest first. The list
 emits the full SHA even if you supply a shorter display label. Your host
 decides whether to load details or navigate.
 
+### Display a note without a client
+
+[`cw-annotation-card`](/api/annotation-card/overview/) accepts a resolved note
+or a smaller display record. Here the original note refers to line 5, but
+the host placed it on line 8 in a different commit. The change in position
+doesn't prove that the note still applies.
+
+<div class="dark:sl-hidden">
+
+![A stale note about a cache, with a warning that the original comment changed and a disclosure for the original selected text.](../../assets/screenshots/annotation-card-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![A stale note about a cache, with a warning that the original comment changed and a disclosure for the original selected text.](../../assets/screenshots/annotation-card-dark.png)
+
+</div>
+
+```ts
+import "@jpahd/chatworks/annotation-card";
+
+const card = document.createElement("cw-annotation-card");
+card.item = {
+  annotation: {
+    id: "watering",
+    category: "question",
+    state: "open",
+    author: { name: "Noor", kind: "human" },
+    createdAt: "2026-04-18T12:00:00Z",
+    revision: 1,
+    body: "Should the rota include weekends?",
+    target: {
+      commit: "a".repeat(40),
+      path: "garden.md",
+      startLine: 5, endLine: 5,
+      whitespace: "exact",
+      quote: { exact: "Water the beds every morning." },
+    },
+  },
+  placement: {
+    status: "moved", ref: "b".repeat(40),
+    path: "garden.md", startLine: 8, endLine: 8,
+  },
+};
+document.body.append(card);
+```
+
+Omit `placement` if you only have the original note. Leave out `target.quote`
+when the viewer shouldn't receive the source text. The card treats notes as
+plain text and has no built-in edits. To let the user act on a note, put a
+button in the `actions` slot and handle the click in your application.
+
 ## Add controls or switch views
 
 [`/combobox`](/api/combobox/overview/) accepts free text alongside suggestions.

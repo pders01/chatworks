@@ -29,6 +29,7 @@ const config: StorybookConfig = {
       "lit",
       "lit/directive-helpers.js",
       "lit/directives/style-map.js",
+      "lit/directives/keyed.js",
       "lz-string",
       "pretty-format",
       "lit-html",

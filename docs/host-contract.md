@@ -172,8 +172,11 @@ when deciding how to interpret an empty or masked key.
   descriptions and groups. Write overrides with `updateConfig({ key, value })`.
 - **Profiles.** `listProfiles({})` returns saved profiles and the active ID.
   `saveProfile({ profile })` creates or updates a profile and returns its ID.
-  Use `activateProfile({ id })` to select one or pass an empty ID to
-  deactivate it. Remove a profile with `deleteProfile({ id })`.
+  Use the returned ID, not a display name, for `activateProfile({ id })`.
+  An empty ID deactivates the current profile. The settings panel keeps
+  a failed save open for retry and only requests activation after a
+  successful save with a nonempty ID. Remove a profile with
+  `deleteProfile({ id })`.
 - **Catalog.** `getProviderCatalog({})` reads the cached catalog.
   Use `refreshProviderCatalog({})` to request an upstream refresh.
 - **Discovery.** `discoverLocalEndpoints({})` checks loopback endpoints.

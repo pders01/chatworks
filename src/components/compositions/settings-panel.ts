@@ -6,6 +6,7 @@
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
+import { keyed } from "lit/directives/keyed.js";
 import {
   llmConfigHostContext,
   type CatalogProvider,
@@ -27,6 +28,7 @@ import {
 } from "../../lib/catalog.js";
 import "../primitives/combobox.js";
 import "./connection-wizard.js";
+import type { ProfileSaveDetail } from "./connection-wizard.js";
 import "../primitives/loading-indicator.js";
 import type { ComboboxOption } from "../primitives/combobox.js";
 import { toast } from "../../lib/notify.js";
@@ -51,6 +53,8 @@ export class GcSettingsPanel extends LitElement {
   @state() private profiles: LLMProfile[] = [];
   @state() private activeProfileId = "";
   @state() private editingProfile: Partial<LLMProfile> | null = null;
+  @state() private savingProfile: Partial<LLMProfile> | null = null;
+  private profilesRequest = 0;
   @state() private catalog: CatalogProvider[] = [];
   @state() private catalogLoading = false;
   @state() private localEndpoints: LocalEndpoint[] = [];
@@ -65,6 +69,8 @@ export class GcSettingsPanel extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.profilesRequest++;
+    this.savingProfile = null;
     for (const t of this.configDebounceTimers.values()) clearTimeout(t);
     this.configDebounceTimers.clear();
     if (this.discoverModelsDebounce) {
@@ -127,12 +133,18 @@ export class GcSettingsPanel extends LitElement {
   }
 
   private async loadProfiles() {
+    const host = this.llmConfigHost;
+    const request = ++this.profilesRequest;
+    const current = () => this.llmConfigHost === host && this.profilesRequest === request;
     try {
-      const resp = await this.llmConfigHost.listProfiles({});
+      const resp = await host.listProfiles({});
+      if (!current()) return;
       this.profiles = resp.profiles ?? [];
       this.activeProfileId = resp.activeProfileId ?? "";
     } catch {
+      if (!current()) return;
       this.profiles = [];
+      this.activeProfileId = "";
     }
   }
 
@@ -144,16 +156,38 @@ export class GcSettingsPanel extends LitElement {
     return fallback;
   }
 
-  private async saveProfile(profile: any) {
+  private async saveProfile(
+    event: CustomEvent<ProfileSaveDetail>,
+    draft: Partial<LLMProfile>,
+    host: LlmConfigHost,
+  ) {
+    const wizard = event.currentTarget as HTMLElement;
+    const current = () =>
+      this.isConnected &&
+      this.open &&
+      this.settingsSection === "llm" &&
+      this.llmConfigHost === host &&
+      this.editingProfile === draft &&
+      this.renderRoot.contains(wizard);
+    if (!current() || this.savingProfile === draft) return;
+    this.savingProfile = draft;
+    const { profile, activate } = event.detail;
+    let id: string;
     try {
-      const resp = await this.llmConfigHost.saveProfile({ profile });
-      if (!profile.id) profile.id = resp.id;
-      await this.loadProfiles();
-      this.editingProfile = null;
-      toast(this, `profile "${profile.name}" saved`, "success");
-    } catch (e) {
-      toast(this, this.errorMessage(e, "could not save profile"), "error");
+      ({ id } = await host.saveProfile({ profile: { ...profile } }));
+      if (!current() || this.savingProfile !== draft) return;
+    } catch (error) {
+      if (current()) toast(this, this.errorMessage(error, "could not save profile"), "error");
+      return;
+    } finally {
+      if (this.savingProfile === draft) this.savingProfile = null;
     }
+    this.editingProfile = null;
+    // A name is not an identity, and activating "" would deactivate the current profile.
+    if (activate && id) void this.activateProfile(id);
+    else void this.loadProfiles();
+    if (activate && !id) toast(this, "Profile saved without an ID; could not activate it", "error");
+    else toast(this, `profile "${profile.name}" saved`, "success");
   }
 
   private async deleteProfile(id: string) {
@@ -208,13 +242,16 @@ export class GcSettingsPanel extends LitElement {
   }
 
   private async activateProfile(id: string) {
+    const host = this.llmConfigHost;
     try {
-      await this.llmConfigHost.activateProfile({ id });
-      await this.loadProfiles();
-      await this.loadConfig();
+      await host.activateProfile({ id });
     } catch (e) {
-      toast(this, this.errorMessage(e, "could not activate profile"), "error");
+      if (host === this.llmConfigHost && this.isConnected)
+        toast(this, this.errorMessage(e, "could not activate profile"), "error");
     }
+    // A saved profile still belongs in the list even when activation failed.
+    if (host === this.llmConfigHost && this.isConnected) await this.loadProfiles();
+    if (host === this.llmConfigHost && this.isConnected) await this.loadConfig();
   }
 
   private updateConfigEntry(key: string, value: string) {
@@ -654,6 +691,8 @@ export class GcSettingsPanel extends LitElement {
   }
 
   private renderLLMSection() {
+    const draft = this.editingProfile;
+    const host = this.llmConfigHost;
     const status = this.effectiveLLMStatus();
     return html`
       <div class="llm-status" part="llm-status">
@@ -715,7 +754,6 @@ export class GcSettingsPanel extends LitElement {
               class="action-btn"
               part="action-btn"
               @click=${() => {
-                this.editingProfile = null;
                 this.editingProfile = {};
               }}
             >
@@ -783,26 +821,24 @@ export class GcSettingsPanel extends LitElement {
           : nothing}
       </div>
 
-      ${this.editingProfile
-        ? html`<cw-connection-wizard
-            part="connection-wizard"
-            exportparts="wizard, wizard-header, wizard-title, mode-toggle, steps, step-dot, done, active, step-line, step-content, step-body, step-desc, field, field-hint, input, textarea, quick-connect, quick-label, quick-btn, connection-info, info-label, error, success, warn, advanced, btn, primary, secondary, auth-actions, wizard-footer, spacer, save-actions"
-            .catalog=${this.catalog}
-            .localEndpoints=${this.localEndpoints}
-            .profile=${this.editingProfile.id ? this.editingProfile : null}
-            @gc-profile-save=${async (e: CustomEvent) => {
-              const { profile, activate } = e.detail;
-              await this.saveProfile(profile);
-              if (activate) {
-                const saved = this.profiles.find((p) => p.name === profile.name);
-                if (saved) await this.activateProfile(saved.id);
-              }
-              this.editingProfile = null;
-            }}
-            @gc-profile-cancel=${() => {
-              this.editingProfile = null;
-            }}
-          ></cw-connection-wizard>`
+      ${draft
+        ? keyed(
+            draft,
+            html`<cw-connection-wizard
+              ?inert=${this.savingProfile === draft}
+              aria-busy=${this.savingProfile === draft ? "true" : "false"}
+              part="connection-wizard"
+              exportparts="wizard, wizard-header, wizard-title, mode-toggle, steps, step-dot, done, active, step-line, step-content, step-body, step-desc, field, field-hint, input, textarea, quick-connect, quick-label, quick-btn, connection-info, info-label, error, success, warn, advanced, btn, primary, secondary, auth-actions, wizard-footer, spacer, save-actions"
+              .catalog=${this.catalog}
+              .localEndpoints=${this.localEndpoints}
+              .profile=${draft.id ? draft : null}
+              @gc-profile-save=${(e: CustomEvent<ProfileSaveDetail>) =>
+                this.saveProfile(e, draft, host)}
+              @gc-profile-cancel=${() => {
+                if (this.editingProfile === draft) this.editingProfile = null;
+              }}
+            ></cw-connection-wizard>`,
+          )
         : nothing}
 
       <details class="advanced-config" part="advanced-config">

@@ -33,7 +33,7 @@ const storybookProject = (
 
 export default defineConfig({
   envDir: false,
-  optimizeDeps: { include: ["lit/directives/style-map.js"] },
+  optimizeDeps: { include: ["lit/directives/style-map.js", "lit/directives/keyed.js"] },
   test: {
     projects: [
       storybookProject("storybook-desktop-dark", "dark", { width: 1440, height: 900 }),

@@ -121,6 +121,17 @@ The Connect adapter still provides `summarizeActivity({ repoId })` for
 applications that explicitly request a summary. This can invoke a model.
 Other chat hosts can omit the method.
 
+Submitting a message, editing, retrying or regenerating calls `ChatHost.sendMessage`
+directly. The chat view doesn't ask for confirmation or enforce a spending limit.
+If you require approval, obtain it in your host **before** forwarding the request.
+The Connect adapter forwards requests without a prompt. Enforce authorization
+on the server as well.
+
+To decline a send, throw before yielding any chunks. The view displays the
+error and keeps the draft and existing transcript. The first chunk clears
+the submitted draft or replaces the turns being edited or regenerated.
+A failure after that point leaves the partial reply visible.
+
 Return an async iterable from `sendMessage(req, { signal })`. A reply can
 include `started`, `token`, `thinking`, `toolCall`, `toolResult` and `cardHit`
 chunks. End the stream with `done` and honor cancellation. For a custom
@@ -129,7 +140,7 @@ and assistant turn pair without mutating earlier snapshots.
 
 `cw-chat-view` waits for the session list before opening `initialSessionId`.
 Switching sessions aborts an active reply and discards late results, including
-history reads and pending send confirmations. An abort is a request to the
+history reads and reply chunks. An abort is a request to the
 host, not a guarantee that a remote operation has stopped. Return matching
 session IDs on history and stream messages.
 
@@ -188,25 +199,10 @@ The connection wizard, composer model/profile completion and chat view
 use configuration and discovery capabilities. The host decides where
 configuration lives and which network operations are authorized.
 
-When you confirm a remote send, the view rechecks the route and estimated
-cost. A changed destination requires another submission. Editing the
-submitted draft or replacing the configuration host invalidates pending
-approval. Cancelling a retry, edit or regeneration leaves the transcript
-and any unrelated draft intact. These checks guide the user; the host
-must enforce routing and cost policy when it accepts the request.
-
-The session header shows token totals, not a bill. The view estimates
-remote sends from the draft and catalog rates. A missing rate contributes
-zero to the calculation, which does **not** mean the call is free.
-Once a remote route is approved, missing pricing alone won't trigger a new
-prompt. The threshold defaults to USD 1; set `sessionMaxCostKey` to read a
-positive USD threshold from a configuration entry. Exceeding it prompts
-for confirmation rather than blocking the send.
-
-The view tracks estimated costs from completed requests in memory using
-reported usage and the rates selected for each request. Loading history
-restores token counts, not past expenditure. A display-only `Turn.costLabel`
-doesn't affect either calculation.
+The chat view shows the configured model and active profile when available.
+These labels don't determine where a message goes. Sending doesn't wait for
+configuration or catalog lookups. The session header shows token counts
+reported by the chat host.
 
 For a single profile, import `@jpahd/chatworks/connection-wizard` and
 mount `cw-connection-wizard`. Provide `catalog`, `localEndpoints` and an

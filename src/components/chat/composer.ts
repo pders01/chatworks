@@ -299,11 +299,7 @@ export class GcComposer extends LitElement {
     this.emitInputChanged();
   }
 
-  /** Emit the composed payload size so the chat-view can render a live
-   * token/cost estimate in the active-model indicator. Kept to
-   * primitives — text is not sent over the event, only its byte size
-   * and the running attachment total, so listeners can't accidentally
-   * leak the draft into other surfaces. */
+  /** Report draft length and attachment bytes without exposing their contents. */
   private emitInputChanged() {
     const attachmentBytes = this.pendingAttachments.reduce((n, a) => n + a.size, 0);
     this.fire("gc:input-changed", {

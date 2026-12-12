@@ -100,6 +100,11 @@ Import each feature explicitly. None is included in the default barrel:
 
 ## Host responsibilities
 
+`cw-chat-view` calls `ChatHost.sendMessage` directly, including for retries and
+edits. Neither the view nor the Connect adapter prompts before sending. If
+your application requires approval or limits spending, enforce that policy
+before forwarding requests. See [host contracts](docs/host-contract.md).
+
 Chat components consume host capabilities through `@lit/context`; source-reading
 components accept explicit clients/providers. Hosts own authentication, repository
 scope, immutable snapshot resolution, persistence and navigation. UI read-only

@@ -1,5 +1,5 @@
 /**
- * Use `cw-chat-view` for a conversation with sessions and streaming replies. Provide chat and configuration hosts through Lit context.
+ * Use `cw-chat-view` for sessions and streaming replies. Provide a chat host through Lit context and an optional configuration host for model display and commands.
  *
  * @module chat-view
  */
@@ -12,14 +12,7 @@ import {
   type ChatHost,
   type LlmConfigHost,
 } from "../../host.js";
-import {
-  isProviderAvailable,
-  isLocalhostURL,
-  hostOf,
-  findModelPricing,
-  estimateTokensFromChars,
-  estimateCostUsd,
-} from "../../lib/catalog.js";
+import { isProviderAvailable } from "../../lib/catalog.js";
 import {
   type Turn,
   type ClientAttachment,
@@ -55,39 +48,12 @@ function loadMarkdown() {
   return markdownModule;
 }
 
-// Route metadata for pre-send consent + cost estimation. Computed from
-// live config/profiles/catalog on each send; gated by isLocal so local
-// endpoints skip confirmation altogether.
-interface RouteInfo {
-  model: string;
-  baseUrl: string;
-  backend: string;
-  profileId: string;
-  profileName: string;
-  destinationHost: string;
-  isLocal: boolean;
-  sessionCap: number;
-}
-
 interface Submission {
   text: string;
   attachments: ClientAttachment[];
   draft?: ComposerDraft;
   replaceFromMessageId?: string;
   sliceAt?: number;
-}
-
-interface PendingSend {
-  submission: Submission;
-  current: () => boolean;
-  route: RouteInfo;
-  inputTokensEstimate: number;
-  costEstimateUsd: number;
-  overCap: boolean;
-}
-
-function routeKey(r: RouteInfo): string {
-  return JSON.stringify([r.backend, r.baseUrl, r.model, r.profileId]);
 }
 
 /** The `empty-state` slot displays caller content when a loaded conversation has no turns. */
@@ -108,13 +74,6 @@ export class GcChatView extends LitElement {
   @property({ attribute: false }) pendingPrefill: { text: string; nonce: number } | null = null;
   @property({ attribute: false }) pendingFileMention: { path: string; nonce: number } | null = null;
   @property({ type: Number }) newChatNonce = 0;
-  /** Name of the LlmConfigHost.getConfig() entry that holds the per-
-   * session USD spend cap. Empty string (default) disables the
-   * lookup and uses the default $1 estimate threshold instead.
-   * Existing consumers can pass their historical config key at the
-   * call site without coupling that key to this component. */
-  @property({ type: String }) sessionMaxCostKey = "";
-
   // Composer placeholder. Empty string keeps the composer's canonical
   // default ("ask about the repo — …"); non-repo consumers can pass a
   // product-appropriate prompt without forking the composer.
@@ -133,59 +92,23 @@ export class GcChatView extends LitElement {
   private conversation = 0;
   private drafts = new ConversationDrafts();
   @state() private draftWarning = "";
-  private sendRequest = 0;
   private announcementTimer?: ReturnType<typeof setTimeout>;
   @state() private drawerOpen = false;
   private drawerObserver?: ResizeObserver;
   @state() private sessionTokensIn = 0;
   @state() private sessionTokensOut = 0;
-  // Cumulative USD spend for the current session. Updated on each
-  // turn's done event from the reported token counts × active pricing.
-  // Resets on new-session. Used by the pre-send cap check.
-  private readonly sessionCosts = new Map<string, number>();
-  @state() private sessionCostUsd = 0;
-
-  // Active-model indicator. Shown above the composer as a persistent
-  // reminder of what the next turn will hit. Refreshed on mount and
-  // after every slash-action (/model, /profile).
   @state() private activeModel = "";
   @state() private activeProfileName = "";
-  // Pricing for the active model, used to render a live cost estimate
-  // in the indicator as the user types. Null when the model isn't in
-  // the catalog or pricing isn't known; indicator falls back to
-  // showing tokens only in that case.
-  @state() private activeModelPricing: import("../../lib/catalog.js").ModelPricing | null = null;
-  @state() private activeRouteIsLocal = true;
-  @state() private composerTextLength = 0;
-  @state() private composerAttachmentBytes = 0;
-
-  // Pre-send confirmation state. Set when the user invokes send() on
-  // a remote paid route that hasn't been confirmed yet in this session;
-  // rendered as an inline confirmation card above the composer. The
-  // consent key caches "this route is OK" so subsequent turns through
-  // the same (model, baseUrl, profile) combo skip the prompt — changing
-  // any of those re-triggers confirmation.
-  @state() private pendingSend: PendingSend | null = null;
-  private confirmedRouteKey: string | null = null;
 
   private _lastPrefillNonce = 0;
   private _lastFileMentionNonce = 0;
   private _lastNewChatNonce = 0;
 
   override willUpdate(changed: Map<string, unknown>) {
-    if (
-      changed.has("llmConfigHost") ||
-      changed.has("sessionMaxCostKey") ||
-      changed.has("connection")
-    ) {
-      this.sendRequest++;
+    if (changed.has("llmConfigHost") || changed.has("connection")) {
       this.commandRequest++;
-      this.pendingSend = null;
-      this.confirmedRouteKey = null;
       this.activeProfileName = "";
       this.activeModel = "";
-      this.activeModelPricing = null;
-      this.activeRouteIsLocal = true;
       if (this.isConnected) void this.loadActiveModel();
     }
     if (
@@ -194,7 +117,6 @@ export class GcChatView extends LitElement {
     ) {
       this.owner = this.chatHost ? { host: this.chatHost, repoId: this.repoId } : undefined;
       this.clearDrafts();
-      this.sessionCosts.clear();
       this.resetConversation();
       this.state = this.owner
         ? { phase: "loading" }
@@ -244,17 +166,22 @@ export class GcChatView extends LitElement {
 
   private async loadActiveModel() {
     const host = this.llmConfigHost;
+    if (!host) return;
     const request = ++this.modelRequest;
     const current = () =>
       this.isConnected && host === this.llmConfigHost && request === this.modelRequest;
-    const route = await this.resolveRoute();
-    if (!current()) return;
-    this.activeProfileName = route.profileName;
-    this.activeModel = route.model;
-    this.activeRouteIsLocal = route.isLocal;
-    this.activeModelPricing = null;
-    const pricing = await this.priceFor(route.model);
-    if (current()) this.activeModelPricing = pricing;
+    try {
+      const [config, profiles] = await Promise.all([host.getConfig({}), host.listProfiles({})]);
+      if (!current()) return;
+      const active = profiles.profiles.find((p) => p.id === profiles.activeProfileId);
+      const model = config.entries.find((entry) => entry.key === "LLM_MODEL");
+      this.activeProfileName = active?.name ?? "";
+      this.activeModel = active?.model || model?.value || model?.defaultValue || "";
+    } catch {
+      if (!current()) return;
+      this.activeProfileName = "";
+      this.activeModel = "";
+    }
   }
 
   override disconnectedCallback() {
@@ -265,7 +192,6 @@ export class GcChatView extends LitElement {
     this.commandRequest++;
     this.modelRequest++;
     this.clearDrafts();
-    this.sessionCosts.clear();
     this.resetConversation();
     this.removeEventListener("keydown", this.onKeydownLocal);
   }
@@ -314,18 +240,15 @@ export class GcChatView extends LitElement {
 
   private resetConversation() {
     this.conversation++;
-    this.sendRequest++;
     const active = this.abortController;
     this.abortController = null;
     active?.abort();
     this.sending = false;
     this.history = "ready";
-    this.pendingSend = null;
-    this.confirmedRouteKey = null;
     this.turns = [];
     this.error = "";
     this.closeDrawer();
-    this.sessionTokensIn = this.sessionTokensOut = this.sessionCostUsd = 0;
+    this.sessionTokensIn = this.sessionTokensOut = 0;
     clearTimeout(this.announcementTimer);
     this.announcement = "";
   }
@@ -366,7 +289,6 @@ export class GcChatView extends LitElement {
       this.dispatchNav({ sessionId: undefined });
       return;
     }
-    this.sessionCostUsd = this.sessionCosts.get(sessionId) ?? 0;
     await this.loadHistory(sessionId);
   }
 
@@ -445,7 +367,6 @@ export class GcChatView extends LitElement {
     try {
       await owner.host.deleteSession({ sessionId });
       if (!this.owns(owner)) return;
-      this.sessionCosts.delete(sessionId);
       this.drafts.take(sessionId);
       if (this.state.phase === "ready" && this.state.selected === sessionId)
         this.switchConversation(null, true);
@@ -489,8 +410,6 @@ export class GcChatView extends LitElement {
   private restoreDraft(draft?: ComposerDraft) {
     this.draftWarning = "";
     this.getComposer()?.restoreDraft(draft);
-    this.composerTextLength = draft?.text.length ?? 0;
-    this.composerAttachmentBytes = draft?.attachments.reduce((n, a) => n + a.size, 0) ?? 0;
   }
 
   private switchConversation(selected: string | null, deleted = false) {
@@ -511,80 +430,18 @@ export class GcChatView extends LitElement {
     this.switchConversation(null);
   }
 
-  // Don't clear drafts or truncate history while a route lookup or consent
-  // is outstanding. A confirmation approves one submission and one route.
-  private async send(submission: Submission, approved?: PendingSend) {
-    const { text, attachments, draft } = submission;
+  private async send(opts: Submission): Promise<void> {
+    const text = opts.text.trim();
+    const attachments = opts.attachments;
     if (
-      (!text.trim() && !attachments.length) ||
+      (!text && !attachments.length) ||
+      !this.chatHost ||
       !this.owns() ||
       this.sending ||
       this.history !== "ready" ||
       this.state.phase !== "ready"
     )
       return;
-    if (approved && (this.pendingSend !== approved || !approved.current())) {
-      if (this.pendingSend === approved) this.pendingSend = null;
-      return;
-    }
-    const request = ++this.sendRequest;
-    const active = this.conversationGuard();
-    const host = this.llmConfigHost;
-    const key = this.sessionMaxCostKey;
-    const current = () =>
-      active() &&
-      request === this.sendRequest &&
-      host === this.llmConfigHost &&
-      key === this.sessionMaxCostKey &&
-      (!draft || this.getComposer()?.draft === draft);
-    this.pendingSend = null;
-    this.error = "";
-    const route = await this.resolveRoute();
-    if (!current()) return;
-    const routeId = routeKey(route);
-    if (approved && routeId !== routeKey(approved.route)) {
-      this.error = "The destination changed. Review the route and submit again.";
-      void this.loadActiveModel();
-      return;
-    }
-
-    if (this.confirmedRouteKey !== routeId) this.confirmedRouteKey = null;
-    let pricing = this.activeModel === route.model ? this.activeModelPricing : null;
-    if (!route.isLocal) {
-      const tokens = estimateTokensFromChars(
-        text.length + attachments.reduce((n, a) => n + a.size, 0),
-      );
-      pricing = await this.priceFor(route.model);
-      if (!current()) return;
-      const turnCost = estimateCostUsd(tokens, tokens, pricing);
-      const overCap = this.sessionCostUsd + turnCost > route.sessionCap;
-      if (
-        approved &&
-        approved.costEstimateUsd === turnCost &&
-        approved.overCap === overCap &&
-        approved.route.sessionCap === route.sessionCap
-      ) {
-        if (!overCap && (route.baseUrl || route.backend === "anthropic"))
-          this.confirmedRouteKey = routeId;
-      } else if (overCap || this.confirmedRouteKey !== routeId || approved) {
-        this.pendingSend = {
-          submission,
-          current,
-          route,
-          inputTokensEstimate: tokens,
-          costEstimateUsd: turnCost,
-          overCap,
-        };
-        return;
-      }
-    }
-    void this.doSend(submission, pricing);
-  }
-
-  private async doSend(opts: Submission, pricing: typeof this.activeModelPricing): Promise<void> {
-    if (!this.chatHost || this.state.phase !== "ready") return;
-    const text = opts.text.trim();
-    const attachments = opts.attachments;
     const sessionId = this.state.selected ?? "";
     const userTurn: Turn = {
       id: `local-${Date.now()}`,
@@ -598,11 +455,6 @@ export class GcChatView extends LitElement {
       content: "",
       streaming: true,
     };
-    if (opts.draft) this.restoreDraft();
-    const previous = opts.sliceAt === undefined ? this.turns : this.turns.slice(0, opts.sliceAt);
-    this.turns = [...previous, userTurn, assistantTurn];
-    this.getMessageList()?.pinToBottom();
-    this.getMessageList()?.scrollToBottom();
     this.sending = true;
     this.error = "";
     this.announce("Sending message");
@@ -611,7 +463,8 @@ export class GcChatView extends LitElement {
     this.abortController = ac;
     const active = this.conversationGuard();
     const current = () => active() && this.abortController === ac;
-    const offset = this.turns.length - 2;
+    const offset = opts.sliceAt ?? this.turns.length;
+    let received = false;
 
     try {
       const stream = this.chatHost.sendMessage(
@@ -634,25 +487,31 @@ export class GcChatView extends LitElement {
         if (!current()) break;
         if (ac.signal.aborted) throw new Error("Response stopped");
         const { kind } = chunk;
-        if ((kind.case === "started" || kind.case === "done") && kind.value.sessionId) {
-          const id = kind.value.sessionId;
-          if (this.state.selected && this.state.selected !== id)
-            throw new Error("Reply belongs to another conversation");
-          if (!this.state.selected) {
-            this.state = { ...this.state, selected: id };
-            this.dispatchNav({ sessionId: id });
-            if (!current()) break;
-            if (kind.case === "started") void this.refreshSessions();
-          }
-        }
-        // Read the latest pair: disclosure actions can replace either turn
-        // while the iterator is waiting for its next chunk.
+        const id = kind.case === "started" || kind.case === "done" ? kind.value.sessionId : "";
+        if (id && this.state.selected && this.state.selected !== id)
+          throw new Error("Reply belongs to another conversation");
+
+        // A host can refuse before yielding. Keep the draft and any turns an
+        // edit or regeneration would replace until the first chunk arrives.
         const pair = applyMessageChunk(
-          { user: this.turns[offset], assistant: this.turns[offset + 1] },
+          received
+            ? { user: this.turns[offset], assistant: this.turns[offset + 1] }
+            : { user: userTurn, assistant: assistantTurn },
           chunk,
         );
+        if (!received) {
+          received = true;
+          if (opts.draft && this.getComposer()?.draft === opts.draft) this.restoreDraft();
+          this.getMessageList()?.pinToBottom();
+        }
         this.turns = [...this.turns.slice(0, offset), pair.user, pair.assistant];
         this.getMessageList()?.scrollToBottom();
+        if (id && !this.state.selected) {
+          this.state = { ...this.state, selected: id };
+          this.dispatchNav({ sessionId: id });
+          if (!current()) break;
+          if (kind.case === "started") void this.refreshSessions();
+        }
         if (kind.case === "cardHit") {
           this.announce(
             `Answer served from knowledge base cache, hit ${kind.value.hitCount} times`,
@@ -660,25 +519,22 @@ export class GcChatView extends LitElement {
           void this.renderHistoricalMarkdown([pair.assistant]);
         }
         if (kind.case === "done") {
-          const tIn = pair.assistant.tokensIn ?? 0;
-          const tOut = pair.assistant.tokensOut ?? 0;
-          this.sessionTokensIn += tIn;
-          this.sessionTokensOut += tOut;
-          this.sessionCostUsd += estimateCostUsd(tIn, tOut, pricing);
-          if (this.state.selected) this.sessionCosts.set(this.state.selected, this.sessionCostUsd);
+          this.sessionTokensIn += pair.assistant.tokensIn ?? 0;
+          this.sessionTokensOut += pair.assistant.tokensOut ?? 0;
           this.error = kind.value.error || "";
           void this.renderHistoricalMarkdown([pair.assistant]);
           if (!sessionId && kind.value.sessionId) void this.refreshSessions();
           break;
         }
       }
-      if (current() && this.turns[offset + 1]?.streaming)
+      if (current() && (!received || this.turns[offset + 1]?.streaming))
         throw new Error(
           ac.signal.aborted ? "Response stopped" : "Response ended before completion",
         );
     } catch (e) {
       if (current()) {
         this.error = messageOf(e);
+        if (!received) return;
         const assistant = this.turns[offset + 1];
         this.turns = [
           ...this.turns.slice(0, offset + 1),
@@ -705,183 +561,6 @@ export class GcChatView extends LitElement {
 
   private stop() {
     this.abortController?.abort();
-  }
-
-  /** Resolve the (model, baseUrl, profile) the next turn will hit.
-   * Profile-active routes take precedence; otherwise we use the raw
-   * LLM_* overrides. Anthropic backend is marked non-local since the
-   * protocol URL is hardcoded and remote. */
-  private async resolveRoute(): Promise<RouteInfo> {
-    try {
-      if (!this.llmConfigHost) throw new Error("No configuration host");
-      const [cfg, profs] = await Promise.all([
-        this.llmConfigHost.getConfig({}),
-        this.llmConfigHost.listProfiles({}),
-      ]);
-      const readConfig = (key: string) => cfg.entries?.find((e) => e.key === key)?.value ?? "";
-
-      const activeId = profs.activeProfileId ?? "";
-      const active = profs.profiles?.find((p) => p.id === activeId);
-
-      const backend = active?.backend || readConfig("LLM_BACKEND") || "openai";
-      const baseUrl = active?.baseUrl || readConfig("LLM_BASE_URL") || "";
-      const model =
-        active?.model ||
-        readConfig("LLM_MODEL") ||
-        (cfg.entries?.find((e) => e.key === "LLM_MODEL")?.defaultValue ?? "");
-
-      const isLocal = backend !== "anthropic" && !!baseUrl && isLocalhostURL(baseUrl);
-      const destinationHost =
-        backend === "anthropic" ? "api.anthropic.com" : hostOf(baseUrl) || "(unset)";
-
-      const capEntry = this.sessionMaxCostKey
-        ? cfg.entries?.find((e) => e.key === this.sessionMaxCostKey)
-        : undefined;
-      const cap = Number(capEntry?.value || capEntry?.defaultValue);
-      return {
-        model,
-        baseUrl,
-        backend,
-        profileId: active?.id ?? "",
-        profileName: active?.name ?? "",
-        destinationHost,
-        isLocal,
-        sessionCap: Number.isFinite(cap) && cap > 0 ? cap : 1,
-      };
-    } catch {
-      return {
-        model: "",
-        baseUrl: "",
-        backend: "openai",
-        profileId: "",
-        profileName: "",
-        destinationHost: "(unknown)",
-        isLocal: false,
-        sessionCap: 1,
-      };
-    }
-  }
-
-  /** Pricing lookup for a model id via the catalog. Catalog fetch is
-   * cheap and cached server-side, so we just call it each time rather
-   * than wiring a per-component cache. Returns null when the model
-   * isn't listed — cost displays as "?" in that case. */
-  private async priceFor(modelId: string) {
-    if (!modelId || !this.llmConfigHost) return null;
-    try {
-      const cat = await this.llmConfigHost.getProviderCatalog({});
-      return findModelPricing(modelId, cat.providers ?? []);
-    } catch {
-      return null;
-    }
-  }
-
-  /** Live estimate under the model indicator. Only renders on non-local
-   * routes — local models don't cost money and don't need a cost nag.
-   * Shows nothing until the composer has any content, so an empty
-   * composer on a remote route stays clean. */
-  private renderCostEstimate() {
-    if (this.activeRouteIsLocal) return nothing;
-    const bytes = this.composerTextLength + this.composerAttachmentBytes;
-    if (bytes === 0) return nothing;
-    const tokens = estimateTokensFromChars(bytes);
-    const cost = estimateCostUsd(tokens, tokens, this.activeModelPricing);
-    const costStr =
-      cost === 0
-        ? this.activeModelPricing
-          ? "free"
-          : "?"
-        : cost < 0.001
-          ? "<$0.001"
-          : `~$${cost.toFixed(3)}`;
-    return html`<span class="model-indicator-sep" part="model-indicator-sep">·</span>
-      <span
-        class="model-indicator-estimate"
-        part="model-indicator-estimate"
-        title="Rough estimate: one input token per four characters or attachment bytes, with equal output. The reply reports token counts, not a bill."
-      >
-        ≈${tokens.toLocaleString()}t · ${costStr}
-      </span>`;
-  }
-
-  private renderPendingConfirmation() {
-    if (!this.pendingSend) return nothing;
-    const p = this.pendingSend;
-    const costStr =
-      p.costEstimateUsd > 0
-        ? `~$${p.costEstimateUsd.toFixed(3)}`
-        : "pricing unknown — check catalog";
-    const routeLine = p.route.profileName
-      ? `${p.route.destinationHost} · profile: ${p.route.profileName}`
-      : p.route.destinationHost;
-    const projectedTotal = this.sessionCostUsd + p.costEstimateUsd;
-    const title = p.overCap ? "Session budget cap reached" : "Confirm remote call";
-    return html`
-      <div
-        class="presend-confirm ${p.overCap ? "over-cap" : ""}"
-        part="presend-confirm ${p.overCap ? "over-cap" : ""}"
-        role="alertdialog"
-        aria-labelledby="presend-title"
-      >
-        <div class="presend-head" part="presend-head">
-          <span class="presend-icon" part="presend-icon" aria-hidden="true"
-            >${p.overCap ? "🛑" : "⚠"}</span
-          >
-          <strong id="presend-title">${title}</strong>
-        </div>
-        <dl class="presend-meta" part="presend-meta">
-          <dt>destination</dt>
-          <dd>${routeLine}</dd>
-          <dt>model</dt>
-          <dd>${p.route.model || "(unset)"}</dd>
-          <dt>input</dt>
-          <dd>≈ ${p.inputTokensEstimate.toLocaleString()} tokens</dd>
-          <dt>turn cost</dt>
-          <dd>${costStr}</dd>
-          ${this.sessionCostUsd > 0 || p.overCap
-            ? html`<dt>session so far</dt>
-                <dd>$${this.sessionCostUsd.toFixed(3)} of $${p.route.sessionCap.toFixed(2)} cap</dd>
-                <dt>projected total</dt>
-                <dd
-                  class=${p.overCap ? "over-cap-value" : ""}
-                  part=${p.overCap ? "over-cap-value" : nothing}
-                >
-                  $${projectedTotal.toFixed(3)}
-                </dd>`
-            : nothing}
-        </dl>
-        <p class="presend-note" part="presend-note">
-          ${p.overCap
-            ? html`This turn would push session spend past the configured
-                <code>$${p.route.sessionCap.toFixed(2)}</code> session cap. Confirming proceeds with
-                this turn; the next over-cap turn will prompt again.`
-            : html`Your API key + this prompt will be sent to
-                <code>${p.route.destinationHost}</code>. Confirming remembers the route for this
-                session — subsequent turns on the same route don't re-prompt until the model, base
-                URL, or profile changes.`}
-        </p>
-        <div class="presend-actions" part="presend-actions">
-          <button
-            type="button"
-            class="presend-btn cancel"
-            part="presend-btn cancel"
-            @click=${() => {
-              if (this.pendingSend === p) this.pendingSend = null;
-            }}
-          >
-            cancel
-          </button>
-          <button
-            type="button"
-            class="presend-btn confirm"
-            part="presend-btn confirm"
-            @click=${() => void this.send(p.submission, p)}
-          >
-            send
-          </button>
-        </div>
-      </div>
-    `;
   }
 
   // Retry after a mid-stream failure.
@@ -942,10 +621,7 @@ export class GcChatView extends LitElement {
   private onComposerInputChanged = (
     e: CustomEvent<{ textLength: number; attachmentBytes: number }>,
   ) => {
-    if (this.pendingSend?.submission.draft && !this.pendingSend.current()) this.pendingSend = null;
     if (e.detail.attachmentBytes) this.draftWarning = "";
-    this.composerTextLength = e.detail.textLength;
-    this.composerAttachmentBytes = e.detail.attachmentBytes;
   };
 
   // Slash-action dispatch. Composer parses /model, /profile etc. and
@@ -960,9 +636,6 @@ export class GcChatView extends LitElement {
     const active = this.conversationGuard();
     const current = () =>
       active() && request === this.commandRequest && host === this.llmConfigHost;
-    this.sendRequest++;
-    this.pendingSend = null;
-    this.confirmedRouteKey = null;
     try {
       if (command === "model") {
         const modelId = args[0] ?? "";
@@ -1201,7 +874,6 @@ export class GcChatView extends LitElement {
                     @gc:edit-turn=${this.onMessageEdit}
                     @gc:update-turns=${this.onUpdateTurns}
                   ></cw-message-list>`}
-          ${this.pendingSend ? this.renderPendingConfirmation() : nothing}
           ${this.activeModel
             ? html`<div
                 class="model-indicator"
@@ -1219,7 +891,6 @@ export class GcChatView extends LitElement {
                         >${this.activeProfileName}</span
                       >`
                   : nothing}
-                ${this.renderCostEstimate()}
               </div>`
             : nothing}
           <cw-composer
@@ -1289,47 +960,6 @@ export class GcChatView extends LitElement {
       padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
       border-block-end: 1px solid var(--_cw-border);
     }
-    /* Pre-send confirmation card. Rendered above the composer when the
-       user submits a turn that would call a remote paid provider they
-       haven't confirmed yet this session. Deliberately prominent —
-       we're asking for explicit consent before money leaves the wallet. */
-    .presend-confirm {
-      max-width: var(--content-max-width, 52rem);
-      margin: 0 auto var(--space-2, 0.5rem);
-      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
-    }
-    .presend-head {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2, 0.5rem);
-      margin-bottom: var(--space-2, 0.5rem);
-    }
-    .presend-meta {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      column-gap: var(--space-3, 0.75rem);
-      row-gap: var(--space-1, 0.25rem);
-      margin: var(--space-2, 0.5rem) 0;
-    }
-    .presend-meta dd {
-      margin: 0;
-    }
-    .presend-note {
-      margin: var(--space-2, 0.5rem) 0;
-    }
-    .presend-note code {
-      padding: 0 0.25em;
-    }
-    .presend-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2, 0.5rem);
-    }
-    .presend-btn {
-      padding: var(--space-1, 0.25rem) var(--space-4, 1rem);
-      cursor: pointer;
-    }
-
     /* Persistent active-model indicator, pinned directly above the
        composer. Kept small and subdued — it's a reminder, not UI chrome.
        Sits inside the same vertical stack as the composer so it doesn't

@@ -294,7 +294,7 @@ export interface ChatHost {
     session: ChatSession | undefined;
     messages: ChatMessage[];
   }>;
-  /** Yield message chunks in order. Pass the caller's abort signal through to the transport. */
+  /** Authorize the request before forwarding it. Yield chunks in order and honor cancellation. */
   sendMessage(
     req: {
       sessionId: string;

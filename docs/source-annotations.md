@@ -86,7 +86,9 @@ Set object inputs as JavaScript properties, not serialized attributes.
   display numbered source lines with inline notes. In that view, set
   `hidePath` to true to omit a duplicate heading, or `showAnnotations` to
   false to skip note reads and hide note controls while keeping selection
-  and copy available. By default the path and notes are visible.
+  and copy available. Hiding notes discards pending list results; showing
+  them again or returning to notes-only mode requests a fresh list.
+  By default the path and notes are visible.
 - `highlightedLines` defaults to an empty array. Supply only trusted,
   escaped highlighter output, one fragment per source line.
 
@@ -161,6 +163,5 @@ The [standalone example](https://github.com/pders01/chatworks/tree/main/examples
 and Storybook use synthetic clients and compiled public imports. Setup/checks are
 in [contributing](https://github.com/pders01/chatworks/blob/main/CONTRIBUTING.md).
 Real persistence, repository counts/tree loading and cross-file orchestration
-remain host concerns. Lit development builds have a known async initial-load
-update-after-update efficiency warning. Chromium checks are not certification of
+remain host concerns. Chromium checks are not certification of
 other browsers, assistive technology, physical touch or native clipboard policy.

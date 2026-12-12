@@ -120,7 +120,8 @@ export class SourceAnnotationPanel extends LitElement {
   private busyScope = "";
   private busyOperation = 0;
   private connected = false;
-  private hasRendered = false;
+  private notesVisible = false;
+  private startRead = false;
   private renderedScope = "";
   private focusLine = 0;
   private focusComposer = false;
@@ -130,11 +131,12 @@ export class SourceAnnotationPanel extends LitElement {
     super.connectedCallback();
     this.connected = true;
     document.addEventListener("selectionchange", this.inferTextSelection);
-    if (this.hasRendered && this.active) void this.load();
+    this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
     this.connected = false;
+    this.notesVisible = false;
     document.removeEventListener("selectionchange", this.inferTextSelection);
     this.fenceScope();
     // Do not let a completion from a disconnected instance mutate it later.
@@ -170,16 +172,29 @@ export class SourceAnnotationPanel extends LitElement {
       this.sourceScrollPosition = { panelTop: 0, sourceTop: 0, sourceLeft: 0 };
     }
     this.renderedScope = this.currentScope();
+    if (changed.has("active") && !this.active) this.fenceScope();
+
+    // Render the loading state once, then call the host after the DOM commits.
+    // Hiding notes abandons list reads, not already-dispatched mutations.
+    const visible = this.connected && this.active && (!this.sourceView || this.showAnnotations);
+    this.startRead =
+      visible &&
+      (scopeChanged || !this.notesVisible) &&
+      Boolean(this.client && this.scopeKey && this.path && this.ref);
+    if (!visible && this.notesVisible) {
+      this.listSequence++;
+      this.loadingScope = "";
+      this.loading = false;
+    }
+    this.notesVisible = visible;
+    if (this.startRead) {
+      this.loading = true;
+      this.error = "";
+    }
   }
 
-  override updated(changed: PropertyValues): void {
-    this.hasRendered = true;
-    const scopeChanged =
-      changed.has("scopeKey") ||
-      changed.has("path") ||
-      changed.has("ref") ||
-      changed.has("requestedRef") ||
-      changed.has("client");
+  override updated(): void {
+    if (this.startRead) void this.load();
     if (this.focusComposer && this.composerOpen) {
       this.focusComposer = false;
       this.renderRoot.querySelector<HTMLTextAreaElement>("[data-source-composer]")?.focus();
@@ -189,14 +204,6 @@ export class SourceAnnotationPanel extends LitElement {
       this.focusLine = 0;
       this.renderRoot.querySelector<HTMLButtonElement>(`.gutter[data-line="${line}"]`)?.focus();
     }
-    if (
-      this.connected &&
-      this.active &&
-      (scopeChanged || changed.has("active") || changed.has("showAnnotations"))
-    ) {
-      void this.load();
-    }
-    if (changed.has("active") && !this.active) this.fenceScope();
   }
 
   private rememberSourceScroll = (): void => {
@@ -224,7 +231,7 @@ export class SourceAnnotationPanel extends LitElement {
   }
 
   async restoreSourcePosition(position: AnnotationSourcePosition): Promise<void> {
-    // Initial scope setup runs in updated(); wait before restoring the page.
+    // Wait for initial scope setup and rendering before restoring the page.
     await this.updateComplete;
     if (!this.connected || !this.active || position.scope !== this.currentScope()) return;
     const generation = this.scopeGeneration;
@@ -286,12 +293,16 @@ export class SourceAnnotationPanel extends LitElement {
     writable = false,
   ): (event: E) => void {
     const client = this.client;
+    const { sourceView, showAnnotations } = this;
     const scope = this.currentScope();
     const generation = this.scopeGeneration;
     return (event) => {
       // Prevent native form navigation even when rejecting a stale submission.
       if (event.type === "submit") event.preventDefault();
       if (
+        !this.renderRoot.contains(event.currentTarget as Node) ||
+        sourceView !== this.sourceView ||
+        (sourceView && showAnnotations !== this.showAnnotations) ||
         client !== this.client ||
         !this.current(generation, scope) ||
         (writable && (!client || this.readOnly || Boolean(this.busyId)))
@@ -303,6 +314,7 @@ export class SourceAnnotationPanel extends LitElement {
 
   private async load(): Promise<void> {
     if (
+      !this.connected ||
       !this.client ||
       !this.scopeKey ||
       !this.path ||
@@ -921,7 +933,7 @@ export class SourceAnnotationPanel extends LitElement {
               <button
                 aria-label="Refresh annotations"
                 title="Refresh annotations"
-                @click=${this.reload}
+                @click=${this.renderedAction(this.reload)}
               >
                 ↻
               </button>
@@ -1114,7 +1126,7 @@ export class SourceAnnotationPanel extends LitElement {
             <button
               aria-label="Refresh annotations"
               title="Refresh annotations"
-              @click=${this.reload}
+              @click=${this.renderedAction(this.reload)}
             >
               ↻
             </button>

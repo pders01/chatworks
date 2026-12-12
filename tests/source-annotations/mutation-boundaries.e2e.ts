@@ -13,6 +13,8 @@ type Panel = HTMLElement & {
   requestedRef: string;
   active: boolean;
   readOnly: boolean;
+  sourceView: boolean;
+  showAnnotations: boolean;
   updateComplete: Promise<unknown>;
 };
 interface Request {
@@ -193,6 +195,47 @@ async function finish(page: Page, method: string, value: unknown, reject = false
     { method, value, reject },
   );
 }
+
+test("hiding notes fences the pending list; notes-only mode always requests fresh data", async ({
+  page,
+}) => {
+  await mount(page, true, { deferList: true });
+  await expect(page.getByText("Loading annotations…")).toBeVisible();
+  const requests = await page.evaluate(async () => {
+    const panel = document.querySelector("source-annotation-panel") as Panel;
+    const harness = window.mutationBoundariesHarness;
+    panel.showAnnotations = false;
+    await panel.updateComplete;
+    const hidden = harness.requests.length;
+    panel.sourceView = false;
+    await panel.updateComplete;
+    return [hidden, harness.requests.length];
+  });
+  expect(requests).toEqual([1, 2]);
+  await page.evaluate(async (ref) => {
+    const { pending } = window.mutationBoundariesHarness;
+    pending[1].resolve({ ref, items: [], repositoryId: "synthetic-repository" });
+    await Promise.resolve();
+    pending[0].reject(new Error("Hidden list"));
+  }, REF_A);
+  await expect(page.getByText("No annotations in this category.")).toBeVisible();
+  await expect(page.getByText("Hidden list")).toHaveCount(0);
+});
+
+test("hidden and detached note controls cannot dispatch writes", async ({ page }) => {
+  await mount(page, true);
+  await page.evaluate(async () => {
+    const panel = document.querySelector("source-annotation-panel") as Panel;
+    const button = panel.shadowRoot!.querySelector<HTMLButtonElement>(".danger")!;
+    panel.showAnnotations = false;
+    button.click();
+    await panel.updateComplete;
+    panel.showAnnotations = true;
+    await panel.updateComplete;
+    button.click();
+  });
+  expect(await mutations(page)).toEqual([]);
+});
 
 for (const sourceView of [false, true]) {
   const view = sourceView ? "source" : "notes-only";

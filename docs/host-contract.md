@@ -103,7 +103,15 @@ for the selected conversation and its messages. To change the list, implement
 
 Return an async iterable from `sendMessage(req, { signal })`. A reply can
 include `started`, `token`, `thinking`, `toolCall`, `toolResult` and `cardHit`
-chunks. End the stream with `done` and honor cancellation.
+chunks. End the stream with `done` and honor cancellation. For a custom
+transcript, `applyMessageChunk` from `@jpahd/chatworks/chunk` updates a user
+and assistant turn pair without mutating earlier snapshots.
+
+`cw-chat-view` waits for the session list before opening `initialSessionId`.
+Switching sessions aborts an active reply and discards late results, including
+history reads and pending send confirmations. An abort is a request to the
+host, not a guarantee that a remote operation has stopped. Return matching
+session IDs on history and stream messages.
 
 `sendMessage` accepts sessionId, repoId, text, optional attachments and optional
 `replaceFromMessageId`. An empty repoId is valid for hosts without a repository

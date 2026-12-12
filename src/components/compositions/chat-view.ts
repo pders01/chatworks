@@ -42,6 +42,7 @@ import {
   messageOf,
   turnFromMessage,
 } from "../../lib/chat-types.js";
+import { applyMessageChunk } from "../../lib/chunk.js";
 import "../primitives/loading-indicator.js";
 import "./chat-dashboard.js";
 import "../chat/session-sidebar.js";
@@ -89,7 +90,8 @@ export class GcChatView extends LitElement {
   @consume({ context: repoHostContext, subscribe: true })
   private repoHost?: RepoHost;
   @consume({ context: chatHostContext, subscribe: true })
-  private chatHost!: ChatHost;
+  @state()
+  private chatHost?: ChatHost;
   @consume({ context: llmConfigHostContext, subscribe: true })
   private llmConfigHost!: LlmConfigHost;
 
@@ -118,6 +120,13 @@ export class GcChatView extends LitElement {
   @state() private sending = false;
   @state() private error = "";
   private abortController: AbortController | null = null;
+  @state() private connection = 0;
+  @state() private history: "loading" | "ready" | "failed" = "ready";
+  private owner?: { host: ChatHost; repoId: string };
+  private listRequest = 0;
+  private conversation = 0;
+  private sendRequest = 0;
+  private announcementTimer?: ReturnType<typeof setTimeout>;
   @state() private focusMode: FocusMode = readFocus();
   @state() private drawerOpen = false;
   @state() private sessionTokensIn = 0;
@@ -125,6 +134,7 @@ export class GcChatView extends LitElement {
   // Cumulative USD spend for the current session. Updated on each
   // turn's done event from the reported token counts × active pricing.
   // Resets on new-session. Used by the pre-send cap check.
+  private readonly sessionCosts = new Map<string, number>();
   @state() private sessionCostUsd = 0;
   @state() private sessionMaxCostUsd = 1.0;
 
@@ -159,7 +169,6 @@ export class GcChatView extends LitElement {
   } | null = null;
   private confirmedRouteKey: string | null = null;
 
-  private _lastRestoredSession = "";
   private _lastPrefillNonce = 0;
   private _lastFileMentionNonce = 0;
   private _lastNewChatNonce = 0;
@@ -179,56 +188,54 @@ export class GcChatView extends LitElement {
     );
   };
 
-  override updated(changed: Map<string, unknown>) {
-    if (changed.has("repoId") && this.repoId) {
-      this._lastRestoredSession = "";
-      void this.loadSessions();
-    }
+  override willUpdate(changed: Map<string, unknown>) {
     if (
+      this.isConnected &&
+      (changed.has("connection") || changed.has("repoId") || changed.has("chatHost"))
+    ) {
+      this.owner = this.chatHost ? { host: this.chatHost, repoId: this.repoId } : undefined;
+      this.sessionCosts.clear();
+      this.resetConversation();
+      this.state = this.owner
+        ? { phase: "loading" }
+        : { phase: "error", message: "Provide a chat host to load sessions." };
+    }
+  }
+
+  override updated(changed: Map<string, unknown>) {
+    if (!this.isConnected) return;
+    if (changed.has("connection") || changed.has("repoId") || changed.has("chatHost")) {
+      void this.loadSessions();
+    } else if (
       changed.has("initialSessionId") &&
       this.initialSessionId &&
-      this.initialSessionId !== this._lastRestoredSession
+      this.state.phase === "ready" &&
+      this.initialSessionId !== this.state.selected
     ) {
-      this._lastRestoredSession = this.initialSessionId;
-      if (this.state.phase === "ready") {
-        void this.selectSession(this.initialSessionId);
-      }
+      void this.selectSession(this.initialSessionId);
     }
-    if (
-      changed.has("pendingPrefill") &&
-      this.pendingPrefill &&
-      this.pendingPrefill.nonce !== this._lastPrefillNonce
-    ) {
+    if (this.state.phase !== "ready") return;
+    if (this.pendingPrefill && this.pendingPrefill.nonce !== this._lastPrefillNonce) {
       this._lastPrefillNonce = this.pendingPrefill.nonce;
       const text = this.pendingPrefill.text;
       this.newChat();
+      const current = this.conversationGuard();
       requestAnimationFrame(() => {
+        if (!current()) return;
         const composer = this.getComposer();
         composer?.setInput(text);
         composer?.focusInput();
       });
     }
-    if (
-      changed.has("pendingFileMention") &&
-      this.pendingFileMention &&
-      this.pendingFileMention.nonce !== this._lastFileMentionNonce
-    ) {
+    if (this.pendingFileMention && this.pendingFileMention.nonce !== this._lastFileMentionNonce) {
       this._lastFileMentionNonce = this.pendingFileMention.nonce;
       this.getComposer()?.insertFileMention(this.pendingFileMention.path);
     }
-    if (
-      changed.has("newChatNonce") &&
-      this.newChatNonce > 0 &&
-      this.newChatNonce !== this._lastNewChatNonce
-    ) {
+    if (this.newChatNonce > 0 && this.newChatNonce !== this._lastNewChatNonce) {
       this._lastNewChatNonce = this.newChatNonce;
       this.newChat();
     }
-    if (
-      changed.has("focusNonce") &&
-      this.focusNonce > 0 &&
-      this.focusNonce !== this._lastFocusNonce
-    ) {
+    if (this.focusNonce > 0 && this.focusNonce !== this._lastFocusNonce) {
       this._lastFocusNonce = this.focusNonce;
       this.focusMode = readFocus();
     }
@@ -236,7 +243,7 @@ export class GcChatView extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    void this.loadSessions();
+    this.connection++;
     void this.loadActiveModel();
     this.addEventListener("keydown", this.onKeydownLocal);
   }
@@ -282,6 +289,10 @@ export class GcChatView extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.owner = undefined;
+    this.chatHost = undefined;
+    this.sessionCosts.clear();
+    this.resetConversation();
     this.removeEventListener("keydown", this.onKeydownLocal);
   }
 
@@ -310,60 +321,121 @@ export class GcChatView extends LitElement {
     return this.renderRoot.querySelector<GcSessionSidebar>("cw-session-sidebar");
   }
 
+  // Properties can change before Lit renders. Check the owner as well as the
+  // generation, including when a user leaves and reopens the same session.
+  private owns(owner = this.owner) {
+    return (
+      !!owner &&
+      this.isConnected &&
+      owner === this.owner &&
+      owner.host === this.chatHost &&
+      owner.repoId === this.repoId
+    );
+  }
+
+  private conversationGuard() {
+    const { owner, conversation } = this;
+    return () => this.owns(owner) && conversation === this.conversation;
+  }
+
+  private resetConversation() {
+    this.conversation++;
+    this.sendRequest++;
+    const active = this.abortController;
+    this.abortController = null;
+    active?.abort();
+    this.sending = false;
+    this.history = "ready";
+    this.pendingSend = null;
+    this.confirmedRouteKey = null;
+    this.turns = [];
+    this.error = "";
+    this.drawerOpen = false;
+    this.sessionTokensIn = this.sessionTokensOut = this.sessionCostUsd = 0;
+    clearTimeout(this.announcementTimer);
+    this.announcement = "";
+  }
+
   private async loadSessions() {
+    const owner = this.owner;
+    if (!owner || !this.owns(owner)) return;
+    const request = ++this.listRequest;
+    const current = () => this.owns(owner) && request === this.listRequest;
     try {
-      const resp = await this.chatHost.listSessions({ repoId: this.repoId });
-      this.state = {
-        phase: "ready",
-        sessions: resp.sessions,
-        selected: null,
-      };
-      this.turns = [];
-      this.error = "";
+      const { sessions } = await owner.host.listSessions({ repoId: owner.repoId });
+      if (!current()) return;
+      this.state = { phase: "ready", sessions, selected: null };
+      if (this.initialSessionId) void this.selectSession(this.initialSessionId);
     } catch (e) {
-      this.state = { phase: "error", message: messageOf(e) };
+      if (current()) this.state = { phase: "error", message: messageOf(e) };
     }
   }
 
   private async refreshSessions() {
-    if (this.state.phase !== "ready") return;
+    const owner = this.owner;
+    if (!owner || !this.owns(owner) || this.state.phase !== "ready") return;
+    const request = ++this.listRequest;
+    const current = () => this.owns(owner) && request === this.listRequest;
     try {
-      const resp = await this.chatHost.listSessions({ repoId: this.repoId });
-      this.state = { ...this.state, sessions: resp.sessions };
+      const { sessions } = await owner.host.listSessions({ repoId: owner.repoId });
+      if (current()) this.state = { ...this.state, sessions };
     } catch (e) {
-      this.error = messageOf(e);
+      if (current()) this.error = messageOf(e);
     }
   }
 
   private async selectSession(sessionId: string) {
-    if (this.state.phase !== "ready") return;
-    // Toggle: clicking selected session returns to dashboard.
-    if (this.state.selected === sessionId) {
-      this.state = { ...this.state, selected: null };
-      this.turns = [];
+    if (!this.chatHost || !this.owns() || this.state.phase !== "ready") return;
+    const selected = this.state.selected === sessionId ? null : sessionId;
+    this.resetConversation();
+    this.state = { ...this.state, selected };
+    if (!selected) {
       this.dispatchNav({ sessionId: undefined });
       return;
     }
-    this.drawerOpen = false;
-    this.state = { ...this.state, selected: sessionId };
-    // Reset the scroll anchor — the new transcript should land at the
-    // bottom, not wherever the old one was.
-    this.getMessageList()?.pinToBottom();
-    this.sessionTokensIn = 0;
-    this.sessionTokensOut = 0;
+    this.sessionCostUsd = this.sessionCosts.get(sessionId) ?? 0;
+    await this.loadHistory(sessionId);
+  }
+
+  private async loadHistory(sessionId: string) {
+    if (
+      !this.owns() ||
+      !this.chatHost ||
+      this.state.phase !== "ready" ||
+      this.state.selected !== sessionId ||
+      this.history === "loading"
+    )
+      return;
+    const current = this.conversationGuard();
+    this.history = "loading";
+    this.error = "";
     try {
-      const resp = await this.chatHost.getSession({ sessionId });
-      this.turns = resp.messages.map(turnFromMessage);
-      for (const m of resp.messages) {
+      const { session, messages } = await this.chatHost.getSession({ sessionId });
+      if (!current()) return;
+      if (
+        (session && session.id !== sessionId) ||
+        messages.some((m) => m.sessionId && m.sessionId !== sessionId)
+      )
+        throw new Error("Unexpected conversation returned by chat host");
+      this.turns = messages.map(turnFromMessage);
+      this.history = "ready";
+      for (const m of messages) {
         this.sessionTokensIn += Number(m.tokenCountIn) || 0;
         this.sessionTokensOut += Number(m.tokenCountOut) || 0;
       }
       void this.renderHistoricalMarkdown();
-      this._lastRestoredSession = sessionId;
+      void this.updateComplete.then(() => {
+        if (!current()) return;
+        const list = this.getMessageList();
+        list?.pinToBottom();
+        list?.scrollToBottom();
+      });
       this.dispatchNav({ sessionId });
     } catch (e) {
-      this.error = messageOf(e);
-      this.turns = [];
+      if (current()) {
+        this.history = "failed";
+        this.error = messageOf(e);
+      }
     }
   }
 
@@ -371,25 +443,38 @@ export class GcChatView extends LitElement {
     this.dispatchEvent(new CustomEvent("gc:nav", { bubbles: true, composed: true, detail }));
   }
 
-  private async renderHistoricalMarkdown() {
-    const targets = this.turns.filter((t) => t.role === MessageRole.ASSISTANT && !t.html);
-    if (targets.length === 0) return;
-    const { renderMarkdown } = await loadMarkdown();
-    const diffResolver = this.diffResolver();
-    await Promise.all(
-      targets.map(async (t) => {
-        const rendered = await renderMarkdown(t.content, diffResolver);
-        this.turns = this.turns.map((x) => (x.id === t.id ? { ...x, html: rendered } : x));
-      }),
+  private async renderHistoricalMarkdown(turns = this.turns) {
+    const targets = turns.filter(
+      (t) => t.role === MessageRole.ASSISTANT && !t.html && !t.streaming,
     );
+    if (!targets.length) return;
+    const current = this.conversationGuard();
+    const diffResolver = this.diffResolver();
+    try {
+      const { renderMarkdown } = await loadMarkdown();
+      if (!current()) return;
+      await Promise.all(
+        targets.map(async ({ id, content }) => {
+          const rendered = await renderMarkdown(content, diffResolver);
+          if (!current()) return;
+          this.turns = this.turns.map((t) =>
+            t.id === id && t.content === content && !t.streaming ? { ...t, html: rendered } : t,
+          );
+        }),
+      );
+    } catch {
+      // The plain-text turn is already visible if rendering is unavailable.
+    }
   }
 
   private diffResolver() {
     const repoId = this.repoId;
     const repoHost = this.repoHost;
+    const current = this.conversationGuard();
     if (!repoId || !repoHost) return undefined;
     return async (ref: { from: string; to: string; path: string }) => {
       try {
+        if (!current() || repoHost !== this.repoHost) return "";
         const resp = await repoHost.getDiff({
           repoId,
           fromRef: ref.from,
@@ -424,15 +509,16 @@ export class GcChatView extends LitElement {
   }
 
   private async handleDeleteSession(sessionId: string) {
+    const owner = this.owner;
+    if (!owner || !this.owns(owner)) return;
     try {
-      await this.chatHost.deleteSession({ sessionId });
-      if (this.state.phase === "ready" && this.state.selected === sessionId) {
-        this.state = { ...this.state, selected: null };
-        this.turns = [];
-      }
+      await owner.host.deleteSession({ sessionId });
+      if (!this.owns(owner)) return;
+      this.sessionCosts.delete(sessionId);
+      if (this.state.phase === "ready" && this.state.selected === sessionId) this.newChat();
       void this.refreshSessions();
     } catch (err) {
-      this.error = messageOf(err);
+      if (this.owns(owner)) this.error = messageOf(err);
     }
   }
 
@@ -446,17 +532,9 @@ export class GcChatView extends LitElement {
   }
 
   private newChat() {
-    if (this.state.phase !== "ready") return;
-    this.drawerOpen = false;
+    if (!this.owns() || this.state.phase !== "ready") return;
+    this.resetConversation();
     this.state = { ...this.state, selected: null };
-    this.turns = [];
-    this.error = "";
-    this.sessionTokensIn = 0;
-    this.sessionTokensOut = 0;
-    this.sessionCostUsd = 0;
-    // Reset consent on new session — a fresh session is a fresh
-    // decision point; don't carry confirmation across boundaries.
-    this.confirmedRouteKey = null;
   }
 
   /** Route send() through pre-send consent for remote paid providers.
@@ -476,14 +554,21 @@ export class GcChatView extends LitElement {
     const text = (opts.text ?? "").trim();
     const attachments = opts.attachments ?? [];
     if (!text && attachments.length === 0) return false;
-    if (this.sending || this.state.phase !== "ready") return false;
+    if (!this.owns() || this.sending || this.history !== "ready" || this.state.phase !== "ready")
+      return false;
+    const request = ++this.sendRequest;
+    const active = this.conversationGuard();
+    const current = () => active() && request === this.sendRequest;
+    this.pendingSend = null;
 
     const route = await this.resolveRoute();
+    if (!current()) return false;
     if (!route.isLocal) {
       const tokens = estimateTokensFromChars(
         text.length + attachments.reduce((n, a) => n + a.size, 0),
       );
       const pricing = await this.priceFor(route.model);
+      if (!current()) return false;
       const turnCost = estimateCostUsd(tokens, tokens, pricing);
       const overCap = this.sessionCostUsd + turnCost > this.sessionMaxCostUsd;
       const routeUnconfirmed = routeKey(route) !== this.confirmedRouteKey;
@@ -524,7 +609,14 @@ export class GcChatView extends LitElement {
     const text = opts.text;
     const attachments = opts.attachments;
     if (!text && attachments.length === 0) return;
-    if (this.sending || this.state.phase !== "ready") return;
+    if (
+      !this.chatHost ||
+      !this.owns() ||
+      this.sending ||
+      this.history !== "ready" ||
+      this.state.phase !== "ready"
+    )
+      return;
 
     const sessionId = this.state.selected ?? "";
     const userTurn: Turn = {
@@ -548,6 +640,9 @@ export class GcChatView extends LitElement {
 
     const ac = new AbortController();
     this.abortController = ac;
+    const active = this.conversationGuard();
+    const current = () => active() && this.abortController === ac;
+    const offset = this.turns.length - 2;
 
     try {
       const stream = this.chatHost.sendMessage(
@@ -567,133 +662,74 @@ export class GcChatView extends LitElement {
         { signal: ac.signal },
       );
       for await (const chunk of stream) {
-        if (chunk.kind.case === "started") {
-          const started = chunk.kind.value;
-          if (started.userMessageId) userTurn.id = started.userMessageId;
-          if (started.warnings && started.warnings.length > 0) {
-            userTurn.warnings = [...started.warnings];
+        if (!current()) break;
+        if (ac.signal.aborted) throw new Error("Response stopped");
+        const { kind } = chunk;
+        if ((kind.case === "started" || kind.case === "done") && kind.value.sessionId) {
+          const id = kind.value.sessionId;
+          if (this.state.selected && this.state.selected !== id)
+            throw new Error("Reply belongs to another conversation");
+          if (!this.state.selected) {
+            this.state = { ...this.state, selected: id };
+            this.dispatchNav({ sessionId: id });
+            if (!current()) break;
+            if (kind.case === "started") void this.refreshSessions();
           }
-          if (started.sessionId && this.state.phase === "ready" && !this.state.selected) {
-            const newId = started.sessionId;
-            this.state = { ...this.state, selected: newId };
-            this._lastRestoredSession = newId;
-            this.dispatchNav({ sessionId: newId });
-            void this.refreshSessions();
-          }
-          this.turns = [...this.turns];
-        } else if (chunk.kind.case === "token") {
-          assistantTurn.content += chunk.kind.value;
-          this.turns = [...this.turns];
-          this.getMessageList()?.scrollToBottom();
-        } else if (chunk.kind.case === "thinking") {
-          assistantTurn.thinking = (assistantTurn.thinking ?? "") + chunk.kind.value;
-          this.turns = [...this.turns];
-        } else if (chunk.kind.case === "toolCall") {
-          const tc = chunk.kind.value;
-          if (!assistantTurn.tools) assistantTurn.tools = [];
-          assistantTurn.tools = [
-            ...assistantTurn.tools,
-            {
-              id: tc.id,
-              name: tc.name,
-              argsJson: tc.argsJson,
-              state: "running",
-            },
-          ];
-          this.turns = [...this.turns];
-          this.getMessageList()?.scrollToBottom();
-        } else if (chunk.kind.case === "toolResult") {
-          const tr = chunk.kind.value;
-          if (assistantTurn.tools) {
-            assistantTurn.tools = assistantTurn.tools.map((t) =>
-              t.id === tr.id
-                ? {
-                    ...t,
-                    state: tr.isError ? "error" : "done",
-                    content: tr.content,
-                  }
-                : t,
-            );
-            this.turns = [...this.turns];
-          }
-        } else if (chunk.kind.case === "cardHit") {
-          const hit = chunk.kind.value;
-          assistantTurn.content = hit.answerMd;
-          assistantTurn.model = `${hit.model} · cached`;
-          assistantTurn.streaming = false;
-          this.turns = [...this.turns];
-          this.getMessageList()?.scrollToBottom();
-          this.announce(`Answer served from knowledge base cache, hit ${hit.hitCount} times`);
-          const diffResolver = this.diffResolver();
-          void loadMarkdown()
-            .then(({ renderMarkdown }) => renderMarkdown(assistantTurn.content, diffResolver))
-            .then((htmlStr) => {
-              assistantTurn.html = htmlStr;
-              this.turns = [...this.turns];
-            });
-        } else if (chunk.kind.case === "done") {
-          assistantTurn.streaming = false;
-          assistantTurn.id = chunk.kind.value.assistantMessageId;
-          assistantTurn.model = chunk.kind.value.model;
-          const tIn = Number(chunk.kind.value.tokenCountIn) || 0;
-          const tOut = Number(chunk.kind.value.tokenCountOut) || 0;
-          assistantTurn.tokensIn = tIn;
-          assistantTurn.tokensOut = tOut;
+        }
+        // Read the latest pair: disclosure actions can replace either turn
+        // while the iterator is waiting for its next chunk.
+        const pair = applyMessageChunk(
+          { user: this.turns[offset], assistant: this.turns[offset + 1] },
+          chunk,
+        );
+        this.turns = [...this.turns.slice(0, offset), pair.user, pair.assistant];
+        this.getMessageList()?.scrollToBottom();
+        if (kind.case === "cardHit") {
+          this.announce(
+            `Answer served from knowledge base cache, hit ${kind.value.hitCount} times`,
+          );
+          void this.renderHistoricalMarkdown([pair.assistant]);
+        }
+        if (kind.case === "done") {
+          const tIn = pair.assistant.tokensIn ?? 0;
+          const tOut = pair.assistant.tokensOut ?? 0;
           this.sessionTokensIn += tIn;
           this.sessionTokensOut += tOut;
-          // Accrue session USD spend — used by the pre-send cap check
-          // before the next turn. Uses current activeModelPricing
-          // (loaded during loadActiveModel); cost stays 0 for unknown
-          // pricing, which errs on the side of "don't spuriously hit
-          // the cap" for local or unpriced models.
           this.sessionCostUsd += estimateCostUsd(tIn, tOut, this.activeModelPricing);
-          if (chunk.kind.value.error) {
-            this.error = chunk.kind.value.error;
-            assistantTurn.error = chunk.kind.value.error;
-            if (!assistantTurn.content) {
-              assistantTurn.content = `⚠ ${chunk.kind.value.error}`;
-            }
-          }
-          const diffResolver = this.diffResolver();
-          void loadMarkdown()
-            .then(({ renderMarkdown }) => renderMarkdown(assistantTurn.content, diffResolver))
-            .then((htmlStr) => {
-              assistantTurn.html = htmlStr;
-              this.turns = [...this.turns];
-            });
-          if (!sessionId && chunk.kind.value.sessionId) {
-            const newId = chunk.kind.value.sessionId;
-            this.chatHost
-              .listSessions({ repoId: this.repoId })
-              .then((list) => {
-                this.state = {
-                  phase: "ready",
-                  sessions: list.sessions,
-                  selected: newId,
-                };
-                this._lastRestoredSession = newId;
-                this.dispatchNav({ sessionId: newId });
-              })
-              .catch(() => {
-                /* sidebar refresh failed — cosmetic only */
-              });
-          }
-          this.turns = [...this.turns];
+          if (this.state.selected) this.sessionCosts.set(this.state.selected, this.sessionCostUsd);
+          this.error = kind.value.error || "";
+          void this.renderHistoricalMarkdown([pair.assistant]);
+          if (!sessionId && kind.value.sessionId) void this.refreshSessions();
+          break;
         }
       }
+      if (current() && this.turns[offset + 1]?.streaming)
+        throw new Error(
+          ac.signal.aborted ? "Response stopped" : "Response ended before completion",
+        );
     } catch (e) {
-      this.error = messageOf(e);
-      assistantTurn.streaming = false;
-      assistantTurn.error = this.error;
-      if (!assistantTurn.content) assistantTurn.content = `⚠ ${this.error}`;
-      this.turns = [...this.turns];
+      if (current()) {
+        this.error = messageOf(e);
+        const assistant = this.turns[offset + 1];
+        this.turns = [
+          ...this.turns.slice(0, offset + 1),
+          {
+            ...assistant,
+            streaming: false,
+            error: this.error,
+            content: assistant.content || `⚠ ${this.error}`,
+          },
+        ];
+      }
     } finally {
-      this.abortController = null;
-      this.sending = false;
-      if (this.error) {
-        this.announce(`Error: ${this.error}`);
-      } else {
-        this.announce("Response complete");
+      if (current()) {
+        this.abortController = null;
+        this.sending = false;
+        if (this.error) {
+          this.announce(`Error: ${this.error}`);
+        } else {
+          this.announce("Response complete");
+        }
       }
     }
   }
@@ -767,7 +803,7 @@ export class GcChatView extends LitElement {
   }
 
   private confirmPendingSend() {
-    if (!this.pendingSend) return;
+    if (!this.pendingSend || !this.owns()) return;
     // Route consent is session-wide, but only cache it when we're NOT
     // over-cap. Over-cap confirmations are per-turn: every turn that
     // would push session spend above the cap prompts again.
@@ -927,7 +963,8 @@ export class GcChatView extends LitElement {
   @state() private announcement = "";
   private announce(msg: string) {
     this.announcement = msg;
-    setTimeout(() => {
+    clearTimeout(this.announcementTimer);
+    this.announcementTimer = setTimeout(() => {
       this.announcement = "";
     }, 3000);
   }
@@ -1099,7 +1136,9 @@ export class GcChatView extends LitElement {
   };
 
   private onPrefillExample = (e: CustomEvent<{ text: string }>) => {
+    const current = this.conversationGuard();
     requestAnimationFrame(() => {
+      if (!current()) return;
       const composer = this.getComposer();
       composer?.setInput(e.detail.text);
       composer?.focusInput();
@@ -1210,33 +1249,46 @@ export class GcChatView extends LitElement {
             </button>
           </div>
 
-          ${this.turns.length === 0
-            ? html`<div class="dashboard-wrap" part="dashboard-wrap">
-                <cw-chat-dashboard
-                  part="dashboard"
-                  exportparts="empty-chat, empty-title, empty-sub, empty-examples, example, example-head, example-body, recent-activity, recent-title, activity-text, loading"
-                  .repoId=${this.repoId}
-                  @gc:prefill-example=${this.onPrefillExample}
+          ${this.history === "failed" && s.selected
+            ? html`<div class="boot" part="boot">
+                <p role="alert">${this.error}</p>
+                <button
+                  class="retry-btn"
+                  part="retry-btn"
+                  @click=${() => void this.loadHistory(s.selected!)}
                 >
-                  <slot name="empty-state" slot="empty-state">
-                    <div class="empty-title" part="empty-title">Ready when you are</div>
-                    <p class="empty-sub" part="empty-sub">
-                      Ask a question, describe a task, or attach context to begin.
-                    </p>
-                  </slot>
-                </cw-chat-dashboard>
+                  Retry conversation
+                </button>
               </div>`
-            : html`<cw-message-list
-                part="message-list"
-                exportparts="messages, messages-inner, turn, user, assistant, system, turn-label, turn-model, turn-actions, turn-action, primary, body, md, cursor, turn-attachments, turn-warnings, turn-warning, token-info, thinking-block, is-streaming, thinking-head, thinking-label, thinking-caret, thinking-body, tool-events, tool-event, running, done, error, tool-event-head, tool-dot, tool-dot--running, tool-dot--done, tool-dot--error, tool-name, tool-summary, tool-caret, tool-body, tool-body-label, tool-body-pre, is-error, attachment, attachment-chip, is-image, is-file, attachment-thumb, attachment-glyph, attachment-meta, attachment-name, attachment-size, edit-input, edit-actions"
-                .turns=${this.turns}
-                .sending=${this.sending}
-                ?unfocused=${this.focusMode === "focus"}
-                @gc:retry=${this.onMessageRetry}
-                @gc:regenerate=${this.onMessageRegenerate}
-                @gc:edit-turn=${this.onMessageEdit}
-                @gc:update-turns=${this.onUpdateTurns}
-              ></cw-message-list>`}
+            : this.history === "loading"
+              ? html`<cw-loading-banner heading="loading conversation…"></cw-loading-banner>`
+              : this.turns.length === 0
+                ? html`<div class="dashboard-wrap" part="dashboard-wrap">
+                    <cw-chat-dashboard
+                      part="dashboard"
+                      exportparts="empty-chat, empty-title, empty-sub, empty-examples, example, example-head, example-body, recent-activity, recent-title, activity-text, loading"
+                      .repoId=${this.repoId}
+                      @gc:prefill-example=${this.onPrefillExample}
+                    >
+                      <slot name="empty-state" slot="empty-state">
+                        <div class="empty-title" part="empty-title">Ready when you are</div>
+                        <p class="empty-sub" part="empty-sub">
+                          Ask a question, describe a task, or attach context to begin.
+                        </p>
+                      </slot>
+                    </cw-chat-dashboard>
+                  </div>`
+                : html`<cw-message-list
+                    part="message-list"
+                    exportparts="messages, messages-inner, turn, user, assistant, system, turn-label, turn-model, turn-actions, turn-action, primary, body, md, cursor, turn-attachments, turn-warnings, turn-warning, token-info, thinking-block, is-streaming, thinking-head, thinking-label, thinking-caret, thinking-body, tool-events, tool-event, running, done, error, tool-event-head, tool-dot, tool-dot--running, tool-dot--done, tool-dot--error, tool-name, tool-summary, tool-caret, tool-body, tool-body-label, tool-body-pre, is-error, attachment, attachment-chip, is-image, is-file, attachment-thumb, attachment-glyph, attachment-meta, attachment-name, attachment-size, edit-input, edit-actions"
+                    .turns=${this.turns}
+                    .sending=${this.sending}
+                    ?unfocused=${this.focusMode === "focus"}
+                    @gc:retry=${this.onMessageRetry}
+                    @gc:regenerate=${this.onMessageRegenerate}
+                    @gc:edit-turn=${this.onMessageEdit}
+                    @gc:update-turns=${this.onUpdateTurns}
+                  ></cw-message-list>`}
           ${this.pendingSend ? this.renderPendingConfirmation() : nothing}
           ${this.activeModel
             ? html`<div
@@ -1259,11 +1311,12 @@ export class GcChatView extends LitElement {
               </div>`
             : nothing}
           <cw-composer
+            ?inert=${this.history !== "ready"}
             part="composer"
             exportparts="composer, drag-active, mention-open, composer-inner, input, attachment-strip, attachment, attachment-chip, is-image, is-file, removable, attachment-thumb, attachment-glyph, attachment-meta, attachment-name, attachment-size, attachment-remove, mention-picker, with-preview, mention-list, mention-item, active, mention-preview, preview-code, preview-state, preview-error, slash-list, arg-list, slash-item, arg-item, slash-label, slash-hint, slash-example, slash-category, arg-label, composer-row, composer-hint, err, dim, attach-input, attach-btn, send, stop, command-help, command-help-shell, command-help-header, command-help-kicker, command-help-close, command-help-toolbar, command-help-search, command-help-body, command-help-group, command-help-grid, command-help-item, command-help-copy, command-help-empty, command-help-footer, command-help-key"
             .repoId=${this.repoId}
             .sending=${this.sending}
-            .errorMsg=${this.error}
+            .errorMsg=${this.history === "ready" ? this.error : ""}
             .placeholder=${this.composerPlaceholder}
             ?unfocused=${this.focusMode === "focus"}
             @gc:send=${this.onComposerSend}

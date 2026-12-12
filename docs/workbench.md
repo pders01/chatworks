@@ -35,6 +35,44 @@ With `views` undefined, the switcher lists visible views for the given
 `region` (default `primary`) and calls `registry.openView()` before
 announcing the selection. It never mounts content itself.
 
+## Search commands without executing them
+
+Use the palette when a shortcut or button should open a searchable list.
+The browser manages modal focus and Escape. The host chooses how to act on
+the selected ID.
+
+```ts
+import "@jpahd/chatworks/command-palette";
+
+const palette = document.createElement("cw-command-palette");
+palette.commands = [
+  { id: "water", title: "Show watering schedule", category: "Garden" },
+  { id: "beds", title: "Show garden beds", description: "See what's planted" },
+];
+const open = document.createElement("button");
+open.textContent = "Find a command";
+open.onclick = () => palette.show();
+const result = document.createElement("output");
+palette.addEventListener("cw:command-selected", ({ detail }) => {
+  result.textContent = detail.id === "water" ? "Water on Friday" : "Beds: carrots and peas";
+});
+document.body.append(open, palette, result);
+```
+
+Supply unique IDs in display order. Search matches title, category,
+description and ID. Arrow keys move the highlight; Enter chooses it.
+`cw:command-selected` bubbles across shadow boundaries. Call
+`event.preventDefault()` during selection to keep the palette open.
+The palette does not call `run` on supplied objects or look up IDs elsewhere.
+
+An empty `commands` array offers no choices. Set it to `undefined` to use
+the registry instead. A successful registry command emits
+`cw:command-executed` with `{ id }` and closes. Failure emits
+`cw:command-error` with `{ id, error }` and leaves the palette open.
+Closing via `close()`, Escape, the backdrop or the Close button emits
+`cw:palette-closed`. Closing does not cancel application work. Results
+from a previous opening, registration or registry do not control a new one.
+
 ## Register views and commands
 
 The host owns the shell and the capabilities. Extensions contribute views and

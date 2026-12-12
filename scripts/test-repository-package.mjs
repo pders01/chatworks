@@ -60,7 +60,7 @@ try {
   const workbenchExamples = [...workbench.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map(
     (match) => match[1],
   );
-  const workbenchControls = ["workbench-switcher"];
+  const workbenchControls = ["workbench-switcher", "command-palette"];
   assert.equal(workbenchExamples.length, workbenchControls.length + 1);
   for (const [index, entry] of [...workbenchControls, "workbench"].entries())
     await writeFile(join(consumer.directory, `docs-example-${entry}.ts`), workbenchExamples[index]);

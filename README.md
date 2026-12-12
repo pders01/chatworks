@@ -51,8 +51,9 @@ Use the narrowest entry that fits. Every path below follows
   notes, choose one of the three experimental entries below.
 - **Settings.** `/layout-preferences` edits widths and font size without
   changing your document or saving anything. The host chooses how to apply edits.
-- **Workbench.** Register views and commands with `/workbench`. Add
-  `/workbench-view`, `/workbench-switcher` or `/command-palette` as needed.
+- **Workbench.** Pass choices to `/workbench-switcher` and `/command-palette`
+  or register views and commands with `/workbench`. Use `/workbench-view`
+  when content needs a mount and cleanup lifecycle.
 - **Compositions.** Use `/chat-view` to coordinate sessions and streaming;
   `/settings-panel` to manage configuration; or `/connection-wizard` to edit
   one profile. These workflows expect [host capabilities](docs/host-contract.md).

@@ -328,6 +328,23 @@ button in the `actions` slot and handle the click in your application.
 and a banner. For notifications, listen for `gc:toast` or import
 [`/toast`](/api/toast/overview/) and mount `cw-toast` in the same root.
 
-Use the [workbench](/guides/workbench/) only if you need to register
-commands or mount replaceable views. A chat transcript and a source preview
-can sit side by side in an ordinary layout without it.
+For a short list of destinations, give the [switcher](/api/workbench-switcher/overview/)
+a `views` array and handle `cw:view-selected`. For searchable actions,
+give the [command palette](/api/command-palette/overview/) a `commands` array
+and handle `cw:command-selected`. Neither requires an extension or a registry.
+
+<div class="dark:sl-hidden">
+
+![Searching for “water” in the command palette finds Show watering schedule in the Garden category.](../../assets/screenshots/command-palette-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![Searching for “water” in the command palette finds Show watering schedule in the Garden category.](../../assets/screenshots/command-palette-dark.png)
+
+</div>
+
+The [workbench guide](/guides/workbench/) shows both patterns and when
+to add a registry. A chat transcript and a source preview can sit side
+by side in an ordinary layout without it.

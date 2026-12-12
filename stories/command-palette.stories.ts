@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Searchable registry commands. Hosts provide command behavior; success and failure emit public semantic events. These synthetic commands only update an in-memory registry.",
+          "Select an ID from supplied choices, or let a registry execute commands. Hosts choose the shortcut. Synthetic data only.",
       },
     },
   },
@@ -65,6 +65,48 @@ async function open(canvas: HTMLElement) {
   await palette.updateComplete;
   return palette;
 }
+export const Direct: Story = {
+  render: () => html`<main class="story-frame constrained">
+    <h1>Garden commands</h1>
+    <button
+      type="button"
+      @click=${(event: Event) =>
+        (event.currentTarget as HTMLElement)
+          .closest("main")!
+          .querySelector("cw-command-palette")!
+          .show()}
+    >
+      Find a command
+    </button>
+    <cw-command-palette
+      .commands=${[
+        { id: "water", title: "Show watering schedule", category: "Garden" },
+        { id: "beds", title: "Show garden beds", description: "See what's planted" },
+      ]}
+    ></cw-command-palette>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const palette = await open(canvasElement);
+    const input = palette.shadowRoot!.querySelector("input")!;
+    expect(input.matches(":focus")).toBe(true);
+    const chosen = fn();
+    palette.addEventListener("cw:command-selected", chosen, { once: true });
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(chosen).toHaveBeenCalledOnce());
+    expect(chosen.mock.calls[0][0].detail).toEqual({ id: "beds" });
+    expect(palette.open).toBe(false);
+    await open(canvasElement);
+    await userEvent.click(palette.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!);
+    await waitFor(() =>
+      expect(canvasElement.querySelector("button")!.matches(":focus")).toBe(true),
+    );
+    await open(canvasElement);
+    await userEvent.type(palette.shadowRoot!.querySelector("input")!, "water");
+    await waitFor(() =>
+      expect(palette.shadowRoot!.querySelectorAll('[role="option"]')).toHaveLength(1),
+    );
+  },
+};
 export const Browsing: Story = {
   play: async ({ canvasElement }) => {
     const palette = await open(canvasElement);

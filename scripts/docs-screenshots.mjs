@@ -58,6 +58,12 @@ const shots = [
     'button[aria-pressed=true]:text-is("Split")',
   ],
   [
+    "command-palette",
+    "workbench-command-palette--direct",
+    "cw-command-palette .palette",
+    '[role="option"]:only-child:has-text("watering schedule")',
+  ],
+  [
     "workbench",
     "compositions-extension-workbench--board-and-canvas",
     "cw-story-workbench",

@@ -117,8 +117,11 @@ Common groups include:
   parts;
 - layout preferences: `setting-row`, `setting-label`, `setting-control` and
   `setting-value` are available on both the standalone editor and settings panel;
-- sessions and settings: controls expose their semantic names plus state tokens
-  such as `selected`, `pinned`, `confirming`, `active`, and `danger`;
+- session sidebar: `new`, `plus`, `session-filter`, `sidebar-label`, `sessions`,
+  `sidebar-empty`, `sess-row`, `sess`, `selected`, `sess-title`, `sess-meta`,
+  `rename-input`, `sess-pin`, `pinned`, `sess-delete` and `confirming`;
+- settings: controls expose their semantic names plus state tokens such as
+  `active` and `danger`;
 - commit list: `list`, `commit`, `graph`, `message`, and `byline`;
 - annotation card: `item`, `header`, `placement`, `body`, `provenance`, and `original`;
 - annotation provenance: `placement`, `provenance`, and `original`;
@@ -133,6 +136,22 @@ Composed components forward relevant nested parts with `exportparts`. Styling a
 part on `<cw-chat-view>` therefore reaches its built-in dashboard, session list,
 message list, and composer. Lower-level components can also be imported and
 styled directly.
+
+For example, match a sidebar's search field to its surroundings and use
+tabular figures for message counts. The `selected` part is on the session
+button; `pinned` and `confirming` are on the pin and delete buttons.
+
+```css
+cw-session-sidebar::part(session-filter) {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+}
+
+cw-session-sidebar::part(sess-meta) {
+  font-variant-numeric: tabular-nums;
+}
+```
 
 Give the chat view a bounded height so its transcript can scroll. At 768px
 of available width or less, the Sessions button (`drawer-toggle`) opens the

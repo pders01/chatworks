@@ -66,6 +66,46 @@ Omit `actions` for all available controls. The **new** and **delete** actions
 only emit `gc:new-chat` and `gc:delete-session`; the parent decides what to
 create or delete. Deletion requires two clicks within three seconds.
 
+## Use your own vocabulary
+
+If your application calls sessions *threads*, change the labels on the
+standalone sidebar. This variation on the first example offers just one
+action. Try filtering for “soil”, then choose **New thread**.
+
+```ts
+import type { SessionSidebarLabels } from "@jpahd/chatworks/session-sidebar";
+
+const labels: SessionSidebarLabels = {
+  heading: "Threads",
+  filter: "Filter threads",
+  empty: "No threads yet",
+  noMatches: "No matching threads",
+  new: "New thread",
+};
+sidebar.labels = labels;
+sidebar.actions = ["new"];
+sidebar.addEventListener("gc:new-chat", () => {
+  const id = crypto.randomUUID();
+  sidebar.sessions = [
+    { id, title: "Untitled", messageCount: 0, pinned: false },
+    ...sidebar.sessions,
+  ];
+  sidebar.selected = id;
+  sidebar.clearFilter();
+});
+```
+
+Changing the selection or replacing the rows keeps the filter. Here the host
+clears it **after creating** the thread so the new title can appear. Clearing a
+nonempty filter cancels a rename or delete confirmation just like typing in
+the field. It doesn't select a row, emit a selection event or request focus.
+
+Replace `labels` to update the wording. Omitted or blank values keep the
+defaults. The filter label also supplies the placeholder; omit the ellipsis.
+You can also override `rename`, `pin`, `unpin`, `delete`, `confirmDelete` and
+the `messageCount` function. Return the complete count phrase, such as
+“1 post”, for the row's accessible name. The visible count stays numeric.
+
 ## Display a transcript
 
 Use [`cw-message-list`](/api/message-list/overview/) on its own for a saved

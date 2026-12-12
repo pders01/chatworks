@@ -111,6 +111,13 @@ export const commitRowStyles = css`
     border-inline-start-color: var(--reader-focus, currentColor);
     background: var(--_reader-selected);
   }
+  @media (forced-colors: active) {
+    /* Transparent borders become visible on every row. Keep the graph aligned. */
+    li > button[aria-pressed="true"] {
+      border-inline-start-width: 4px;
+      padding-inline-start: 7px;
+    }
+  }
   li > button span {
     min-width: 0;
   }

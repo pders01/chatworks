@@ -9,10 +9,8 @@ import { consume } from "@lit/context";
 import {
   chatHostContext,
   llmConfigHostContext,
-  repoHostContext,
   type ChatHost,
   type LlmConfigHost,
-  type RepoHost,
 } from "../../host.js";
 import {
   isProviderAvailable,
@@ -95,8 +93,6 @@ function routeKey(r: RouteInfo): string {
 /** The `empty-state` slot displays caller content when a loaded conversation has no turns. */
 @customElement("cw-chat-view")
 export class GcChatView extends LitElement {
-  @consume({ context: repoHostContext, subscribe: true })
-  private repoHost?: RepoHost;
   @consume({ context: chatHostContext, subscribe: true })
   @state()
   private chatHost?: ChatHost;
@@ -426,13 +422,12 @@ export class GcChatView extends LitElement {
     );
     if (!targets.length) return;
     const current = this.conversationGuard();
-    const diffResolver = this.diffResolver();
     try {
       const { renderMarkdown } = await loadMarkdown();
       if (!current()) return;
       await Promise.all(
         targets.map(async ({ id, content }) => {
-          const rendered = await renderMarkdown(content, diffResolver);
+          const rendered = await renderMarkdown(content);
           if (!current()) return;
           this.turns = this.turns.map((t) =>
             t.id === id && t.content === content && !t.streaming ? { ...t, html: rendered } : t,
@@ -442,30 +437,6 @@ export class GcChatView extends LitElement {
     } catch {
       // The plain-text turn is already visible if rendering is unavailable.
     }
-  }
-
-  private diffResolver() {
-    const repoId = this.repoId;
-    const repoHost = this.repoHost;
-    const current = this.conversationGuard();
-    if (!repoId || !repoHost) return undefined;
-    return async (ref: { from: string; to: string; path: string }) => {
-      try {
-        if (!current() || repoHost !== this.repoHost) return "";
-        const resp = await repoHost.getDiff({
-          repoId,
-          fromRef: ref.from,
-          toRef: ref.to,
-          path: ref.path,
-        });
-        if (resp.empty) {
-          return `(no changes to ${ref.path})`;
-        }
-        return resp.unifiedDiff;
-      } catch {
-        return "";
-      }
-    };
   }
 
   private async handleDeleteSession(sessionId: string) {

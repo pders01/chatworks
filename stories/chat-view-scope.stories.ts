@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import { html } from "lit";
 import { GcChatView } from "@jpahd/chatworks/chat-view";
 import { chunk } from "@jpahd/chatworks/chunk";
@@ -347,6 +347,40 @@ export const InitialSession: Story = {
     );
     expect(sidebar.selected).toBe(storySessions[0].id);
     expect(root.querySelector('[part="session-tokens"]')).toHaveTextContent(/^612 in · 184 out$/);
+  },
+};
+
+export const LiteralDiffMarkers: Story = {
+  play: async ({ canvasElement }) => {
+    const { host, root, choose, submit } = await fixture(canvasElement);
+    host.repoHost.getDiff = fn(host.repoHost.getDiff);
+    host.chatHost.getSession = async () => ({
+      session: storySessions[0],
+      messages: [
+        storyMessages[0],
+        { ...storyMessages[1], toolEvents: [], content: "**Example** [[diff]]" },
+      ],
+    });
+    host.chatHost.sendMessage = async function* () {
+      yield chunk.token("Try `[[diff path=README.md]]`.");
+      yield chunk.done({
+        sessionId: storySessions[0].id,
+        userMessageId: "follow-up",
+        assistantMessageId: "reply",
+        tokenCountIn: 1,
+        tokenCountOut: 1,
+        model: "garden",
+        error: "",
+      });
+    };
+    const rendered = (index: number) => root.querySelector("cw-message-list")?.turns[index]?.html;
+    choose(0);
+    await waitFor(() => expect(rendered(1)).toContain("<strong>Example</strong>"));
+    expect(host.repoHost.getDiff).not.toHaveBeenCalled();
+    expect(rendered(1)).toContain("[[diff]]");
+    await submit("How do I specify a path?");
+    await waitFor(() => expect(rendered(3)).toContain("<code>[[diff path=README.md]]</code>"));
+    expect(host.repoHost.getDiff).not.toHaveBeenCalled();
   },
 };
 

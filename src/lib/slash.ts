@@ -3,13 +3,8 @@
  *
  * @module slash
  */
-// Composer slash commands.
-//
-// The LLM emits `[[diff from=X to=Y path=Z]]` markers that the frontend
-// resolves via GetDiff. Users can now hand-author those markers using a
-// composer slash command: `/diff HEAD~3..HEAD path/to/file.ts` at the
-// start of a line transforms into the same marker on submit. Anything
-// else on the line — or lines above/below — is preserved verbatim.
+// The composer rewrites /diff commands to markers in the outgoing text.
+// It does not fetch patches or authorize reads.
 
 // Slash commands come in three flavors:
 //
@@ -20,11 +15,6 @@
 //     event; the parent (chat-view) handles the RPC + user feedback.
 //   - "passthrough" commands appear in completion but are submitted
 //     unchanged so an embedding host can interpret them.
-//
-// Commands that overlap with the command palette (new chat, focus,
-// theme, tab navigation) are deliberately NOT exposed here — palette
-// is the right entry point for app-wide actions; slash is for chat-
-// context operations only.
 export type SlashCommandKind = "transform" | "action" | "passthrough";
 
 /** Controls how the composer stitches an autocomplete suggestion back

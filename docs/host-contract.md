@@ -46,16 +46,23 @@ export class MyApp extends LitElement {
 base URL; `{ transport }` accepts a custom Connect transport. This entry needs
 the protocol/Connect peers; a custom host need not use it.
 
-Provide `RepoHost` for repository-backed suggestions/diff markers. `AuthHost` is
+Provide `RepoHost` for file previews and completion in the composer. `AuthHost` is
 optional and no component consumes it directly. Hosts must enforce authorization,
 bind requests to their original scope and avoid silently changing authority behind
 stable provided objects. UI availability/read-only flags are not security controls.
 
 ## RepoHost: optional read-only Git access
 
-Consumed by the composer (file/ref completion and previews) and chat view
-(inline diff markers). Without it, repository
-features are omitted rather than replaced with ambient reads.
+The composer uses this host for file and ref suggestions and file previews.
+It can turn `/diff README.md` into `[[diff path=README.md]]` in the outgoing
+message. This is text, not a request for a patch.
+
+`cw-chat-view` leaves diff markers in assistant replies and saved history
+as text. It never calls `getDiff` to display a message. For a custom
+transcript, `renderMarkdown(text, resolver)` from `@jpahd/chatworks/markdown`
+can expand markers. The resolver runs before Markdown parsing, even for
+markers inside code examples. Authorize each read, including the repository,
+refs and path, before fetching a patch.
 
 | Method                                                | Semantics                                                                                  |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |

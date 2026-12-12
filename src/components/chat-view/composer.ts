@@ -330,16 +330,34 @@ export class GcComposer extends LitElement {
     try {
       const resp = await this.repoHost.listBranches({ repoId: this.repoId });
       if (!isCurrentScope()) return [];
-      const branches: ArgSuggestion[] = (resp.branches ?? []).map((b) => ({
-        value: b.name,
-        label: b.name,
-        description: b.subject || "branch",
-      }));
-      const tags: ArgSuggestion[] = (resp.tags ?? []).map((t) => ({
-        value: t.name,
-        label: t.name,
-        description: "tag",
-      }));
+      const names = new Set<string>();
+      const ambiguous = new Set<string>();
+      for (const { name } of [...resp.branches, ...resp.tags]) {
+        if (names.has(name)) ambiguous.add(name);
+        names.add(name);
+      }
+      const suggestions = (entries: typeof resp.branches, kind: "heads" | "tags") =>
+        entries.flatMap(({ name, fullRef, subject }) => {
+          // A legacy display name may already be shortened to heads/foo or tags/foo.
+          if (
+            fullRef
+              ? !fullRef.startsWith(`refs/${kind}/`)
+              : ambiguous.has(name) || /^(refs|heads|tags|remotes)\//.test(name)
+          )
+            return [];
+          const ref = fullRef || name;
+          if (!ref || /\s|\]|\.\./.test(ref)) return [];
+          // A bare argument containing "/" is a file path in the /diff grammar.
+          return [
+            {
+              value: `${ref}..HEAD`,
+              label: name,
+              description: kind === "tags" ? "tag" : subject || "branch",
+            },
+          ];
+        });
+      const branches = suggestions(resp.branches, "heads");
+      const tags = suggestions(resp.tags, "tags");
       this.refSuggestionCache = [...shortcuts, ...branches, ...tags];
       return this.refSuggestionCache;
     } catch {

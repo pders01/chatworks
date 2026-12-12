@@ -22,8 +22,13 @@ export interface Repo {
   headCommit: string;
 }
 
+/** A branch or tag returned by a repository host. */
 export interface Branch {
+  /** Display label. A branch and a tag can have the same name. */
   name: string;
+  /** Exact selector, e.g. `refs/heads/main`. Older servers may omit it or send an empty string. */
+  fullRef?: string;
+  /** Object ID. For an annotated tag this may identify the tag rather than a commit. */
   commit: string;
   committerTime: bigint;
   subject: string;

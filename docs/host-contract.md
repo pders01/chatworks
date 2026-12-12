@@ -67,6 +67,13 @@ features are omitted rather than replaced with ambient reads.
 | `getBlame?({ repoId, ref?, path })`                   | Optional 1-based attribution, short SHA and full SHA when available                        |
 | `getDiff({ repoId, fromRef, toRef, path, … })`        | Unified diff and resolved endpoints; supports explicit rename/full-range/file-list options |
 
+For branch and tag suggestions, provide `fullRef` (for example,
+`refs/heads/main` or `refs/tags/main`) alongside the display `name`. The
+composer inserts an explicit range such as `refs/tags/main..HEAD` because
+a single argument with a slash looks like a path to `/diff`. It omits
+ambiguous legacy names. A ref can move, and a tag's `commit` may identify
+a tag object. Resolve the selector before paging through immutable history.
+
 Set `cw-composer.fileMentionsDisabled=true` while a draft lacks an allocated
 workspace. It suppresses repository-backed file suggestions/previews and `/diff`
 completion. Supply its allocated `repoId` and clear the flag to resume on input.

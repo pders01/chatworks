@@ -4,6 +4,21 @@ import { RepoService } from "../gen/gitchat/v1/repo_pb.js";
 import { createConnectRpcHosts } from "./connect-rpc.js";
 
 describe("Connect-RPC host adapter", () => {
+  test("keeps qualified selectors separate from branch and tag labels", async () => {
+    const transport = createRouterTransport((router) => {
+      router.service(RepoService, {
+        listBranches: () => ({
+          branches: [{ name: "main", fullRef: "refs/heads/main" }],
+          tags: [{ name: "main", fullRef: "refs/tags/main" }],
+        }),
+      });
+    });
+    const { repoHost } = createConnectRpcHosts({ transport });
+    const refs = await repoHost.listBranches({ repoId: "demo" });
+    expect(refs.branches[0]?.fullRef).toBe("refs/heads/main");
+    expect(refs.tags[0]?.fullRef).toBe("refs/tags/main");
+  });
+
   test("maps commit path filters and pagination metadata", async () => {
     let received:
       | { repoId: string; ref: string; limit: number; offset: number; path: string }

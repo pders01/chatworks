@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { expect, fn, waitFor } from "storybook/test";
 import { html } from "lit";
+import { transformSlashCommands } from "@jpahd/chatworks/slash";
 import { GcComposer } from "@jpahd/chatworks/composer";
 import { EntryType, type FilePreview, type RepoHost } from "@jpahd/chatworks/host";
 import { CwStoryHost, createStoryRepoHost } from "./support/story-host.js";
@@ -74,6 +75,34 @@ async function fixture(canvas: HTMLElement) {
   };
   return { composer, textarea, root, setRepo, type };
 }
+
+export const QualifiedDiffRefs: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, textarea, root, setRepo, type } = await fixture(canvasElement);
+    const ref = { name: "main", commit: "a".repeat(40), committerTime: 0n, subject: "" };
+    const legacy = { ...ref, name: "old", fullRef: "" };
+    await setRepo({
+      ...repo(),
+      listBranches: async () => ({
+        branches: [{ ...ref, fullRef: "refs/heads/main" }, legacy, { ...ref, name: "topic/one" }],
+        tags: [{ ...ref, fullRef: "refs/tags/main" }, legacy],
+      }),
+    });
+    for (const [index, selector] of ["refs/heads/main", "refs/tags/main", "topic/one"].entries()) {
+      await type(index === 2 ? "/diff topic" : "/diff main");
+      const options = () => root.querySelectorAll<HTMLElement>("#arg-list [role=option]");
+      await waitFor(() => expect(options()).toHaveLength(index === 2 ? 1 : 2));
+      options()[index === 2 ? 0 : index].click();
+      await composer.updateComplete;
+      await expect(transformSlashCommands(textarea.value)).toBe(
+        `[[diff from=${selector} to=HEAD]]`,
+      );
+    }
+    await type("/diff ");
+    await waitFor(() => expect(root.querySelector("#arg-list")).not.toBeNull());
+    await expect(root.querySelector("#arg-list")!.textContent).not.toContain("old");
+  },
+};
 
 export const DisabledDraftAndAllocation: Story = {
   play: async ({ canvasElement }) => {

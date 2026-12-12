@@ -1,5 +1,5 @@
 /**
- * Register `cw-connection-wizard` without loading the settings panel or a transport.
+ * Edit a connection profile with `cw-connection-wizard`. The caller decides how to save it.
  *
  * @module connection-wizard
  */

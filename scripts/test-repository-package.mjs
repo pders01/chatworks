@@ -256,6 +256,8 @@ assert.equal(customElements.get('portable-commits-reader'),PortableCommitsReader
 for(const tag of ['cw-attachment','cw-chat-turn','cw-thinking-disclosure','cw-tool-event','cw-message-list','cw-chat-view']) assert(customElements.get(tag),tag);
 for(const tag of ['cw-file-tabs','cw-file-picker','cw-source-preview','cw-repository-tree']) assert(customElements.get(tag),tag);
 assert.equal(customElements.get('cw-chat-dashboard'), undefined);
+assert.equal(customElements.get('cw-settings-panel'), undefined);
+await assert.rejects(import('@jpahd/chatworks/settings-panel'), {code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
 assert(Object.keys(repositoryUI).length);
 console.log('Packed registrations and legacy descriptor identity passed (DOM shim; not browser behavior proof)');
 `,

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Removed
+
+- Removed `/settings-panel`, the `cw-settings-panel` registration and its
+  `gc:close` event. Use `cw-layout-preferences` for layout edits or
+  `cw-connection-wizard` for a profile. Your application owns the surrounding
+  UI, persistence and reset behavior.
+
 ### Changed
 
 - Replace `cw-chat-dashboard` and its `gc:prefill-example` event with your own

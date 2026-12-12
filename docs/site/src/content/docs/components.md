@@ -74,7 +74,7 @@ can handle just the session list. [Browse conversations](/conversations/)
 shows how to filter and select sessions without a host, then add renaming.
 
 Use [`/connection-wizard`](/api/connection-wizard/overview/) to configure
-one profile without mounting [`/settings-panel`](/api/settings-panel/overview/).
+one profile. Your application handles saving and activation.
 To try the wizard with no server, supply just the connection test. This
 example returns a fixed list for a synthetic endpoint.
 
@@ -176,8 +176,8 @@ which choices are available and whether to accept a typed ID.
 ## Edit layout preferences
 
 Use [`/layout-preferences`](/api/layout-preferences/overview/) for a
-settings page or a live preview. Unlike the full settings panel, it needs
-no configuration host and doesn't modify the document or browser storage.
+settings page or a live preview. It needs no configuration host and
+doesn't modify the document or browser storage.
 
 <div class="dark:sl-hidden">
 

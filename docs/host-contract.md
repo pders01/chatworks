@@ -177,18 +177,9 @@ const mockChat: ChatHost = {
 
 ## LlmConfigHost: configuration and discovery
 
-Consumed by settings, connection wizard, composer model/profile completion and
-chat view model/route availability checks. The host decides where configuration
-lives and which discovery/network operations are authorized.
-
-When the configuration host changes or the settings panel disconnects,
-the panel discards pending edits and cached host data. A replacement host
-gets a fresh read when the panel is open. Writes already dispatched to
-the previous host can still complete.
-
-The panel’s **reset defaults** action resets browser layout preferences and
-modified entries in the `llm`, `chat`, and `session` groups after confirmation.
-It leaves other host groups alone, including any group named `layout`.
+The connection wizard, composer model/profile completion and chat view
+use configuration and discovery capabilities. The host decides where
+configuration lives and which network operations are authorized.
 
 When you confirm a remote send, the view rechecks the route and estimated
 cost. A changed destination requires another submission. Editing the
@@ -231,17 +222,15 @@ when deciding how to interpret an empty or masked key.
 - **Profiles.** `listProfiles({})` returns saved profiles and the active ID.
   `saveProfile({ profile })` creates or updates a profile and returns its ID.
   Use the returned ID, not a display name, for `activateProfile({ id })`.
-  An empty ID deactivates the current profile. The settings panel keeps
-  a failed save open for retry and only requests activation after a
-  successful save with a nonempty ID. Remove a profile with
-  `deleteProfile({ id })`.
+  Only activate after a successful save with a nonempty ID: an empty ID
+  deactivates the current profile. Remove a profile with `deleteProfile({ id })`.
 - **Catalog.** `getProviderCatalog({})` reads the cached catalog.
   Use `refreshProviderCatalog({})` to request an upstream refresh.
 - **Discovery.** `discoverLocalEndpoints({})` checks loopback endpoints.
   `discoverModels({ baseUrl, apiKey })` asks the selected endpoint for
   model IDs and the provider name, or returns an error string. The wizard
-  and panel can request automatic discovery for HTTP loopback addresses,
-  with an empty key. Remote model discovery requires an explicit action.
+  can request automatic discovery for HTTP loopback addresses with an
+  empty key. Remote model discovery requires an explicit action.
   The host must still authorize the endpoint and any redirects.
 
 ## AuthHost: host-owned authentication views

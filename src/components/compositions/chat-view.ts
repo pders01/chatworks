@@ -932,8 +932,7 @@ export class GcChatView extends LitElement {
           ${p.overCap
             ? html`This turn would push session spend past the configured
                 <code>$${p.route.sessionCap.toFixed(2)}</code> session cap. Confirming proceeds with
-                this turn; the next over-cap turn will prompt again. Raise the cap in your app's
-                settings if you want to turn the prompts off.`
+                this turn; the next over-cap turn will prompt again.`
             : html`Your API key + this prompt will be sent to
                 <code>${p.route.destinationHost}</code>. Confirming remembers the route for this
                 session — subsequent turns on the same route don't re-prompt until the model, base
@@ -1133,7 +1132,7 @@ export class GcChatView extends LitElement {
       if (providers.length === 0) {
         return {
           ok: false,
-          reason: `"${modelId}" isn't in the catalog — refresh catalog in settings, or type the model ID exactly`,
+          reason: `"${modelId}" isn't in the catalog. Check the model ID.`,
         };
       }
       const reachable = providers.filter((p) => isProviderAvailable(p, ctx));
@@ -1141,7 +1140,7 @@ export class GcChatView extends LitElement {
         const names = providers.map((p) => p.name).join(", ");
         return {
           ok: false,
-          reason: `"${modelId}" needs a configured route for ${names}. Add an API key in settings or create a profile.`,
+          reason: `"${modelId}" needs a configured route for ${names}.`,
         };
       }
       return { ok: true };

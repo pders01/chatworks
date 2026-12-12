@@ -7,7 +7,6 @@ const fields = [
   { key: "font-size", label: "Font size", min: 60, max: 120, step: 1 },
 ] as const;
 
-// Keep the panel's native tab stops and CSS parts in its own shadow root.
 export function layoutFields(
   read: (key: SettingKey) => string | undefined,
   change: (key: SettingKey, value: string) => void,

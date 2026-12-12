@@ -156,10 +156,6 @@
       "types": "./dist/components/settings/layout-preferences.d.ts",
       "import": "./dist/components/settings/layout-preferences.js"
     },
-    "./settings-panel": {
-      "types": "./dist/components/compositions/settings-panel.d.ts",
-      "import": "./dist/components/compositions/settings-panel.js"
-    },
     "./toast": {
       "types": "./dist/components/primitives/toast.d.ts",
       "import": "./dist/components/primitives/toast.js"

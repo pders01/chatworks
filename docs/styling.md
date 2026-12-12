@@ -116,12 +116,10 @@ Common groups include:
   chat-turn parts, thinking-disclosure parts, tool-event parts, and attachment
   parts;
 - layout preferences: `setting-row`, `setting-label`, `setting-control` and
-  `setting-value` are available on both the standalone editor and settings panel;
+  `setting-value`;
 - session sidebar: `new`, `plus`, `session-filter`, `sidebar-label`, `sessions`,
   `sidebar-empty`, `sess-row`, `sess`, `selected`, `sess-title`, `sess-meta`,
   `rename-input`, `sess-pin`, `pinned`, `sess-delete` and `confirming`;
-- settings: controls expose their semantic names plus state tokens such as
-  `active` and `danger`;
 - commit list: `list`, `commit`, `graph`, `message`, and `byline`;
 - annotation card: `item`, `header`, `placement`, `body`, `provenance`, and `original`;
 - annotation provenance: `placement`, `provenance`, and `original`;

@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
 import { CwLayoutPreferences, type LayoutChangeDetail } from "./layout-preferences.js";
-import { GcSettingsPanel } from "../compositions/settings-panel.js";
 import * as settings from "../../lib/settings.js";
 
 afterEach(() => {
@@ -39,16 +38,4 @@ test("display values and accessible units match the range limits", async () => {
   const inputs = [...editor.shadowRoot!.querySelectorAll("input")];
   expect(inputs.map((i) => i.getAttribute("aria-valuetext"))).toEqual(["450px", "840px", "84%"]);
   expect(inputs.map((i) => i.value)).toEqual(["450", "840", "84"]);
-});
-
-test("the assembled panel still applies layout changes using the original keys", async () => {
-  const panel = new GcSettingsPanel();
-  panel.open = true;
-  document.body.append(panel);
-  await panel.updateComplete;
-  const control = panel.shadowRoot!.querySelector<HTMLInputElement>("#font-size")!;
-  control.value = "105";
-  control.dispatchEvent(new Event("input"));
-  expect(settings.get("font-size")).toBe("1.05rem");
-  expect(document.documentElement.style.getPropertyValue("--text-base")).toBe("1.05rem");
 });

@@ -172,9 +172,6 @@ declare global {
     "gc:delete-session": CustomEvent<DeleteSessionDetail>;
     "gc:sessions-changed": CustomEvent<Record<string, never>>;
 
-    // settings panel
-    "gc:close": CustomEvent<Record<string, never>>;
-
     // commit log / calendar
     "gc:select-commit": CustomEvent<SelectCommitDetail>;
     "gc:arm-commit": CustomEvent<ArmCommitDetail>;

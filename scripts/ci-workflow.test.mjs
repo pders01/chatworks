@@ -97,8 +97,13 @@ test("CI stages dependencies and builds public exports before checking stories",
     "stage-repokit",
     "build",
     "typecheck",
+    "docs-install",
+    "docs-build",
     "packed",
   ]);
+  assert.equal(step(consumer, "docs-install").run, "npm ci --prefix docs/site --ignore-scripts");
+  assert.equal(step(consumer, "docs-build").run, "npm run docs:build");
+  assert.equal(step(consumer, "docs-build").env.DOCS_URL, "https://pders01.github.io/chatworks/");
   for (const job of Object.values(workflow.jobs)) {
     const node = job.steps.find((entry) => entry.uses === "actions/setup-node@v4");
     assert.equal(node?.with["node-version"], "${{ env.NODE_VERSION }}");

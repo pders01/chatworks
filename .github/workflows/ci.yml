@@ -106,6 +106,17 @@ jobs:
         id: typecheck
         run: npm run check
 
+      - name: Install documentation dependencies
+        id: docs-install
+        run: npm ci --prefix docs/site --ignore-scripts
+
+      - name: Build guides and public API references and check internal links
+        id: docs-build
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+          DOCS_URL: https://pders01.github.io/chatworks/
+        run: npm run docs:build
+
       - name: Test artifact and workflow tooling
         id: tooling
         run: npm run test:tooling

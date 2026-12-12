@@ -38,6 +38,141 @@ async function fixture(canvas: HTMLElement) {
   return { host, view, root, sidebar, composer, choose, submit };
 }
 
+async function remoteFixture(canvas: HTMLElement) {
+  const fixtureState = await fixture(canvas);
+  const { host, root } = fixtureState;
+  const config = host.llmConfigHost;
+  const get = config.getConfig;
+  let url = "https://garden.example/v1";
+  config.getConfig = async (req) => {
+    const { entries } = await get(req);
+    return { entries: entries.map((e) => (e.key === "LLM_BASE_URL" ? { ...e, value: url } : e)) };
+  };
+  const sent: string[] = [];
+  host.chatHost.sendMessage = async function* ({ text, sessionId }) {
+    sent.push(text);
+    yield chunk.token("Ready.");
+    yield chunk.done({
+      sessionId: sessionId || "new",
+      userMessageId: "u",
+      assistantMessageId: "a",
+      tokenCountIn: 1,
+      tokenCountOut: 1,
+      model: "garden",
+      error: "",
+    });
+  };
+  const confirmation = async () => {
+    await waitFor(() => expect(root.querySelector(".presend-confirm")).not.toBeNull());
+    return root.querySelector<HTMLButtonElement>(".presend-btn.confirm")!;
+  };
+  return {
+    ...fixtureState,
+    confirmation,
+    sent,
+    changeRoute: () => {
+      url = "https://other.example/v1";
+    },
+  };
+}
+
+export const CheckBeforeSending: Story = {
+  play: async ({ canvasElement }) => {
+    const { view, root, composer, sent, submit, confirmation, changeRoute } =
+      await remoteFixture(canvasElement);
+    await submit("Start a plan");
+    const old = await confirmation();
+    const area = composer.shadowRoot!.querySelector("textarea")!;
+    area.value = "Updated plan";
+    area.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    old.click();
+    await view.updateComplete;
+    expect(root.querySelector(".presend-confirm")).toBeNull();
+    expect(sent).toEqual([]);
+    await submit("Updated plan");
+    const changed = await confirmation();
+    changeRoute();
+    changed.click();
+    await waitFor(() => expect(composer.errorMsg).toContain("destination changed"));
+    expect(composer.draft.text).toBe("Updated plan");
+    expect(sent).toEqual([]);
+    await submit("Updated plan");
+    const accepted = await confirmation();
+    expect(root.querySelector(".presend-confirm")!.textContent).toContain("other.example");
+    accepted.click();
+    accepted.click();
+    await waitFor(() => expect(sent).toEqual(["Updated plan"]));
+    expect(composer.draft.text).toBe("");
+  },
+};
+
+export const CancelRegeneration: Story = {
+  play: async ({ canvasElement }) => {
+    const { view, root, composer, choose, confirmation, sent } = await remoteFixture(canvasElement);
+    choose(0);
+    await waitFor(() => expect(root.querySelector("cw-message-list")?.turns.length).toBe(2));
+    const list = root.querySelector("cw-message-list")!;
+    composer.setInput("Unrelated draft");
+    const regenerate = () =>
+      list
+        .shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Regenerate response"]')!
+        .click();
+    regenerate();
+    const stale = await confirmation();
+    root.querySelector<HTMLButtonElement>(".presend-btn.cancel")!.click();
+    stale.click();
+    await view.updateComplete;
+    expect(list.turns[1].content).toBe(storyMessages[1].content);
+    expect(sent).toEqual([]);
+    regenerate();
+    (await confirmation()).click();
+    await waitFor(() => expect(list.turns[1].content).toBe("Ready."));
+    expect(list.turns).toHaveLength(2);
+    expect(sent).toEqual([storyMessages[0].content]);
+    expect(composer.draft.text).toBe("Unrelated draft");
+  },
+};
+
+export const EditDuringLookup: Story = {
+  play: async ({ canvasElement }) => {
+    const { host, composer, submit, root, view } = await fixture(canvasElement);
+    const get = host.llmConfigHost.getConfig;
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof get>>>();
+    host.llmConfigHost.getConfig = () => pending.promise;
+    let sent = false;
+    const send = host.chatHost.sendMessage;
+    host.chatHost.sendMessage = (...args) => {
+      sent = true;
+      return send(...args);
+    };
+    await submit("Old text");
+    composer.setInput("Revised text");
+    pending.resolve(await get({}));
+    await pending.promise;
+    await composer.updateComplete;
+    await view.updateComplete;
+    expect(composer.draft.text).toBe("Revised text");
+    expect(sent).toBe(false);
+    expect(root.querySelector("cw-message-list, .presend-confirm")).toBeNull();
+  },
+};
+
+export const ReplaceConfiguration: Story = {
+  play: async ({ canvasElement }) => {
+    const { host, view, root, composer, submit, sent, confirmation } =
+      await remoteFixture(canvasElement);
+    await submit("Keep me");
+    const stale = await confirmation();
+    host.llmConfigHost = { ...host.llmConfigHost };
+    stale.click();
+    await host.updateComplete;
+    await view.updateComplete;
+    expect(root.querySelector(".presend-confirm")).toBeNull();
+    expect(sent).toEqual([]);
+    expect(composer.draft.text).toBe("Keep me");
+  },
+};
+
 export const SessionDrafts: Story = {
   play: async ({ canvasElement }) => {
     const { view, root, composer, choose } = await fixture(canvasElement);

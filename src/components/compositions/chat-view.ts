@@ -79,11 +79,28 @@ interface RouteInfo {
   profileName: string;
   destinationHost: string;
   isLocal: boolean;
-  isFree: boolean;
+  sessionCap: number;
+}
+
+interface Submission {
+  text: string;
+  attachments: ClientAttachment[];
+  draft?: ComposerDraft;
+  replaceFromMessageId?: string;
+  sliceAt?: number;
+}
+
+interface PendingSend {
+  submission: Submission;
+  current: () => boolean;
+  route: RouteInfo;
+  inputTokensEstimate: number;
+  costEstimateUsd: number;
+  overCap: boolean;
 }
 
 function routeKey(r: RouteInfo): string {
-  return `${r.backend}::${r.baseUrl}::${r.model}::${r.profileId}`;
+  return JSON.stringify([r.backend, r.baseUrl, r.model, r.profileId]);
 }
 
 @customElement("cw-chat-view")
@@ -94,7 +111,10 @@ export class GcChatView extends LitElement {
   @state()
   private chatHost?: ChatHost;
   @consume({ context: llmConfigHostContext, subscribe: true })
-  private llmConfigHost!: LlmConfigHost;
+  @state()
+  private llmConfigHost?: LlmConfigHost;
+  private modelRequest = 0;
+  private commandRequest = 0;
 
   @property({ type: String }) repoId = "";
   @property({ type: String }) branch = "";
@@ -105,7 +125,7 @@ export class GcChatView extends LitElement {
   @property({ type: Number }) focusNonce = 0;
   /** Name of the LlmConfigHost.getConfig() entry that holds the per-
    * session USD spend cap. Empty string (default) disables the
-   * lookup and uses the compiled `sessionMaxCostUsd` value instead.
+   * lookup and uses the default $1 estimate threshold instead.
    * Existing consumers can pass their historical config key at the
    * call site without coupling that key to this component. */
   @property({ type: String }) sessionMaxCostKey = "";
@@ -139,7 +159,6 @@ export class GcChatView extends LitElement {
   // Resets on new-session. Used by the pre-send cap check.
   private readonly sessionCosts = new Map<string, number>();
   @state() private sessionCostUsd = 0;
-  @state() private sessionMaxCostUsd = 1.0;
 
   // Active-model indicator. Shown above the composer as a persistent
   // reminder of what the next turn will hit. Refreshed on mount and
@@ -161,15 +180,7 @@ export class GcChatView extends LitElement {
   // consent key caches "this route is OK" so subsequent turns through
   // the same (model, baseUrl, profile) combo skip the prompt — changing
   // any of those re-triggers confirmation.
-  @state() private pendingSend: {
-    text: string;
-    attachments: ClientAttachment[];
-    replaceFromMessageId?: string;
-    route: RouteInfo;
-    inputTokensEstimate: number;
-    costEstimateUsd: number;
-    overCap: boolean;
-  } | null = null;
+  @state() private pendingSend: PendingSend | null = null;
   private confirmedRouteKey: string | null = null;
 
   private _lastPrefillNonce = 0;
@@ -192,6 +203,21 @@ export class GcChatView extends LitElement {
   };
 
   override willUpdate(changed: Map<string, unknown>) {
+    if (
+      changed.has("llmConfigHost") ||
+      changed.has("sessionMaxCostKey") ||
+      changed.has("connection")
+    ) {
+      this.sendRequest++;
+      this.commandRequest++;
+      this.pendingSend = null;
+      this.confirmedRouteKey = null;
+      this.activeProfileName = "";
+      this.activeModel = "";
+      this.activeModelPricing = null;
+      this.activeRouteIsLocal = true;
+      if (this.isConnected) void this.loadActiveModel();
+    }
     if (
       this.isConnected &&
       (changed.has("connection") || changed.has("repoId") || changed.has("chatHost"))
@@ -247,53 +273,31 @@ export class GcChatView extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     this.connection++;
-    void this.loadActiveModel();
     this.addEventListener("keydown", this.onKeydownLocal);
   }
 
-  // Resolve what model/profile the next chat turn will use. Mirrors the
-  // settings panel's effectiveLLMStatus: profile.model > LLM_MODEL
-  // override > compiled default. Kept intentionally lightweight — two
-  // small RPCs, no cache, runs on mount and after slash actions. Fails
-  // silently: indicator just stays blank if the server is unreachable.
   private async loadActiveModel() {
-    try {
-      const [cfg, profs] = await Promise.all([
-        this.llmConfigHost.getConfig({}),
-        this.llmConfigHost.listProfiles({}),
-      ]);
-      const modelEntry = cfg.entries?.find((e) => e.key === "LLM_MODEL");
-      const activeId = profs.activeProfileId ?? "";
-      const active = profs.profiles?.find((p) => p.id === activeId);
-      this.activeProfileName = active?.name ?? "";
-      this.activeModel = active?.model || modelEntry?.value || modelEntry?.defaultValue || "";
-
-      // Load routing + pricing so the indicator can surface the
-      // live-cost estimate without further RPCs per keystroke.
-      const route = await this.resolveRoute();
-      this.activeRouteIsLocal = route.isLocal;
-      this.activeModelPricing = this.activeModel ? await this.priceFor(this.activeModel) : null;
-
-      // Session cost cap — pre-send check compares projected spend
-      // against this value. Stored as a float; falls back to the
-      // compiled default if the config value is missing or unparseable.
-      if (this.sessionMaxCostKey) {
-        const capEntry = cfg.entries?.find((e) => e.key === this.sessionMaxCostKey);
-        const capStr = capEntry?.value || capEntry?.defaultValue || "1.00";
-        const capVal = parseFloat(capStr);
-        if (Number.isFinite(capVal) && capVal > 0) {
-          this.sessionMaxCostUsd = capVal;
-        }
-      }
-    } catch {
-      // Unreachable backend → leave indicator blank rather than error.
-    }
+    const host = this.llmConfigHost;
+    const request = ++this.modelRequest;
+    const current = () =>
+      this.isConnected && host === this.llmConfigHost && request === this.modelRequest;
+    const route = await this.resolveRoute();
+    if (!current()) return;
+    this.activeProfileName = route.profileName;
+    this.activeModel = route.model;
+    this.activeRouteIsLocal = route.isLocal;
+    this.activeModelPricing = null;
+    const pricing = await this.priceFor(route.model);
+    if (current()) this.activeModelPricing = pricing;
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.owner = undefined;
     this.chatHost = undefined;
+    this.llmConfigHost = undefined;
+    this.commandRequest++;
+    this.modelRequest++;
     this.clearDrafts();
     this.sessionCosts.clear();
     this.resetConversation();
@@ -566,87 +570,80 @@ export class GcChatView extends LitElement {
     this.switchConversation(null);
   }
 
-  /** Route send() through pre-send consent for remote paid providers.
-   * Returns true if the turn was dispatched (caller can clear input),
-   * false if we're blocked on confirmation or rejected the send.
-   *
-   * Consent is cached per-route per-session: once the user confirms
-   * sending to (model, baseUrl, profile), subsequent turns through the
-   * same combo go straight through. Any config change re-triggers. */
-  private async send(
-    opts: {
-      text?: string;
-      attachments?: ClientAttachment[];
-      replaceFromMessageId?: string;
-    } = {},
-  ): Promise<boolean> {
-    const text = (opts.text ?? "").trim();
-    const attachments = opts.attachments ?? [];
-    if (!text && attachments.length === 0) return false;
-    if (!this.owns() || this.sending || this.history !== "ready" || this.state.phase !== "ready")
-      return false;
-    const request = ++this.sendRequest;
-    const active = this.conversationGuard();
-    const current = () => active() && request === this.sendRequest;
-    this.pendingSend = null;
-
-    const route = await this.resolveRoute();
-    if (!current()) return false;
-    if (!route.isLocal) {
-      const tokens = estimateTokensFromChars(
-        text.length + attachments.reduce((n, a) => n + a.size, 0),
-      );
-      const pricing = await this.priceFor(route.model);
-      if (!current()) return false;
-      const turnCost = estimateCostUsd(tokens, tokens, pricing);
-      const overCap = this.sessionCostUsd + turnCost > this.sessionMaxCostUsd;
-      const routeUnconfirmed = routeKey(route) !== this.confirmedRouteKey;
-
-      // Force confirmation on either a new route OR when crossing the
-      // session cap. Over-cap confirmation is NOT cached — every
-      // subsequent over-cap turn re-prompts, because budget overruns
-      // deserve per-turn consent, not session-wide pre-approval.
-      if (routeUnconfirmed || overCap) {
-        this.pendingSend = {
-          text,
-          attachments,
-          replaceFromMessageId: opts.replaceFromMessageId,
-          route,
-          inputTokensEstimate: tokens,
-          // Assume parity output for the estimate — most chat turns come
-          // back within 0.5–2× the input. The real number will be known
-          // after the turn; this one is just to prevent sticker shock.
-          costEstimateUsd: turnCost,
-          overCap,
-        };
-        return false;
-      }
-    }
-
-    void this.doSend({ text, attachments, replaceFromMessageId: opts.replaceFromMessageId });
-    return true;
-  }
-
-  /** The actual streaming send. Split from send() so the confirmation
-   * path can bypass the route check on user approval without re-running
-   * the (model, baseUrl, profile) resolution. */
-  private async doSend(opts: {
-    text: string;
-    attachments: ClientAttachment[];
-    replaceFromMessageId?: string;
-  }): Promise<void> {
-    const text = opts.text;
-    const attachments = opts.attachments;
-    if (!text && attachments.length === 0) return;
+  // Don't clear drafts or truncate history while a route lookup or consent
+  // is outstanding. A confirmation approves one submission and one route.
+  private async send(submission: Submission, approved?: PendingSend) {
+    const { text, attachments, draft } = submission;
     if (
-      !this.chatHost ||
+      (!text.trim() && !attachments.length) ||
       !this.owns() ||
       this.sending ||
       this.history !== "ready" ||
       this.state.phase !== "ready"
     )
       return;
+    if (approved && (this.pendingSend !== approved || !approved.current())) {
+      if (this.pendingSend === approved) this.pendingSend = null;
+      return;
+    }
+    const request = ++this.sendRequest;
+    const active = this.conversationGuard();
+    const host = this.llmConfigHost;
+    const key = this.sessionMaxCostKey;
+    const current = () =>
+      active() &&
+      request === this.sendRequest &&
+      host === this.llmConfigHost &&
+      key === this.sessionMaxCostKey &&
+      (!draft || this.getComposer()?.draft === draft);
+    this.pendingSend = null;
+    this.error = "";
+    const route = await this.resolveRoute();
+    if (!current()) return;
+    const routeId = routeKey(route);
+    if (approved && routeId !== routeKey(approved.route)) {
+      this.error = "The destination changed. Review the route and submit again.";
+      void this.loadActiveModel();
+      return;
+    }
 
+    if (this.confirmedRouteKey !== routeId) this.confirmedRouteKey = null;
+    let pricing = this.activeModel === route.model ? this.activeModelPricing : null;
+    if (!route.isLocal) {
+      const tokens = estimateTokensFromChars(
+        text.length + attachments.reduce((n, a) => n + a.size, 0),
+      );
+      pricing = await this.priceFor(route.model);
+      if (!current()) return;
+      const turnCost = estimateCostUsd(tokens, tokens, pricing);
+      const overCap = this.sessionCostUsd + turnCost > route.sessionCap;
+      if (
+        approved &&
+        approved.costEstimateUsd === turnCost &&
+        approved.overCap === overCap &&
+        approved.route.sessionCap === route.sessionCap
+      ) {
+        if (!overCap && (route.baseUrl || route.backend === "anthropic"))
+          this.confirmedRouteKey = routeId;
+      } else if (overCap || this.confirmedRouteKey !== routeId || approved) {
+        this.pendingSend = {
+          submission,
+          current,
+          route,
+          inputTokensEstimate: tokens,
+          costEstimateUsd: turnCost,
+          overCap,
+        };
+        return;
+      }
+    }
+    void this.doSend(submission, pricing);
+  }
+
+  private async doSend(opts: Submission, pricing: typeof this.activeModelPricing): Promise<void> {
+    if (!this.chatHost || this.state.phase !== "ready") return;
+    const text = opts.text.trim();
+    const attachments = opts.attachments;
     const sessionId = this.state.selected ?? "";
     const userTurn: Turn = {
       id: `local-${Date.now()}`,
@@ -660,7 +657,9 @@ export class GcChatView extends LitElement {
       content: "",
       streaming: true,
     };
-    this.turns = [...this.turns, userTurn, assistantTurn];
+    if (opts.draft) this.restoreDraft();
+    const previous = opts.sliceAt === undefined ? this.turns : this.turns.slice(0, opts.sliceAt);
+    this.turns = [...previous, userTurn, assistantTurn];
     this.getMessageList()?.pinToBottom();
     this.getMessageList()?.scrollToBottom();
     this.sending = true;
@@ -724,7 +723,7 @@ export class GcChatView extends LitElement {
           const tOut = pair.assistant.tokensOut ?? 0;
           this.sessionTokensIn += tIn;
           this.sessionTokensOut += tOut;
-          this.sessionCostUsd += estimateCostUsd(tIn, tOut, this.activeModelPricing);
+          this.sessionCostUsd += estimateCostUsd(tIn, tOut, pricing);
           if (this.state.selected) this.sessionCosts.set(this.state.selected, this.sessionCostUsd);
           this.error = kind.value.error || "";
           void this.renderHistoricalMarkdown([pair.assistant]);
@@ -773,6 +772,7 @@ export class GcChatView extends LitElement {
    * protocol URL is hardcoded and remote. */
   private async resolveRoute(): Promise<RouteInfo> {
     try {
+      if (!this.llmConfigHost) throw new Error("No configuration host");
       const [cfg, profs] = await Promise.all([
         this.llmConfigHost.getConfig({}),
         this.llmConfigHost.listProfiles({}),
@@ -793,6 +793,10 @@ export class GcChatView extends LitElement {
       const destinationHost =
         backend === "anthropic" ? "api.anthropic.com" : hostOf(baseUrl) || "(unset)";
 
+      const capEntry = this.sessionMaxCostKey
+        ? cfg.entries?.find((e) => e.key === this.sessionMaxCostKey)
+        : undefined;
+      const cap = Number(capEntry?.value || capEntry?.defaultValue);
       return {
         model,
         baseUrl,
@@ -801,7 +805,7 @@ export class GcChatView extends LitElement {
         profileName: active?.name ?? "",
         destinationHost,
         isLocal,
-        isFree: false, // filled in by price lookup
+        sessionCap: Number.isFinite(cap) && cap > 0 ? cap : 1,
       };
     } catch {
       return {
@@ -812,7 +816,7 @@ export class GcChatView extends LitElement {
         profileName: "",
         destinationHost: "(unknown)",
         isLocal: false,
-        isFree: false,
+        sessionCap: 1,
       };
     }
   }
@@ -822,33 +826,13 @@ export class GcChatView extends LitElement {
    * than wiring a per-component cache. Returns null when the model
    * isn't listed — cost displays as "?" in that case. */
   private async priceFor(modelId: string) {
-    if (!modelId) return null;
+    if (!modelId || !this.llmConfigHost) return null;
     try {
       const cat = await this.llmConfigHost.getProviderCatalog({});
       return findModelPricing(modelId, cat.providers ?? []);
     } catch {
       return null;
     }
-  }
-
-  private confirmPendingSend() {
-    if (!this.pendingSend || !this.owns()) return;
-    // Route consent is session-wide, but only cache it when we're NOT
-    // over-cap. Over-cap confirmations are per-turn: every turn that
-    // would push session spend above the cap prompts again.
-    if (!this.pendingSend.overCap) {
-      this.confirmedRouteKey = routeKey(this.pendingSend.route);
-    }
-    const { text, attachments, replaceFromMessageId } = this.pendingSend;
-    this.pendingSend = null;
-    void this.doSend({ text, attachments, replaceFromMessageId });
-    this.restoreDraft();
-  }
-
-  private cancelPendingSend() {
-    // Leave the composer populated — user may want to tweak before
-    // resending. Only the confirmation state resets.
-    this.pendingSend = null;
   }
 
   /** Live estimate under the model indicator. Only renders on non-local
@@ -915,9 +899,7 @@ export class GcChatView extends LitElement {
           <dd>${costStr}</dd>
           ${this.sessionCostUsd > 0 || p.overCap
             ? html`<dt>session so far</dt>
-                <dd>
-                  $${this.sessionCostUsd.toFixed(3)} of $${this.sessionMaxCostUsd.toFixed(2)} cap
-                </dd>
+                <dd>$${this.sessionCostUsd.toFixed(3)} of $${p.route.sessionCap.toFixed(2)} cap</dd>
                 <dt>projected total</dt>
                 <dd
                   class=${p.overCap ? "over-cap-value" : ""}
@@ -930,9 +912,9 @@ export class GcChatView extends LitElement {
         <p class="presend-note" part="presend-note">
           ${p.overCap
             ? html`This turn would push session spend past the configured
-                <code>$${this.sessionMaxCostUsd.toFixed(2)}</code> session cap. Confirming proceeds
-                with this turn; the next over-cap turn will prompt again. Raise the cap in your
-                app's settings if you want to turn the prompts off.`
+                <code>$${p.route.sessionCap.toFixed(2)}</code> session cap. Confirming proceeds with
+                this turn; the next over-cap turn will prompt again. Raise the cap in your app's
+                settings if you want to turn the prompts off.`
             : html`Your API key + this prompt will be sent to
                 <code>${p.route.destinationHost}</code>. Confirming remembers the route for this
                 session — subsequent turns on the same route don't re-prompt until the model, base
@@ -943,7 +925,9 @@ export class GcChatView extends LitElement {
             type="button"
             class="presend-btn cancel"
             part="presend-btn cancel"
-            @click=${() => this.cancelPendingSend()}
+            @click=${() => {
+              if (this.pendingSend === p) this.pendingSend = null;
+            }}
           >
             cancel
           </button>
@@ -951,7 +935,7 @@ export class GcChatView extends LitElement {
             type="button"
             class="presend-btn confirm"
             part="presend-btn confirm"
-            @click=${() => this.confirmPendingSend()}
+            @click=${() => void this.send(p.submission, p)}
           >
             send
           </button>
@@ -969,8 +953,12 @@ export class GcChatView extends LitElement {
     if (!assistant?.error || user?.role !== MessageRole.USER) return;
     const replaceId = user.id.startsWith("local-") ? "" : user.id;
     const attachments = user.attachments ?? [];
-    this.turns = this.turns.slice(0, last - 1);
-    void this.send({ text: user.content, attachments, replaceFromMessageId: replaceId });
+    void this.send({
+      text: user.content,
+      attachments,
+      replaceFromMessageId: replaceId,
+      sliceAt: last - 1,
+    });
   }
 
   // Regenerate: drop the last user+assistant pair from the client view
@@ -985,8 +973,7 @@ export class GcChatView extends LitElement {
     if (a.streaming) return;
     if (a.id.startsWith("local-") || u.id.startsWith("local-")) return;
     const attachments = u.attachments ?? [];
-    this.turns = this.turns.slice(0, last - 1);
-    void this.send({ text: u.content, attachments, replaceFromMessageId: u.id });
+    void this.send({ text: u.content, attachments, replaceFromMessageId: u.id, sliceAt: last - 1 });
   }
 
   @state() private announcement = "";
@@ -999,19 +986,9 @@ export class GcChatView extends LitElement {
   }
 
   // ── Child component event handlers ──────────────────────────────
-  private onComposerSend = async (
-    e: CustomEvent<{ text: string; attachments: ClientAttachment[] }>,
-  ) => {
+  private onComposerSend = (e: CustomEvent<{ text: string; attachments: ClientAttachment[] }>) => {
     const draft = this.getComposer()?.draft;
-    const current = this.conversationGuard();
-    const dispatched = await this.send({
-      text: e.detail.text,
-      attachments: e.detail.attachments,
-    });
-    // Only clear the composer if the turn actually went out. If we're
-    // blocked on pre-send confirmation, keep the input so the user can
-    // tweak it after cancelling without retyping.
-    if (dispatched && current() && this.getComposer()?.draft === draft) this.restoreDraft();
+    if (draft) void this.send({ text: e.detail.text, attachments: e.detail.attachments, draft });
   };
 
   private onComposerStop = () => this.stop();
@@ -1027,6 +1004,7 @@ export class GcChatView extends LitElement {
   private onComposerInputChanged = (
     e: CustomEvent<{ textLength: number; attachmentBytes: number }>,
   ) => {
+    if (this.pendingSend?.submission.draft && !this.pendingSend.current()) this.pendingSend = null;
     if (e.detail.attachmentBytes) this.draftWarning = "";
     this.composerTextLength = e.detail.textLength;
     this.composerAttachmentBytes = e.detail.attachmentBytes;
@@ -1038,6 +1016,15 @@ export class GcChatView extends LitElement {
   // means new actions can be added by editing chat-view alone.
   private onComposerSlashAction = async (e: CustomEvent<{ command: string; args: string[] }>) => {
     const { command, args } = e.detail;
+    const host = this.llmConfigHost;
+    if (!host || !this.owns()) return;
+    const request = ++this.commandRequest;
+    const active = this.conversationGuard();
+    const current = () =>
+      active() && request === this.commandRequest && host === this.llmConfigHost;
+    this.sendRequest++;
+    this.pendingSend = null;
+    this.confirmedRouteKey = null;
     try {
       if (command === "model") {
         const modelId = args[0] ?? "";
@@ -1052,11 +1039,13 @@ export class GcChatView extends LitElement {
         // `/profile` already validates (line below) via listProfiles;
         // `/model` needs to check catalog + local + routing context.
         const availability = await this.checkModelAvailability(modelId);
+        if (!current()) return;
         if (!availability.ok) {
           toast(this, availability.reason, "warn");
           return;
         }
-        await this.llmConfigHost.updateConfig({ key: "LLM_MODEL", value: modelId });
+        await host.updateConfig({ key: "LLM_MODEL", value: modelId });
+        if (!current()) return;
         toast(this, `model set to ${modelId}`, "success");
       } else if (command === "profile") {
         const name = args[0] ?? "";
@@ -1064,13 +1053,15 @@ export class GcChatView extends LitElement {
           toast(this, "usage: /profile <name>", "warn");
           return;
         }
-        const resp = await this.llmConfigHost.listProfiles({});
+        const resp = await host.listProfiles({});
+        if (!current()) return;
         const match = resp.profiles?.find((p) => p.name === name);
         if (!match) {
           toast(this, `no profile named "${name}" — check spelling`, "warn");
           return;
         }
-        await this.llmConfigHost.activateProfile({ id: match.id });
+        await host.activateProfile({ id: match.id });
+        if (!current()) return;
         toast(this, `profile "${name}" activated`, "success");
       } else {
         toast(this, `unknown slash command: /${command}`, "warn");
@@ -1079,7 +1070,7 @@ export class GcChatView extends LitElement {
       // composer reflects the change the user just made.
       void this.loadActiveModel();
     } catch (err) {
-      toast(this, err instanceof Error ? err.message : String(err), "error");
+      if (current()) toast(this, err instanceof Error ? err.message : String(err), "error");
     }
   };
 
@@ -1093,6 +1084,7 @@ export class GcChatView extends LitElement {
     modelId: string,
   ): Promise<{ ok: true } | { ok: false; reason: string }> {
     try {
+      if (!this.llmConfigHost) return { ok: false, reason: "No configuration host" };
       const [catResp, localResp, profilesResp, configResp] = await Promise.all([
         this.llmConfigHost.getProviderCatalog({}).catch(() => null),
         this.llmConfigHost.discoverLocalEndpoints({}).catch(() => null),
@@ -1152,12 +1144,12 @@ export class GcChatView extends LitElement {
   private onMessageEdit = (
     e: CustomEvent<{ text: string; replaceFromMessageId: string; sliceAt: number }>,
   ) => {
-    // Drop the edited turn and everything after it locally; the server
-    // will truncate matching rows when we send.
     const target = this.turns[e.detail.sliceAt];
-    const attachments = target?.attachments ?? [];
-    this.turns = this.turns.slice(0, e.detail.sliceAt);
+    if (!target || target.id !== e.detail.replaceFromMessageId || target.role !== MessageRole.USER)
+      return;
+    const attachments = target.attachments ?? [];
     void this.send({
+      sliceAt: e.detail.sliceAt,
       text: e.detail.text,
       attachments,
       replaceFromMessageId: e.detail.replaceFromMessageId,

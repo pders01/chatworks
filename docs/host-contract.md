@@ -171,6 +171,13 @@ Consumed by settings, connection wizard, composer model/profile completion and
 chat view model/route availability checks. The host decides where configuration
 lives and which discovery/network operations are authorized.
 
+When you confirm a remote send, the view rechecks the route and estimated
+cost. A changed destination requires another submission. Editing the
+submitted draft or replacing the configuration host invalidates pending
+approval. Cancelling a retry, edit or regeneration leaves the transcript
+and any unrelated draft intact. These checks guide the user; the host
+must enforce routing and cost policy when it accepts the request.
+
 For a single profile, import `@jpahd/chatworks/connection-wizard` and
 mount `cw-connection-wizard`. Provide `catalog`, `localEndpoints` and an
 optional existing `profile` as properties. On `gc-profile-save`, the host

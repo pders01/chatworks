@@ -228,7 +228,8 @@ export class CwChatTurn extends LitElement {
     .body.md pre {
       margin: 0.8em 0;
       padding: 0.9rem 1.1rem;
-      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
     .body.md pre code {
       padding: 0;
@@ -261,12 +262,18 @@ export class CwChatTurn extends LitElement {
       text-align: left;
     }
     .md .code-block {
-      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      margin-block: 0.8em;
+    }
+    .md .code-block > pre {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      margin: 0;
     }
     .md .copy-code {
-      position: absolute;
-      top: var(--space-2, 0.5rem);
-      right: var(--space-2, 0.5rem);
+      margin-inline-start: auto;
       padding: 2px 8px;
       cursor: pointer;
     }

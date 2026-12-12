@@ -90,11 +90,7 @@ marked.use({
     code(token) {
       const t = token as CodeToken;
       const inner = t.highlightedHtml ?? `<pre><code>${escapeHtml(t.text)}</code></pre>`;
-      // Wrap in a positioned container with a floating copy button.
-      // The button itself does no work — chat-view listens for clicks
-      // on `.copy-code` via event delegation on the message container
-      // and copies the adjacent <pre>'s textContent. Keeps the
-      // markdown pipeline decoupled from Lit / app state.
+      // cw-chat-turn handles clicks on .copy-code and copies the adjacent pre's text.
       return (
         `<div class="code-block">` +
         inner +

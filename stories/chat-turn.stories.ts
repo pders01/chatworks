@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import { expect } from "storybook/test";
 import { CwChatTurn } from "@jpahd/chatworks/chat-turn";
+import { renderMarkdown } from "@jpahd/chatworks/markdown";
 import { MessageRole, type Turn } from "@jpahd/chatworks/chat-types";
 
 void CwChatTurn;
@@ -79,6 +80,30 @@ export const Assistant: Story = {
     const root = message.shadowRoot!;
     expect(root.querySelector('[part="turn-model"]')).toHaveTextContent("claude-sonnet-4");
     expect(root.querySelector('[part="token-info"]')).toHaveTextContent(/^1,284 in · 412 out$/);
+  },
+};
+
+export const NarrowCodeBlock: Story = {
+  args: {
+    turn: {
+      id: "code",
+      role: MessageRole.ASSISTANT,
+      content: "~~~text\n[[diff path=docs/community-garden/planting-schedule.md]]\n~~~",
+    },
+  },
+  render: ({ turn }) =>
+    html`<cw-chat-turn style="max-inline-size: 16rem" .turn=${turn}></cw-chat-turn>`,
+  play: async ({ canvasElement, args: { turn } }) => {
+    const message = canvasElement.querySelector("cw-chat-turn")!;
+    message.turn = { ...turn, html: await renderMarkdown(turn.content) };
+    await message.updateComplete;
+    const root = message.shadowRoot!;
+    const pre = root.querySelector("pre")!;
+    expect(pre.scrollWidth).toBeLessThanOrEqual(pre.clientWidth);
+    const code = pre.getBoundingClientRect();
+    const copy = root.querySelector(".copy-code")!.getBoundingClientRect();
+    expect(copy.top >= code.bottom || copy.left >= code.right).toBe(true);
+    expect(copy.right).toBeLessThanOrEqual(message.getBoundingClientRect().right);
   },
 };
 

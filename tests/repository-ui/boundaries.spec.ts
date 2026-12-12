@@ -5,6 +5,46 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => (window as any).fixtureReady);
 });
 
+test("host selection reveals the full tab without moving focus or scrolling ancestors", async ({
+  page,
+}) => {
+  for (const dir of ["ltr", "rtl"]) {
+    const result = await page.evaluate(async (dir) => {
+      const tabs = (window as any).fixture.tabs;
+      const opener = document.createElement("button");
+      const parent = document.createElement("div");
+      parent.style.cssText = "width:240px;height:80px;overflow:auto";
+      tabs.style.marginTop = "200px";
+      tabs.dir = dir;
+      parent.append(tabs);
+      document.body.append(opener, parent);
+      opener.focus({ preventScroll: true });
+      const events: string[] = [];
+      tabs.addEventListener("cw:file-tabs-change", () => events.push("change"));
+      const visible = () => {
+        const strip = tabs.shadowRoot.querySelector('[part="tablist"]').getBoundingClientRect();
+        const cell = tabs.shadowRoot.querySelector('[part~="active"]').getBoundingClientRect();
+        return cell.left >= strip.left - 1 && cell.right <= strip.right + 1;
+      };
+      const added = { id: "extra", label: "extra.ts", description: "src/extra.ts" };
+      tabs.tabs = [...tabs.tabs.filter((t: { id: string }) => t.id !== added.id), added];
+      tabs.activeId = added.id;
+      await tabs.updateComplete;
+      const last = visible();
+      tabs.activeId = tabs.tabs[0].id;
+      await tabs.updateComplete;
+      return {
+        last,
+        first: visible(),
+        scroll: parent.scrollTop,
+        focused: document.activeElement === opener,
+        events,
+      };
+    }, dir);
+    expect(result, dir).toEqual({ last: true, first: true, scroll: 0, focused: true, events: [] });
+  }
+});
+
 test("tablist owns only selections while file actions remain separately accessible", async ({
   page,
 }) => {

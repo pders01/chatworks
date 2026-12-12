@@ -85,7 +85,8 @@ Set `tabs: FileTab[]` with unique stable IDs for the complete file identity,
 labels and descriptions; set `activeId` for selection. Interaction
 updates navigation properties and emits `cw:file-tabs-change` with
 `{ action: "select" | "close" | "reorder", id, tabs, activeId }`. External property
-assignments do not emit synthetic interactions. Invalid active IDs normalize to
+assignments do not emit synthetic interactions. Changing `activeId` reveals
+the selected tab in the strip without moving focus. Invalid active IDs normalize to
 the first tab; closing the active tab selects its next neighbor or previous last.
 
 The default slot is **one host-owned panel**, not a panel remounted per tab or

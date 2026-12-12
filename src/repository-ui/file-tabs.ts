@@ -5,7 +5,7 @@
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { FileTabDragController, reorderFileTabs } from "./file-tab-drag-controller.js";
-import { fileTabDomId, type FileTab } from "./file-tab-dom.js";
+import { fileTabDomId, revealFileTab, type FileTab } from "./file-tab-dom.js";
 export type { FileTab } from "./file-tab-dom.js";
 import { fileTabsStyles, renderFileTabs } from "./file-tabs-template.js";
 import { emit } from "./contracts.js";
@@ -40,6 +40,12 @@ export class CwFileTabs extends LitElement {
 
   protected override willUpdate(_changed: PropertyValues): void {
     if (!this.tabs.some((tab) => tab.id === this.activeId)) this.activeId = this.tabs[0]?.id ?? "";
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    if (changed.has("activeId") && this.isConnected && this.tabs.length) {
+      revealFileTab(this.renderRoot, this.activeId);
+    }
   }
 
   private select = (id: string): void => {

@@ -32,6 +32,8 @@ application through the `actions` slot.
 
 - To display a conversation, pass an array of turns to
   [`/message-list`](/api/message-list/overview/). You still own the array.
+  [Choose transcript controls](/conversations/#display-a-transcript)
+  or combine the list with a draft for each session.
 - To build your own message layout, use [`/attachment`](/api/attachment/overview/),
   [`/thinking-disclosure`](/api/thinking-disclosure/overview/) or
   [`/tool-event`](/api/tool-event/overview/) separately.

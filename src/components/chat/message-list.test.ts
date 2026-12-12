@@ -39,13 +39,14 @@ describe("cw-message-list chat-turn compatibility", () => {
     [...(turns?.[0]?.querySelectorAll<HTMLButtonElement>("button") ?? [])]
       .find((button) => button.textContent?.trim() === "edit")
       ?.click();
-    expect((messages as unknown as { editingTurnId: string }).editingTurnId).toBe("user-1");
     await messages.updateComplete;
 
     const userTurn = messages.shadowRoot?.querySelector<HTMLElement>("cw-chat-turn");
     const editor = userTurn?.querySelector<HTMLTextAreaElement>("textarea");
     expect(editor?.value).toBe("Review the boundary.");
     expect(editor?.getAttribute("part")).toBe("edit-input");
+    expect(messages.shadowRoot?.activeElement).toBe(editor);
+    expect(editor?.getAttribute("aria-label")).toBe("Edit message");
   });
 
   test("preserves the historical edit-turn event payload", async () => {
@@ -75,6 +76,54 @@ describe("cw-message-list chat-turn compatibility", () => {
       replaceFromMessageId: "user-1",
       sliceAt: 0,
     });
+  });
+
+  test("only enabled actions can dispatch, including before a pending render", async () => {
+    const list = new GcMessageList();
+    list.turns = [completedPair[0], { ...completedPair[1], error: "failed" }];
+    document.body.append(list);
+    await list.updateComplete;
+    const root = list.shadowRoot!;
+    const calls: Event[] = [];
+    for (const action of ["gc:regenerate", "gc:retry"])
+      list.addEventListener(action, (e) => calls.push(e));
+    const retry = root.querySelector<HTMLButtonElement>('[aria-label="Retry"]')!;
+    const regenerate = root.querySelector<HTMLButtonElement>('[aria-label="Regenerate response"]')!;
+    list.actions = ["copy"];
+    retry.click();
+    regenerate.click();
+    await list.updateComplete;
+    expect(root.querySelectorAll("button")).toHaveLength(2);
+    list.actions = [];
+    await list.updateComplete;
+    expect(root.querySelectorAll("button")).toHaveLength(0);
+    list.actions = undefined;
+    await list.updateComplete;
+    const stale = root.querySelector<HTMLButtonElement>('[aria-label="Retry"]')!;
+    list.turns = completedPair;
+    stale.click();
+    expect(calls).toHaveLength(0);
+  });
+
+  test("a replacement pair with reused IDs cannot receive the previous edit", async () => {
+    const list = new GcMessageList();
+    list.turns = completedPair;
+    document.body.append(list);
+    await list.updateComplete;
+    const root = list.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('[aria-label="Edit message and resend"]')!.click();
+    await list.updateComplete;
+    const input = root.querySelector("textarea")!;
+    input.value = "Old draft";
+    let edits = 0;
+    list.addEventListener("gc:edit-turn", () => edits++);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true }));
+    expect(edits).toBe(0);
+    list.turns = completedPair.map((t) => ({ ...t }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await list.updateComplete;
+    expect(edits).toBe(0);
+    expect(root.querySelector("textarea")).toBeNull();
   });
 
   test("preserves retry and regeneration events", async () => {

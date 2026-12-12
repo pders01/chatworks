@@ -65,3 +65,91 @@ missing methods from context. Use `null` to disable both writes or leave it
 Omit `actions` for all available controls. The **new** and **delete** actions
 only emit `gc:new-chat` and `gc:delete-session`; the parent decides what to
 create or delete. Deletion requires two clicks within three seconds.
+
+## Display a transcript
+
+Use [`cw-message-list`](/api/message-list/overview/) on its own for a saved
+conversation. Use stable, unique turn IDs and replace the array when content
+changes. This example only offers **copy**.
+
+<div class="dark:sl-hidden">
+
+![Two message turns about planting tomatoes, with copy buttons but no edit or regenerate actions.](../../assets/screenshots/transcript-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![Two message turns about planting tomatoes, with copy buttons but no edit or regenerate actions.](../../assets/screenshots/transcript-dark.png)
+
+</div>
+
+```ts
+import "@jpahd/chatworks/message-list";
+import { MessageRole, type Turn } from "@jpahd/chatworks/chat-types";
+
+const list = document.createElement("cw-message-list");
+list.actions = ["copy"];
+list.turns = [
+  { id: "question", role: MessageRole.USER, content: "When should we plant the tomatoes?" },
+  { id: "answer", role: MessageRole.ASSISTANT, content: "Wait until the last frost has passed." },
+];
+list.addEventListener("gc:update-turns", ({ detail }) => {
+  list.turns = detail.updater(list.turns);
+});
+document.body.append(list);
+```
+
+The updater handles thinking and tool disclosures without mutating your
+array. Set `actions = []` to omit the built-in turn buttons. Omit the
+property for the standard controls, or name just the ones you support:
+
+- `"edit"` requests a replacement via `gc:edit-turn`. Its detail contains
+  `text`, `replaceFromMessageId` and the user turn's array index, `sliceAt`.
+- `"regenerate"` emits `gc:regenerate` for the latest completed pair.
+  Edit and regenerate require a user turn followed by an assistant reply
+  with persisted IDs (not prefixed with `local-`).
+- `"retry"` emits `gc:retry` for a failed final reply, including a failed
+  local attempt. Set `sending` during a request to suppress resend actions.
+
+These are requests to the parent. The list never sends a message itself.
+
+## Keep a draft for each session
+
+Combine the sidebar and transcript examples above with a
+[plain message input](/compose/). This small local example accepts messages
+in memory. Switching sessions restores the draft for the selected ID.
+
+```ts
+import "@jpahd/chatworks/message-input";
+
+const input = document.createElement("cw-message-input");
+const histories = new Map<string, Turn[]>([["beds", list.turns]]);
+const drafts = new Map<string, string>();
+sidebar.sessions = sidebar.sessions.map(row => ({
+  ...row, messageCount: histories.get(row.id)?.length ?? 0,
+}));
+sidebar.selected = "beds";
+sidebar.addEventListener("gc:select-session", ({ detail }) => {
+  const id = detail.sessionId;
+  list.turns = histories.get(id) ?? [];
+  input.value = drafts.get(id) ?? "";
+});
+input.addEventListener("input", () => drafts.set(sidebar.selected, input.value));
+input.addEventListener("cw:message-submit", ({ detail }) => {
+  list.turns = [...list.turns, {
+    id: crypto.randomUUID(), role: MessageRole.USER, content: detail.text,
+  }];
+  histories.set(sidebar.selected, list.turns);
+  sidebar.sessions = sidebar.sessions.map(row =>
+    row.id === sidebar.selected ? { ...row, messageCount: list.turns.length } : row
+  );
+  drafts.delete(sidebar.selected);
+  input.value = "";
+});
+document.body.append(input);
+```
+
+For asynchronous persistence, capture the session ID and submitted draft
+before awaiting the write. Only clear the field if it still shows that draft.
+Use separate maps for different accounts or repositories if IDs can repeat.

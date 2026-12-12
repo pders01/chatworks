@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
+import { expect, userEvent } from "storybook/test";
 import { GcMessageList } from "@jpahd/chatworks/message-list";
 import { MessageRole, type Turn } from "@jpahd/chatworks/chat-types";
 
@@ -81,6 +82,61 @@ export default meta;
 type Story = StoryObj<{ turns: Turn[]; sending: boolean }>;
 
 export const Completed: Story = {};
+
+export const Archive: Story = {
+  render: () => html`<main class="story-frame constrained centered">
+    <div class="story-panel" style="max-width:38rem">
+      <cw-message-list
+        .turns=${[
+          { id: "question", role: MessageRole.USER, content: "When should we plant the tomatoes?" },
+          {
+            id: "answer",
+            role: MessageRole.ASSISTANT,
+            content: "Wait until the last frost has passed.",
+          },
+        ]}
+        .actions=${["copy"]}
+      ></cw-message-list>
+    </div>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector("cw-message-list")!;
+    await list.updateComplete;
+    const actions = [...list.shadowRoot!.querySelectorAll("button")].map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(actions).toEqual(["copy", "copy"]);
+  },
+};
+
+export const EditMessage: Story = {
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector("cw-message-list")!;
+    await list.updateComplete;
+    const root = list.shadowRoot!;
+    const edits: string[] = [];
+    list.addEventListener("gc:edit-turn", (e) => edits.push(e.detail.text));
+    await userEvent.click(
+      root.querySelector<HTMLButtonElement>('[aria-label="Edit message and resend"]')!,
+    );
+    const input = root.querySelector("textarea")!;
+    expect(root.activeElement).toBe(input);
+    input.value = "Revised draft";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229 }));
+    expect(edits).toHaveLength(0);
+    await userEvent.keyboard("{Escape}");
+    await list.updateComplete;
+    expect(root.activeElement).toBe(root.querySelector('[aria-label="Edit message and resend"]'));
+    await userEvent.click(
+      root.querySelector<HTMLButtonElement>('[aria-label="Edit message and resend"]')!,
+    );
+    await list.updateComplete;
+    expect(root.querySelector("textarea")!.value).toBe(completedTurns[0].content);
+    expect(list.clientWidth).toBeLessThanOrEqual(list.parentElement!.clientWidth);
+    const pane = root.querySelector(".messages")!;
+    expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth);
+  },
+};
 
 export const Streaming: Story = {
   args: {

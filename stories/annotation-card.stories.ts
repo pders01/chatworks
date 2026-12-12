@@ -7,6 +7,9 @@ import { sampleNotes } from "../examples/source-annotations/memory-client.js";
 function staleNote() {
   const item = sampleNotes()[2];
   item.annotation.target.commit = "b".repeat(40);
+  // A stale projection can carry obsolete coordinates from an earlier match.
+  item.placement.startLine = 88;
+  item.placement.endLine = 89;
   return item;
 }
 
@@ -19,7 +22,16 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Stale: Story = {};
+export const Stale: Story = {
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector("cw-annotation-card")!;
+    await card.updateComplete;
+    const root = card.shadowRoot!;
+    expect(root.querySelector('[part="placement"]')!.textContent).toContain("Stale anchor");
+    expect(root.querySelector('[part="placement"]')!.textContent).not.toContain("Current ");
+    expect(root.querySelector('[part="provenance"]')!.textContent).toContain("lines 3–3");
+  },
+};
 export const InspectOriginal: Story = {
   render: () => html`<div class="story-panel">
     <cw-annotation-card .item=${sampleNotes()[1]}>

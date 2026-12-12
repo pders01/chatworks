@@ -70,8 +70,10 @@ the display fields in `AnnotationCardItem`. The card uses the same
 type-only contracts peer. It does not read notes, resolve anchors or
 offer mutation controls. Put your own controls in the `actions` slot.
 
-The original target stays separate from the optional `placement`. No
-placement means no claim about the current file. Replacing `item` closes
+The original target stays separate from the optional `placement`. Only
+`unchanged` and `moved` placements with a path and valid range show current
+line numbers. A stale, unplaced or missing projection never substitutes the
+original lines for a current location. Replacing `item` closes
 the original-text disclosure. Omit `target.quote` to exclude source text;
 a collapsed disclosure is not a privacy boundary. Only pass attribution,
 paths and content authorized for display. Omit `item` to clear the card.

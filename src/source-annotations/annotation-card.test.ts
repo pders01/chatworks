@@ -37,6 +37,38 @@ test("distinguishes placement from the recorded target and renders both as liter
     "Original aaaaaaaaaaaa · lines 5–5",
   );
 });
+test("a failed placement cannot turn leftover coordinates into a current range", async () => {
+  const card = new CwAnnotationCard();
+  document.body.append(card);
+  for (const status of ["stale", "unplaced"] as const) {
+    card.item = {
+      ...item,
+      placement: { ...item.placement!, status, reason: "Check the original." },
+    };
+    await card.updateComplete;
+    const root = card.shadowRoot!;
+    expect(root.querySelector(".placement")!.textContent).not.toContain("Current ");
+    expect(root.querySelector(".placement")!.textContent).toContain("Check the original.");
+    expect(root.querySelector(".provenance")!.textContent).toContain("lines 5–5");
+  }
+});
+
+test("a matching status needs a path and an ordered, positive integer range", async () => {
+  const card = new CwAnnotationCard();
+  document.body.append(card);
+  for (const invalid of [
+    { path: "" },
+    { startLine: 0 },
+    { endLine: 7 },
+    { endLine: 8.5 },
+    { endLine: undefined },
+  ]) {
+    card.item = { ...item, placement: { ...item.placement!, ...invalid } };
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector(".placement")!.textContent).not.toContain("Current ");
+  }
+});
+
 test("a replacement collapses the quote and an omitted projection is never inferred", async () => {
   const card = new CwAnnotationCard();
   document.body.append(card);

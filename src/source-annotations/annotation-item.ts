@@ -96,12 +96,20 @@ function placementLabel(status: AnnotationPlacement["status"]): string {
 }
 
 function placementCoordinates(placement: AnnotationPlacement): TemplateResult | typeof nothing {
-  if (!placement.path || placement.startLine === undefined || placement.endLine === undefined) {
+  const { status, path, startLine, endLine } = placement;
+  if (
+    (status !== "unchanged" && status !== "moved") ||
+    !path ||
+    startLine === undefined ||
+    endLine === undefined ||
+    !Number.isSafeInteger(startLine) ||
+    !Number.isSafeInteger(endLine) ||
+    startLine < 1 ||
+    endLine < startLine
+  ) {
     return nothing;
   }
-  return html`<span
-    >Current ${placement.path} · lines ${placement.startLine}–${placement.endLine}</span
-  >`;
+  return html`<span>Current ${path} · lines ${startLine}–${endLine}</span>`;
 }
 
 export function formatDate(value: string): string {

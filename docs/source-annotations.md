@@ -78,6 +78,19 @@ the original-text disclosure. Omit `target.quote` to exclude source text;
 a collapsed disclosure is not a privacy boundary. Only pass attribution,
 paths and content authorized for display. Omit `item` to clear the card.
 
+### Show source details beside your own note
+
+Import `@jpahd/chatworks/annotation-provenance` for `cw-annotation-provenance`
+alone. Assign a resolved note to `item` or supply an `AnnotationProvenanceItem`
+with just `annotation.target`, `annotation.revision`, `annotation.createdAt`
+and an optional `placement`. The element does not render the author, category,
+state or body. It does not register the card or panel.
+
+Use your own markup for the note and, if needed, a native `details` element
+around the source information. Replacing `item` closes the original quotation,
+not your outer disclosure. Clear `item` to remove the source details.
+The same placement rules and disclosure precautions as the card apply.
+
 ## Properties
 
 Set object inputs as JavaScript properties, not serialized attributes.

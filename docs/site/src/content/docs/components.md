@@ -321,6 +321,59 @@ when the viewer shouldn't receive the source text. The card treats notes as
 plain text and has no built-in edits. To let the user act on a note, put a
 button in the `actions` slot and handle the click in your application.
 
+### Keep the note in your own layout
+
+If the page already shows the author and note, use
+[`cw-annotation-provenance`](/api/annotation-provenance/overview/) instead
+of repeating the entire card. Here the page owns the Source disclosure.
+The component compares the recorded target with the supplied placement.
+
+<div class="dark:sl-hidden">
+
+![A margin note with Source expanded, showing a moved anchor, its original location, and a collapsed quotation.](../../assets/screenshots/annotation-provenance-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![A margin note with Source expanded, showing a moved anchor, its original location, and a collapsed quotation.](../../assets/screenshots/annotation-provenance-dark.png)
+
+</div>
+
+```ts
+import "@jpahd/chatworks/annotation-provenance";
+
+const source = document.createElement("cw-annotation-provenance");
+source.item = {
+  annotation: {
+    createdAt: "2026-04-18T12:00:00Z",
+    revision: 1,
+    target: {
+      commit: "a".repeat(40),
+      path: "garden.md",
+      startLine: 5, endLine: 5,
+      whitespace: "exact",
+    },
+  },
+  placement: {
+    status: "moved", ref: "b".repeat(40),
+    path: "garden.md", startLine: 8, endLine: 8,
+  },
+};
+
+const note = document.createElement("p");
+note.textContent = "Should the rota include weekends?";
+const details = document.createElement("details");
+const summary = document.createElement("summary");
+summary.textContent = "Source";
+details.append(summary, source);
+document.body.append(note, details);
+```
+
+You can also assign a resolved annotation directly. Omit `target.quote`
+when the source text shouldn't be sent to the browser. Closing the
+disclosure only hides the text from view.
+
 ## Add controls or switch views
 
 [`/combobox`](/api/combobox/overview/) accepts free text alongside suggestions.

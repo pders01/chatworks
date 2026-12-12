@@ -100,6 +100,7 @@ try {
     "connection-wizard",
     "commit-list",
     "annotation-card",
+    "annotation-provenance",
   ]) {
     const example = examples.find((code) => code.includes(`"@jpahd/chatworks/${entry}"`));
     assert(example, `Missing ${entry} example`);
@@ -211,13 +212,16 @@ assert.equal(customElements.get('cw-connection-wizard'), wizard.GcConnectionWiza
 assert.deepEqual(registrations.slice(4).sort(), ['cw-combobox', 'cw-connection-wizard']);
 await import('@jpahd/chatworks');
 assert(customElements.get('cw-toast'));
-for (const tag of ['cw-annotation-card','cw-commit-list','source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {
+for (const tag of ['cw-annotation-card','cw-annotation-provenance','cw-commit-list','source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {
   assert.equal(customElements.get(tag), undefined, tag);
 }
 registrations.length=0;
 const {CwCommitList}=await import('@jpahd/chatworks/commit-list');
 assert.equal(customElements.get('cw-commit-list'),CwCommitList);
 assert.deepEqual(registrations.splice(0),['cw-commit-list']);
+const {CwAnnotationProvenance}=await import('@jpahd/chatworks/annotation-provenance');
+assert.equal(customElements.get('cw-annotation-provenance'),CwAnnotationProvenance);
+assert.deepEqual(registrations.splice(0),['cw-annotation-provenance']);
 const {CwAnnotationCard}=await import('@jpahd/chatworks/annotation-card');
 assert.equal(customElements.get('cw-annotation-card'),CwAnnotationCard);
 assert.deepEqual(registrations.splice(0),['cw-annotation-card']);
@@ -348,18 +352,17 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
       !id.includes("/node_modules/@jpahd/commits-core/"),
       "Standalone list imported reader state",
     );
-  const card = await browserModules("docs-example-annotation-card.ts");
-  assert.deepEqual(
-    [...card].filter((id) => id.startsWith(library + sep)).sort(),
-    ["source-annotations/annotation-card", "source-annotations/annotation-item", "styles"].map(
-      (id) => join(library, "dist", id + ".js"),
-    ),
-  );
-  for (const id of card)
-    assert(
-      !id.includes("/node_modules/@jpahd/source-annotations/"),
-      "Annotation card needs types only",
+  for (const entry of ["annotation-card", "annotation-provenance"]) {
+    const modules = await browserModules(`docs-example-${entry}.ts`);
+    assert.deepEqual(
+      [...modules].filter((id) => id.startsWith(library + sep)).sort(),
+      [`source-annotations/${entry}`, "source-annotations/annotation-item", "styles"]
+        .map((id) => join(library, "dist", id + ".js"))
+        .sort(),
     );
+    for (const id of modules)
+      assert(!id.includes("/node_modules/@jpahd/source-annotations/"), `${entry} needs types only`);
+  }
   // A prior import in the registration smoke test can mask a dependency.
   // Inspect each browser graph independently, before tree shaking.
   const surfaces = ["file-tabs", "file-picker", "repository-tree", "source-preview"];

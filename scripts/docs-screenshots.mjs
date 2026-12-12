@@ -51,6 +51,12 @@ const shots = [
   ],
   ["annotation-card", reading + "annotation-card--stale", "cw-annotation-card", ".placement.stale"],
   [
+    "annotation-provenance",
+    reading + "annotation-provenance--margin-note",
+    "article.story-panel",
+    "cw-annotation-provenance .placement.moved",
+  ],
+  [
     "source-annotations",
     reading + "source-annotations--loaded",
     "source-annotation-panel",

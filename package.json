@@ -36,6 +36,10 @@
       "types": "./dist/source-annotations/annotation-card.d.ts",
       "import": "./dist/source-annotations/annotation-card.js"
     },
+    "./annotation-provenance": {
+      "types": "./dist/source-annotations/annotation-provenance.d.ts",
+      "import": "./dist/source-annotations/annotation-provenance.js"
+    },
     "./source-annotations": {
       "types": "./dist/source-annotations/index.d.ts",
       "import": "./dist/source-annotations/index.js"

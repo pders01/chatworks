@@ -121,6 +121,7 @@ Common groups include:
   such as `selected`, `pinned`, `confirming`, `active`, and `danger`;
 - commit list: `list`, `commit`, `graph`, `message`, and `byline`;
 - annotation card: `item`, `header`, `placement`, `body`, `provenance`, and `original`;
+- annotation provenance: `placement`, `provenance`, and `original`;
 - diffs: `viewport`, `diff`, `file`, `hunk`, `line`, `addition`, `deletion`,
   `gutter`, `marker`, `code`, `word-add`, and `word-del`;
 - overlays and feedback: `backdrop`, `palette`, `command`, `toast`, `info`,

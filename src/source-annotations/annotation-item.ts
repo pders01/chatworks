@@ -24,6 +24,14 @@ export interface AnnotationCardItem {
   placement?: AnnotationPlacement;
 }
 
+/** Original source, revision and optional current placement, without note text or attribution.
+ * A resolved annotation can be assigned directly. Omit the quote to exclude the selected source. */
+export interface AnnotationProvenanceItem {
+  annotation: Pick<AnnotationCardItem["annotation"], "target" | "revision" | "createdAt">;
+  /** A missing projection makes no claim about the current location. */
+  placement?: AnnotationPlacement;
+}
+
 export function annotationBody(body: string) {
   return html`<p class="body" part="body">${body}</p>`;
 }
@@ -47,30 +55,40 @@ export function annotationItem(
     part="item"
     data-annotation-id=${annotation.id}
   >
-    <div class="item-head" part="header">
-      <span class="category">${annotation.category}</span>
-      <span class="state-label">${annotation.state}</span>
-      <span class="author"
-        >${annotation.author.name} ·
-        ${annotation.author.kind}${annotation.author.model
-          ? ` · ${annotation.author.model}`
-          : ""}${annotation.author.sessionId ? ` · ${annotation.author.sessionId}` : ""}</span
-      >
-    </div>
+    ${annotationHeader(annotation)} ${annotationPlacement(placement)} ${body}
+    ${annotationProvenance(annotation)} ${actions}
+  </article>`;
+}
 
-    ${placement
-      ? html`<div class="placement ${placement.status}" part="placement">
-          <strong>${placementLabel(placement.status)}</strong>
-          ${placementCoordinates(placement)}
-          <span>Viewed at ${placement.ref.slice(0, 12)}</span>
-          <span
-            >${placement.reason ||
-            "Anchor status is positional only; it does not validate meaning."}</span
-          >
-        </div>`
-      : html`<div class="placement" part="placement">No placement supplied.</div>`}
-    ${body}
-    <div class="provenance" part="provenance">
+function annotationHeader(annotation: AnnotationCardItem["annotation"]) {
+  return html`<div class="item-head" part="header">
+    <span class="category">${annotation.category}</span>
+    <span class="state-label">${annotation.state}</span>
+    <span class="author"
+      >${annotation.author.name} ·
+      ${annotation.author.kind}${annotation.author.model
+        ? ` · ${annotation.author.model}`
+        : ""}${annotation.author.sessionId ? ` · ${annotation.author.sessionId}` : ""}</span
+    >
+  </div>`;
+}
+
+export function annotationPlacement(placement?: AnnotationPlacement) {
+  return placement
+    ? html`<div class="placement ${placement.status}" part="placement">
+        <strong>${placementLabel(placement.status)}</strong>
+        ${placementCoordinates(placement)}
+        <span>Viewed at ${placement.ref.slice(0, 12)}</span>
+        <span
+          >${placement.reason ||
+          "Anchor status is positional only; it does not validate meaning."}</span
+        >
+      </div>`
+    : html`<div class="placement" part="placement">No placement supplied.</div>`;
+}
+
+export function annotationProvenance(annotation: AnnotationProvenanceItem["annotation"]) {
+  return html`<div class="provenance" part="provenance">
       <span
         >${`Original ${annotation.target.commit.slice(0, 12)} · lines ${annotation.target.startLine}–${annotation.target.endLine}`}</span
       >
@@ -78,8 +96,7 @@ export function annotationItem(
       <span>revision ${annotation.revision} · ${formatDate(annotation.createdAt)}</span>
     </div>
 
-    ${originalQuote(annotation.target.quote)} ${actions}
-  </article>`;
+    ${originalQuote(annotation.target.quote)}`;
 }
 
 function placementLabel(status: AnnotationPlacement["status"]): string {

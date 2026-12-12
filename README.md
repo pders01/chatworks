@@ -90,6 +90,8 @@ Import each feature explicitly. None is included in the default barrel:
   register none. No Repokit runtime is needed.
 - [`/annotation-card`](docs/source-annotations.md) displays one supplied note
   and its optional placement. No annotation client is required.
+- [`/annotation-provenance`](docs/source-annotations.md) shows just the original
+  target, current placement and optional quote beside your own note markup.
 - [`/source-annotations`](docs/source-annotations.md) references
   `@jpahd/source-annotations/contracts` for types, not its Node service.
   Supply just `list` to browse notes; creation, updates and deletion are optional.

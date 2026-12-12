@@ -1,3 +1,8 @@
+/**
+ * Build streaming responses for a `ChatHost` implementation without constructing Protobuf messages.
+ *
+ * @module chunk
+ */
 // Constructor helpers for MessageChunk. Hand-building the nested
 // `{ kind: { case, value } }` discriminated-union shape that bufbuild
 // codegen produces is awkward in from-scratch ChatHost implementations.

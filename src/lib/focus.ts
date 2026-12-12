@@ -1,3 +1,8 @@
+/**
+ * Read and update the preferred layout mode. These helpers do not move keyboard focus.
+ *
+ * @module focus
+ */
 // Shared focus-mode state for chat-view and repo-browser.
 //
 // Three stages, cycled by the focus toggle button (or Cmd+.):

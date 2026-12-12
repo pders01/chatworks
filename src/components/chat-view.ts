@@ -1,3 +1,8 @@
+/**
+ * Use `cw-chat-view` for a conversation with sessions and streaming replies. Provide chat and configuration hosts through Lit context.
+ *
+ * @module chat-view
+ */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";

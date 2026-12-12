@@ -21,6 +21,7 @@ export interface SourcePreviewState {
 }
 
 /** UI snapshots, not editor buffers. Selection never implicitly re-reads a file. */
+/** Owns bounded preview snapshots for up to 20 surfaces. Dispose it when the host closes. */
 export class SourcePreviewController extends EventTarget {
   private readonly files = new Map<string, SourcePreviewState>();
   private readonly requests = new Map<string, AbortController>();
@@ -52,6 +53,13 @@ export class SourcePreviewController extends EventTarget {
     this.changed();
   }
 
+  /**
+   * Select a surface and load its preview, superseding an older request for the same surface.
+   * Inspect `state.status` for errors, including a response with the wrong ref or path.
+   * @param surfaceId - Stable view key, independent of the file path.
+   * @param identity - Repository, resolved revision and exact path.
+   * @param scrollTop - Initial vertical offset in pixels.
+   */
   async open(surfaceId: string, identity: FileIdentity, scrollTop = 0): Promise<void> {
     if (this.disposed || !surfaceId || !validScope(identity) || !identity.path) return;
     this.requests.get(surfaceId)?.abort();
@@ -105,6 +113,7 @@ export class SourcePreviewController extends EventTarget {
     if (!this.disposed && this.selected === surfaceId) this.changed();
   }
 
+  /** Reload only if the expected snapshot is still selected, preserving its scroll offset. */
   refresh(expected: SourcePreviewState | null = this.state): Promise<void> {
     return expected && expected === this.state
       ? this.open(expected.surfaceId, expected.file, expected.scrollTop)

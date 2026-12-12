@@ -1,3 +1,8 @@
+/**
+ * Calculate lanes for a list of commits without mounting a component or reading a repository.
+ *
+ * @module commit-graph
+ */
 // Lane-assignment algorithm for commit graph renderers. Pure function:
 // no DOM and no Lit. Consumers own SVG or other presentation.
 //

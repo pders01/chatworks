@@ -1,3 +1,8 @@
+/**
+ * Parse unified patches and prepare line or word comparisons. Rendering a patch cannot establish whether the provider returned all changes.
+ *
+ * @module diff
+ */
 // Pure unified-diff parsing and DOM transforms. Kept in lib/ so the
 // logic is testable against happy-dom without pulling in Lit or the
 // component's render pipeline.

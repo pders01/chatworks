@@ -1,3 +1,8 @@
+/**
+ * Register `cw-spinner` and `cw-loading-banner` for work in progress.
+ *
+ * @module loading-indicator
+ */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { browserStyles } from "../styles.js";

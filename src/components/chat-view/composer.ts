@@ -1,3 +1,8 @@
+/**
+ * Use `cw-composer` for the draft, attachments and slash commands. The parent handles submissions and controls the sending state.
+ *
+ * @module composer
+ */
 import { LitElement, html, css, nothing, type PropertyValues } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { customElement, property, state } from "lit/decorators.js";

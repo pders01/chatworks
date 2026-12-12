@@ -1,3 +1,8 @@
+/**
+ * Type the details of Chatworks DOM events. Import the relevant component to register its custom element.
+ *
+ * @module events
+ */
 // Central registry of custom events bubbled up through the app.
 //
 // Lit components dispatch `CustomEvent` instances with `bubbles: true`

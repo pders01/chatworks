@@ -1,3 +1,8 @@
+/**
+ * Use `cw-session-sidebar` to display sessions and request changes from the parent view.
+ *
+ * @module session-sidebar
+ */
 import { LitElement, html, css } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";

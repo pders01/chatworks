@@ -1,3 +1,8 @@
+/**
+ * Show a unified patch in `cw-diff-view`. Obtain the patch and its completeness information before rendering.
+ *
+ * @module diff-view
+ */
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";

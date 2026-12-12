@@ -1,3 +1,8 @@
+/**
+ * Describe model availability, pricing and source attribution. Cost estimates are not billing records.
+ *
+ * @module catalog
+ */
 // Shared catalog helpers. Keeps source-attribution rendering identical
 // across the settings panel, composer slash-command autocomplete, and
 // anywhere else a catalog entry is surfaced.

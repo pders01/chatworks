@@ -1,3 +1,8 @@
+/**
+ * Use `cw-combobox` for suggestions that also allow free-form input.
+ *
+ * @module combobox
+ */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { browserStyles } from "../styles.js";
@@ -13,7 +18,7 @@ export interface ComboboxOption {
 }
 
 /**
- * <cw-combobox> — an accessible combobox (autocomplete) component.
+ * `cw-combobox` offers suggestions while accepting free-form text.
  *
  * Follows the WAI-ARIA Combobox pattern:
  *   - role="combobox" on the input

@@ -1,3 +1,8 @@
+/**
+ * Render message text as sanitized HTML. Pass a diff resolver only when the application can authorize the requested reads.
+ *
+ * @module markdown
+ */
 // Markdown → HTML pipeline used by the chat view for assistant responses.
 //
 // Pipeline:
@@ -159,6 +164,12 @@ const PURIFY_CONFIG: PurifyConfig = {
 // If `resolveDiff` is provided, `[[diff …]]` markers in the source are
 // resolved in parallel before marked sees the text; each marker becomes
 // a fenced ```diff block handled by the same host-configurable code path.
+/**
+ * Render Markdown and sanitize the result. Without a resolver, diff markers stay in the text.
+ * @param source - Message content, not pre-rendered HTML.
+ * @param resolveDiff - Optional authorized read for each marker; markers can come from model output.
+ * @returns HTML suitable for a completed assistant turn.
+ */
 export async function renderMarkdown(source: string, resolveDiff?: DiffResolver): Promise<string> {
   if (!source) return "";
   const prepared = resolveDiff ? await expandDiffMarkers(source, resolveDiff) : source;

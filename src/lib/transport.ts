@@ -1,3 +1,8 @@
+/**
+ * Use the shared same-origin Connect clients directly when you need RPCs outside the component host interfaces.
+ *
+ * @module transport
+ */
 // Shared Connect client + transport. One instance per app.
 //
 // Transport uses the default `fetch` under the hood. `credentials: "include"`

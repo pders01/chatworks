@@ -1,3 +1,8 @@
+/**
+ * Display a tool invocation in `cw-tool-event`. The caller decides when to expand the details.
+ *
+ * @module tool-event
+ */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { fmtJSON, fmtToolSummary, type ToolEvent } from "../lib/chat-types.js";

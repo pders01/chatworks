@@ -1,4 +1,8 @@
-/** Transport-free repository browser primitives; no Pi runtime, routes or backend. */
+/**
+ * Register the file picker, tabs, source preview and lazy tree. Supply clients scoped to a resolved repository snapshot.
+ *
+ * @module repository-ui
+ */
 export type {
   RepositoryScope,
   FileIdentity,

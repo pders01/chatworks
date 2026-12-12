@@ -1,3 +1,8 @@
+/**
+ * Mount a registered view in `cw-workbench-view`. Set `registry` and `viewId` together.
+ *
+ * @module workbench-view
+ */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { asDisposable, type Disposable, type WorkbenchRegistry } from "../lib/workbench.js";

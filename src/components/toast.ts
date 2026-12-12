@@ -1,3 +1,8 @@
+/**
+ * Register `cw-toast` and send feedback from the element where an action originated.
+ *
+ * @module toast
+ */
 import { LitElement, html, css } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";

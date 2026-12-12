@@ -1,3 +1,8 @@
+/**
+ * Display a single attachment in `cw-attachment`. The application owns the underlying data.
+ *
+ * @module attachment
+ */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { fmtBytes, type AttachmentInfo } from "../lib/chat-types.js";

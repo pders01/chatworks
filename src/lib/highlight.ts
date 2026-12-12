@@ -1,3 +1,8 @@
+/**
+ * Render escaped code by default, or install a trusted syntax highlighter for the application.
+ *
+ * @module highlight
+ */
 export type SyntaxHighlighter = (code: string, language: string) => string | Promise<string>;
 
 let syntaxHighlighter: SyntaxHighlighter | undefined;

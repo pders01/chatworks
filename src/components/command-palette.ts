@@ -1,3 +1,8 @@
+/**
+ * Use `cw-command-palette` to search visible commands. Assign a registry and call `show()` from your own shortcut or button.
+ *
+ * @module command-palette
+ */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { WorkbenchCommand, WorkbenchRegistry } from "../lib/workbench.js";

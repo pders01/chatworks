@@ -1,7 +1,11 @@
+/**
+ * Read browser files and check attachment limits before sending. The server independently validates each request.
+ *
+ * @module attachments
+ */
 import type { ClientAttachment } from "./chat-types.js";
 
-// Client-side attachment validation mirrors the server (see
-// internal/chat/service.go). Drift is not checked — keep in sync.
+/** Types accepted by the composer. The server applies its own limits and policy. */
 export const ALLOWED_ATTACHMENT_MIMES = new Set([
   "image/png",
   "image/jpeg",
@@ -13,6 +17,7 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_ATTACHMENTS_TOTAL_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTACHMENTS_PER_MESSAGE = 8;
 
+/** Read the whole file into memory. Check file size, type and batch limits before calling. */
 export async function readFileToAttachment(file: File): Promise<ClientAttachment> {
   const buf = await file.arrayBuffer();
   const data = new Uint8Array(buf);

@@ -1,3 +1,8 @@
+/**
+ * Use `cw-settings-panel` with a configuration host to manage model and provider settings.
+ *
+ * @module settings-panel
+ */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";

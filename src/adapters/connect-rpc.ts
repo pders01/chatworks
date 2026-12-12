@@ -1,3 +1,8 @@
+/**
+ * Connect host interfaces to git-chat. This adapter does not provide a Commits provider or a private annotation client.
+ *
+ * @module adapters/connect-rpc
+ */
 // Connect-RPC adapter — the default backend for chatworks's host
 // interfaces. Builds a transport (or reuses one) and returns a
 // `{ repoHost, chatHost, llmConfigHost, authHost }` bundle that the

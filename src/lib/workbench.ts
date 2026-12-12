@@ -1,3 +1,8 @@
+/**
+ * Register commands, views and services without choosing an application layout. Use a separate registry for each independent workbench.
+ *
+ * @module workbench
+ */
 export interface Disposable {
   dispose(): void;
 }
@@ -13,6 +18,7 @@ export interface WorkbenchViewContext {
   readonly services: WorkbenchServiceCollection;
 }
 
+/** A named view. Return cleanup from `mount` to release resources when the view changes. */
 export interface WorkbenchView {
   id: string;
   title: string;
@@ -28,6 +34,7 @@ export interface WorkbenchCommandContext extends WorkbenchViewContext {
   readonly commandId: string;
 }
 
+/** A named action. Its visibility predicate is not a permission check. */
 export interface WorkbenchCommand {
   id: string;
   title: string;
@@ -186,6 +193,7 @@ export class WorkbenchStorage {
   }
 }
 
+/** Tracks visible contributions, context keys and the active view per region. */
 export class WorkbenchRegistry extends EventTarget {
   readonly services = new WorkbenchServiceCollection();
 
@@ -370,6 +378,7 @@ export class WorkbenchRegistry extends EventTarget {
   }
 }
 
+/** Owns extension lifetimes for one registry. Only activate trusted extension code. */
 export class WorkbenchExtensionHost {
   private readonly active = new Map<
     string,
@@ -385,6 +394,10 @@ export class WorkbenchExtensionHost {
     return [...this.active.keys()];
   }
 
+  /**
+   * Activate once per ID. A failed activation disposes tracked registrations and releases the ID.
+   * @throws If the ID is invalid or active, or activation fails.
+   */
   async activate(extension: WorkbenchExtension): Promise<void> {
     requireId(extension.id, "extension");
     if (this.active.has(extension.id))
@@ -427,6 +440,7 @@ export class WorkbenchExtensionHost {
     }
   }
 
+  /** Dispose registrations, then await the extension's cleanup hook. Unknown IDs are ignored. */
   async deactivate(id: string): Promise<void> {
     const active = this.active.get(id);
     if (!active) return;
@@ -435,6 +449,7 @@ export class WorkbenchExtensionHost {
     await active.extension.deactivate?.();
   }
 
+  /** Deactivate in reverse activation order. */
   async deactivateAll(): Promise<void> {
     for (const id of [...this.active.keys()].reverse()) await this.deactivate(id);
   }

@@ -1,3 +1,8 @@
+/**
+ * Show or hide a turn's thinking text with `cw-thinking-disclosure`. Keep disclosure state on the turn.
+ *
+ * @module thinking-disclosure
+ */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { ToggleThinkingDetail } from "../lib/events.js";

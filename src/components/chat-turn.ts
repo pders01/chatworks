@@ -1,3 +1,8 @@
+/**
+ * Render one message in `cw-chat-turn`. No session or transport is required.
+ *
+ * @module chat-turn
+ */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
@@ -18,6 +23,7 @@ import "./tool-event.js";
  */
 @customElement("cw-chat-turn")
 export class CwChatTurn extends LitElement {
+  /** Message to render. Set this property directly; no attribute conversion is performed. */
   @property({ attribute: false }) turn?: Turn;
 
   private onContentClick(event: MouseEvent): void {

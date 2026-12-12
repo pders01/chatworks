@@ -1,3 +1,8 @@
+/**
+ * Use `cw-workbench-switcher` to choose among visible views in a registry region.
+ *
+ * @module workbench-switcher
+ */
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { WorkbenchRegistry } from "../lib/workbench.js";

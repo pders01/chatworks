@@ -62,7 +62,11 @@ interface AnnotationEditDraft {
   category: AnnotationCategory;
 }
 
-/** A deliberately small, scope-fenced reader and lifecycle editor for source notes. */
+/**
+ * Show private notes at their computed positions without moving the original targets.
+ * Use a stable client and scope for one authorized repository. A different binding
+ * must not inherit the previous binding's draft or pending actions.
+ */
 @customElement("source-annotation-panel")
 export class SourceAnnotationPanel extends LitElement {
   /** Stable identity for one backend/authority. Never recreate a client on render. */
@@ -77,7 +81,9 @@ export class SourceAnnotationPanel extends LitElement {
   /** The resolved immutable snapshot, or WORKTREE for an ephemeral projection. */
   @property({ type: String }) ref = "HEAD";
   @property({ type: Boolean, reflect: true }) active = false;
+  /** Disable editing in the UI. The service must still authorize each mutation. */
   @property({ type: Boolean }) readOnly = false;
+  /** Enable creation only for complete immutable source, never a working-tree projection. */
   @property({ type: Boolean }) allowCreate = false;
   @property({ type: Number }) maxLine?: number;
   /** Complete immutable preview text, when the owner has one. */

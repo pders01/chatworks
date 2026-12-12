@@ -1,3 +1,8 @@
+/**
+ * Persist layout preferences in browser storage and apply them to the document. The application chooses the color scheme.
+ *
+ * @module settings
+ */
 // Layout preferences persisted to localStorage and applied as CSS variable
 // overrides on :root. Color scheme and palette belong to the embedding host;
 // Chatworks components use a neutral system-color baseline.

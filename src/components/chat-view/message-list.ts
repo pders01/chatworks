@@ -1,3 +1,8 @@
+/**
+ * Use `cw-message-list` to display an ordered transcript. The parent supplies the turns.
+ *
+ * @module message-list
+ */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";

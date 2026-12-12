@@ -16,13 +16,21 @@ import {
 } from "@jpahd/commits-core/contracts";
 import { CommitsReaderState } from "@jpahd/commits-core/state";
 
-/** Experimental read-only feature. The host supplies scope, location, appearance and intents. */
+/**
+ * Read history and inspect a first-parent patch. Listen for `commits-intent`,
+ * check the instance and scope, and assign accepted navigation back to `location`.
+ * Disconnecting detaches the reader from outstanding reads.
+ */
 @customElement("portable-commits-reader")
 export class PortableCommitsReader extends LitElement {
+  /** Replace the provider when changing repository or account. */
   @property({ attribute: false }) provider?: CommitsProvider;
+  /** Starting history and optional detail selection. Omit for the provider default. */
   @property({ attribute: false }) location?: CommitsLocation;
   @property({ attribute: false }) actions: readonly ReaderAction[] = [];
+  /** Nonempty identifier for this view, echoed in each intent. */
   @property() instanceKey = "";
+  /** Enable user intents while connected. False does not cancel in-flight reads. */
   @property({ type: Boolean }) exposed = false;
   @state() private filter = "";
   @state() private split = false;

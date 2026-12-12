@@ -1,3 +1,8 @@
+/**
+ * Construct a transcript from turns, attachment metadata and tool events without importing the wire protocol.
+ *
+ * @module chat-types
+ */
 // MessageRole mirrors the proto enum's numeric values without dragging
 // in the gen/* module. Components use it both as a type and as a value
 // (e.g. `t.role === MessageRole.USER`). Defined as a const-object so
@@ -21,12 +26,17 @@ export type MessageRole = (typeof MessageRole)[keyof typeof MessageRole];
 // Re-parsing markdown on every token would produce visual flicker (fenced
 // code blocks opening and closing) and wastes work that would be invalidated
 // on the next chunk.
+/**
+ * One message in the transcript. Replace the object when a new chunk arrives.
+ * While streaming, use plain text and leave `html` unset.
+ */
 export type Turn = {
   id: string;
   role: MessageRole;
   content: string;
   model?: string;
   streaming?: boolean;
+  /** Sanitized markup for the completed assistant turn. Never assign untrusted HTML. */
   html?: string;
   tokensIn?: number;
   tokensOut?: number;
@@ -143,6 +153,7 @@ export type ViewState =
     }
   | { phase: "error"; message: string };
 
+/** Convert a stored host message to a display turn, without starting a stream. */
 export function turnFromMessage(m: import("../host.js").ChatMessage): Turn {
   return {
     id: m.id,

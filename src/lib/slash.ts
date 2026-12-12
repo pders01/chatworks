@@ -1,3 +1,8 @@
+/**
+ * Complete and interpret composer commands. Action commands stay local; transformed messages can be sent to a model.
+ *
+ * @module slash
+ */
 // Composer slash commands.
 //
 // The LLM emits `[[diff from=X to=Y path=Z]]` markers that the frontend
@@ -179,13 +184,17 @@ export function parseSlashAction(
  * Matches only at the start of a line (after optional whitespace).
  * Preserves everything else. Accepted forms:
  *
+ * ```text
  *   /diff                          → [[diff]]                 (latest commit)
  *   /diff A..B                     → [[diff from=A to=B]]
  *   /diff A..B path                → [[diff from=A to=B path=path]]
  *   /diff A...B  (three-dot)       → same as two-dot
- *   /diff <ref>                    → [[diff from=<ref> to=HEAD]]
- *   /diff <ref> path               → [[diff from=<ref> to=HEAD path=path]]
- *   /diff <path-looking>           → [[diff path=<path>]]     (latest change to file)
+ *   /diff main                     → [[diff from=main to=HEAD]]
+ *   /diff refs/tags/v1..HEAD       → [[diff from=refs/tags/v1 to=HEAD]]
+ *   /diff main README.md           → [[diff from=main to=HEAD path=README.md]]
+ *   /diff README.md                → [[diff path=README.md]]
+ *
+ * ```
  *
  * Path heuristic for the single-arg case: if it contains a `/` or a
  * file extension (`.ts`, `.go`, etc.) it's a path; otherwise it's a

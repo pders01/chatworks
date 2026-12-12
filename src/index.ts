@@ -1,3 +1,8 @@
+/**
+ * Register the chat and workbench elements and import common helpers. Import each experimental repository entry separately.
+ *
+ * @module chatworks
+ */
 // Public entry. Side-effect imports register the custom elements; named
 // re-exports surface the host contracts and shared helpers a consumer
 // typically wires up at boot.

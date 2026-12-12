@@ -1,3 +1,8 @@
+/**
+ * Provide chat, configuration and optional repository capabilities through Lit context. Host interfaces do not depend on generated messages.
+ *
+ * @module host
+ */
 // Host interfaces — the contract chatworks components consume.
 //
 // Components live behind these interfaces. The default Connect-RPC
@@ -239,9 +244,12 @@ export interface LocalEndpoint {
 
 // ── RepoHost ─────────────────────────────────────────────────────
 
+/** Repository reads for chat. The file browser and history reader use separate clients. */
 export interface RepoHost {
   listRepos(req: Record<string, never>): Promise<{ repos: Repo[] }>;
+  /** Return branches and tags separately. Use fullRef, when available, for exact selection. */
   listBranches(req: { repoId: string }): Promise<{ branches: Branch[]; tags: Branch[] }>;
+  /** Use the same resolved commit in `ref` across pages. The Connect adapter ignores `branch`. */
   listCommits(req: {
     repoId: string;
     ref?: string;
@@ -255,8 +263,10 @@ export interface RepoHost {
     ref?: string;
     path: string;
   }): Promise<{ entries: TreeEntry[]; refResolved: string }>;
+  /** Optional bounded preview for mentions. The built-in Connect adapter does not supply it. */
   getFilePreview?(req: { repoId: string; ref?: string; path: string }): Promise<FilePreview>;
   getBlame?(req: { repoId: string; ref?: string; path: string }): Promise<{ lines: BlameLine[] }>;
+  /** An empty patch string alone is not evidence that no files changed. Check the metadata. */
   getDiff(req: {
     repoId: string;
     fromRef: string;
@@ -277,12 +287,14 @@ export interface RepoHost {
 
 // ── ChatHost ─────────────────────────────────────────────────────
 
+/** Session storage and streamed replies. Bind operations to the authenticated user. */
 export interface ChatHost {
   listSessions(req: { repoId: string }): Promise<{ sessions: ChatSession[] }>;
   getSession(req: { sessionId: string }): Promise<{
     session: ChatSession | undefined;
     messages: ChatMessage[];
   }>;
+  /** Yield message chunks in order. Pass the caller's abort signal through to the transport. */
   sendMessage(
     req: {
       sessionId: string;
@@ -304,6 +316,7 @@ export interface ChatHost {
 
 // ── LlmConfigHost ────────────────────────────────────────────────
 
+/** Configuration, profiles and model discovery. The Connect adapter uses RepoService. */
 export interface LlmConfigHost {
   getConfig(req: Record<string, never>): Promise<{ entries: ConfigEntry[] }>;
   updateConfig(req: { key: string; value: string }): Promise<unknown>;
@@ -348,6 +361,7 @@ export interface WatchPairingResponse {
     | { case: undefined; value?: undefined };
 }
 
+/** Authentication operations for host-owned sign-in and pairing views. */
 export interface AuthHost {
   whoami(req: Record<string, never>): Promise<{ principal: string; mode: number }>;
   logout(req: Record<string, never>): Promise<unknown>;

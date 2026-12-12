@@ -128,6 +128,42 @@ for (const key of ["Delete", "Enter"] as const) {
   });
 }
 
+test("tree refresh cannot read a replacement scope or client before it renders", async ({
+  page,
+}) => {
+  for (const change of ["scope", "client"]) {
+    const result = await page.evaluate(async (change) => {
+      const { tree, scope } = (window as any).fixture;
+      const calls: string[] = [];
+      const client = (name: string) => ({
+        async children({ ref }: { ref: string }) {
+          calls.push(name + ":" + ref);
+          return { ref, entries: [], truncated: false, incomplete: false };
+        },
+      });
+      tree.scope = scope;
+      tree.client = client("first");
+      await tree.updateComplete;
+      calls.length = 0;
+      const refresh = () => tree.shadowRoot.querySelector("header button").click();
+      if (change === "scope") tree.scope = { ...scope, ref: "snapshot-002" };
+      else tree.client = client("second");
+      refresh();
+      const beforeRender = calls.length;
+      await tree.updateComplete;
+      const afterRender = [...calls];
+      refresh();
+      return { beforeRender, afterRender, afterClick: calls };
+    }, change);
+    const expected = change === "scope" ? "first:snapshot-002" : "second:snapshot-001";
+    expect(result, change).toEqual({
+      beforeRender: 0,
+      afterRender: [expected],
+      afterClick: [expected, expected],
+    });
+  }
+});
+
 test("same-path directory in another immutable scope never inherits native disclosure state", async ({
   page,
 }) => {

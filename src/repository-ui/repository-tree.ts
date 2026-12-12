@@ -231,7 +231,15 @@ export class CwRepositoryTree extends LitElement {
     const context = this.context;
     return html`<nav part="tree" aria-label="Repository files">
       <header>
-        <strong>Files</strong><button type="button" @click=${this.refresh}>Refresh listing</button>
+        <strong>Files</strong
+        ><button
+          type="button"
+          @click=${() => {
+            if (context && this.current(context)) this.refresh();
+          }}
+        >
+          Refresh listing
+        </button>
       </header>
       <small>${this.scope?.repositoryId} · ${this.scope?.ref}</small>
       ${context

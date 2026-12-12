@@ -5,14 +5,13 @@ from the default barrel. It registers four Lit elements and exports structural
 client contracts, a preview controller and tab reorder helpers. No protocol,
 filesystem, network, storage, syntax engine or annotation service is imported.
 
-| Export                                     | Responsibility                                               |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `CwFileTabs` / `cw-file-tabs`              | Open-file navigation, close and keyboard/pointer reorder     |
-| `CwFilePicker` / `cw-file-picker`          | Bounded filename search in a native modal dialog             |
-| `CwSourcePreview` / `cw-source-preview`    | Read-only plaintext preview, facts and copy                  |
-| `CwRepositoryTree` / `cw-repository-tree`  | Lazy native directory disclosures                            |
-| `SourcePreviewController`                  | Host-owned UI snapshots, request fences and explicit refresh |
-| `FileTabDragController`, `reorderFileTabs` | Reusable drag behavior and immutable reordering              |
+- Use `cw-file-picker` (`CwFilePicker`) to search by filename in a native
+  dialog or `cw-repository-tree` (`CwRepositoryTree`) to load folders on demand.
+- Connect `cw-source-preview` (`CwSourcePreview`) to a `SourcePreviewController`
+  to read and copy text. The controller tracks requests and snapshots.
+- Use `cw-file-tabs` (`CwFileTabs`) for navigation, closing and keyboard or
+  pointer reordering. For custom tabs, `FileTabDragController` handles dragging
+  and `reorderFileTabs` returns the new order without changing the input.
 
 ```ts
 import {

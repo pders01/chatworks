@@ -86,15 +86,15 @@ host-owned.
 
 Consumed by chat view/session sidebar and the activity dashboard.
 
-| Method                                | Semantics                                                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `listSessions({ repoId })`            | Sessions for the selected repository                                                                   |
-| `getSession({ sessionId })`           | Session metadata and full message history                                                              |
-| `sendMessage(req, { signal })`        | Async stream: started/token/thinking/toolCall/toolResult/cardHit and terminal done; honor cancellation |
-| `renameSession({ sessionId, title })` | Rename                                                                                                 |
-| `deleteSession({ sessionId })`        | Remove                                                                                                 |
-| `pinSession({ sessionId, pinned })`   | Pin/unpin                                                                                              |
-| `summarizeActivity({ repoId })`       | Activity summary and suggested prompts                                                                 |
+Use `listSessions({ repoId })` for the sidebar and `getSession({ sessionId })`
+for the selected conversation and its messages. To change the list, implement
+`renameSession({ sessionId, title })`, `deleteSession({ sessionId })` and
+`pinSession({ sessionId, pinned })`. The dashboard uses
+`summarizeActivity({ repoId })` for a summary and suggested prompts.
+
+Return an async iterable from `sendMessage(req, { signal })`. A reply can
+include `started`, `token`, `thinking`, `toolCall`, `toolResult` and `cardHit`
+chunks. End the stream with `done` and honor cancellation.
 
 `sendMessage` accepts sessionId, repoId, text, optional attachments and optional
 `replaceFromMessageId`. An empty repoId is valid for hosts without a repository
@@ -146,18 +146,17 @@ Consumed by settings, connection wizard, composer model/profile completion and
 chat view model/route availability checks. The host decides where configuration
 lives and which discovery/network operations are authorized.
 
-| Method                                | Semantics                                                                           |
-| ------------------------------------- | ----------------------------------------------------------------------------------- |
-| `getConfig({})`                       | Effective config entries, defaults, descriptions and groups                         |
-| `updateConfig({ key, value })`        | Write an override                                                                   |
-| `listProfiles({})`                    | Saved profiles and active ID                                                        |
-| `saveProfile({ profile })`            | Create/update; return its ID                                                        |
-| `deleteProfile({ id })`               | Remove                                                                              |
-| `activateProfile({ id })`             | Select; empty ID deactivates the profile                                            |
-| `getProviderCatalog({})`              | Current cached catalog, without requesting upstream refresh                         |
-| `refreshProviderCatalog({})`          | Request a refreshed provider/model catalog                                          |
-| `discoverLocalEndpoints({})`          | Host-controlled loopback endpoint discovery                                         |
-| `discoverModels({ baseUrl, apiKey })` | Host-controlled endpoint model lookup; returns IDs/provider name or an error string |
+- **Configuration.** `getConfig({})` returns effective values, defaults,
+  descriptions and groups. Write overrides with `updateConfig({ key, value })`.
+- **Profiles.** `listProfiles({})` returns saved profiles and the active ID.
+  `saveProfile({ profile })` creates or updates a profile and returns its ID.
+  Use `activateProfile({ id })` to select one or pass an empty ID to
+  deactivate it. Remove a profile with `deleteProfile({ id })`.
+- **Catalog.** `getProviderCatalog({})` reads the cached catalog.
+  Use `refreshProviderCatalog({})` to request an upstream refresh.
+- **Discovery.** `discoverLocalEndpoints({})` checks loopback endpoints.
+  `discoverModels({ baseUrl, apiKey })` asks the selected endpoint for
+  model IDs and the provider name, or returns an error string.
 
 ## AuthHost: host-owned authentication views
 

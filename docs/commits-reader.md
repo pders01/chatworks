@@ -41,8 +41,14 @@ Hosts can implement `CommitsProvider` around native reads from
 `@jpahd/commits-adapters/git-chat`. There is no prebuilt native Commits provider
 in the adapter package. Browser hosts must bridge Node reads through a trusted
 transport, not bundle filesystem/Git services. git-chat support is deliberately
-conservative: first-parent diffs, paging, ancestry and completeness may differ
-by backend. A shared provider interface does not imply feature parity.
+conservative: it uses only `ListBranches`, `ListCommits` and `GetDiff`.
+The chat adapter's `RepoHost` is a different interface. A branch and a tag can
+share a display name; use the provider's qualified selector and resolve it
+before paging. A tag object ID is not necessarily a commit ID.
+
+The git-chat transport caps response bodies at 8 MiB before JSON decoding.
+Server read limits and the reader's patch limits are independent. If a
+filtered request is refused, don't silently repeat it without its path.
 
 Inputs are JavaScript properties:
 

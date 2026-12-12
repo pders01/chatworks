@@ -1,9 +1,8 @@
 # Workbench and extension contract
 
-Chatworks provides an unopinionated workbench runtime for composing AI-assisted
-productivity surfaces. It supplies registration, lifecycle, commands, services,
-context, persistence, and view-mounting primitives; it does **not** prescribe a
-canvas, board, editor, task model, router, or backend.
+A view can outlive the command that opened it. A command can disappear when
+its extension is disabled. The workbench keeps track of which views and
+commands are available and who is responsible for cleaning them up.
 
 The host owns the shell and the capabilities. Extensions contribute views and
 commands, or publish values to host-defined contribution points. A view can mount

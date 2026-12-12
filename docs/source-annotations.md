@@ -48,22 +48,33 @@ backend authorization.
 
 Set object inputs as JavaScript properties, not serialized attributes.
 
-| Property           | Default     | Contract                                                                                                                     |
-| ------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `client`           | `undefined` | Stable `AnnotationClient` with list/create/update/delete; replace on backend/authority change                                |
-| `scopeKey`         | `""`        | Required opaque authority/workspace/session scope; no reads or writes without client and scope                               |
-| `path`             | `""`        | Exact repository-relative source identity                                                                                    |
-| `ref`              | `"HEAD"`    | Prefer the displayed immutable SHA; a symbolic ref can be resolved by list; `WORKTREE` never allows original-anchor creation |
-| `requestedRef`     | `""`        | Original symbolic selector, retained as provenance and part of scope                                                         |
-| `content`          | `""`        | Complete immutable source, not a diff/truncated preview; CRLF is normalized for selection/copy                               |
-| `maxLine`          | `undefined` | Optional inclusive line bound; host must disable creation for incomplete previews                                            |
-| `active`           | `false`     | Inactive panels render no controls and fence completions                                                                     |
-| `readOnly`         | `false`     | Disable mutations, without discarding scoped drafts                                                                          |
-| `allowCreate`      | `false`     | Explicit creation permission, separate from managing existing notes                                                          |
-| `sourceView`       | `false`     | Source with numbered lines/virtual note rows; false shows the notes-only range editor                                        |
-| `hidePath`         | `false`     | Suppress the path heading **in source view** when its container already names the file                                       |
-| `showAnnotations`  | `true`      | In source view, false hides notes/controls and avoids annotation reads, preserving source selection/copy                     |
-| `highlightedLines` | `[]`        | Trusted-only escaped highlighter fragments matching each source line; see trust boundary                                     |
+### Bind the source
+
+- Set `client` (initially undefined) to a stable `AnnotationClient` with
+  list, create, update and delete operations. Replace it when the backend
+  or permissions change. Set `scopeKey` to an opaque workspace or session
+  identifier. The panel needs both before it can read or write notes.
+- Set `path` to the exact repository-relative path. Prefer the displayed
+  commit ID for `ref`. It defaults to `HEAD`, which a list operation can
+  resolve. Keep the original selector in `requestedRef`. You can't create
+  a note anchored to `WORKTREE`. The path, scope key and requested ref
+  default to empty strings.
+- Supply complete text in `content` (initially empty). The panel normalizes
+  CRLF for selection and copying. `maxLine` is an optional inclusive bound.
+  Keep creation disabled for partial previews and diffs.
+
+### Control editing and presentation
+
+- `active`, `readOnly` and `allowCreate` default to false. An inactive panel
+  shows no controls and ignores late responses. Read-only mode preserves
+  drafts but blocks edits. Creation is separate from editing existing notes.
+- `sourceView` defaults to false for a notes-only editor. Set it to true to
+  display numbered source lines with inline notes. In that view, set
+  `hidePath` to true to omit a duplicate heading, or `showAnnotations` to
+  false to skip note reads and hide note controls while keeping selection
+  and copy available. By default the path and notes are visible.
+- `highlightedLines` defaults to an empty array. Supply only trusted,
+  escaped highlighter output, one fragment per source line.
 
 ## Mutation and scope safety
 

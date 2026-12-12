@@ -21,6 +21,9 @@ import "./tool-event.js";
  * Removing it restores the name for the current role. This doesn't change
  * the turn's role, model metadata or body.
  *
+ * Reply metadata shows only supplied counts and optional `costLabel` text.
+ * The component never looks up rates or estimates a price from a model name.
+ *
  * The `actions` slot accepts caller-owned controls. The `body` slot can replace
  * the normal text/HTML body, for example while the owning message list edits a
  * turn. Ordering, editing state, retry/regeneration policy, and scroll behavior
@@ -92,6 +95,8 @@ export class CwChatTurn extends LitElement {
     const usage: string[] = [];
     if (turn.tokensIn != null) usage.push(`${fmtNum(turn.tokensIn)} in`);
     if (turn.tokensOut != null) usage.push(`${fmtNum(turn.tokensOut)} out`);
+    const cost = turn.costLabel?.trim();
+    if (cost) usage.push(cost);
     if (!usage.length) return nothing;
     return html`<div class="token-info" part="token-info">${usage.join(" · ")}</div>`;
   }
@@ -280,6 +285,7 @@ export class CwChatTurn extends LitElement {
       overflow-wrap: anywhere;
     }
     .token-info {
+      overflow-wrap: anywhere;
       margin-top: var(--space-2, 0.5rem);
       color: var(--_cw-muted);
       font-size: 0.875em;

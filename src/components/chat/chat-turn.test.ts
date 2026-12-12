@@ -118,6 +118,26 @@ describe("cw-chat-turn", () => {
     }
   });
 
+  test("renders caller-supplied costs as plain text, independently of counts", async () => {
+    const element = new CwChatTurn();
+    document.body.append(element);
+    const usage = () => element.shadowRoot!.querySelector('[part="token-info"]');
+    const base = { id: "answer", role: MessageRole.ASSISTANT, content: "Ready." };
+    element.turn = { ...base, costLabel: "<b>Free</b>" };
+    await element.updateComplete;
+    expect(usage()?.textContent).toBe("<b>Free</b>");
+    expect(usage()?.childElementCount).toBe(0);
+    element.turn = { ...base, tokensOut: 4, costLabel: "  Estimated €0.009  " };
+    await element.updateComplete;
+    expect(usage()?.textContent).toBe("4 out · Estimated €0.009");
+    element.turn = { ...base, costLabel: "Free", streaming: true };
+    await element.updateComplete;
+    expect(usage()?.textContent).toBe("streaming...");
+    element.turn = { ...base, costLabel: "  " };
+    await element.updateComplete;
+    expect(usage()).toBeNull();
+  });
+
   test("composes user attachments and warnings through nested primitives", async () => {
     const attachment = {
       filename: "notes.md",

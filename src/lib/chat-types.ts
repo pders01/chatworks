@@ -38,8 +38,16 @@ export type Turn = {
   streaming?: boolean;
   /** Sanitized markup for the completed assistant turn. Never assign untrusted HTML. */
   html?: string;
+  /** Reported input tokens. Omit if unknown; zero is displayed. */
   tokensIn?: number;
+  /** Reported output tokens. Omit if unknown; zero is displayed. */
   tokensOut?: number;
+  /**
+   * Caller-formatted plain text for a reply, e.g. "Estimated €0.009".
+   * Shown after streaming, with or without token counts. Blank labels are
+   * omitted. This is display text only, never input to budgeting or consent.
+   */
+  costLabel?: string;
   /** A nonempty failure marks a stopped assistant response as incomplete, even without Retry. */
   error?: string;
   attachments?: ClientAttachment[];

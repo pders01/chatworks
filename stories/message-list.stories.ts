@@ -83,6 +83,37 @@ type Story = StoryObj<{ turns: Turn[]; sending: boolean }>;
 
 export const Completed: Story = {};
 
+export const CallerCost: Story = {
+  args: {
+    turns: [
+      { id: "question", role: MessageRole.USER, content: "When can I move my tomatoes outside?" },
+      {
+        id: "answer",
+        role: MessageRole.ASSISTANT,
+        content: "Wait until the last frost has passed.",
+        tokensIn: 1284,
+        tokensOut: 412,
+        costLabel: "Estimated €0.009",
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector("cw-message-list")!;
+    await list.updateComplete;
+    const answer = list.shadowRoot!.querySelectorAll("cw-chat-turn")[1];
+    await answer.updateComplete;
+    const usage = () => answer.shadowRoot!.querySelector('[part="token-info"]');
+    expect(usage()).toHaveTextContent(/^1,284 in · 412 out · Estimated €0.009$/);
+    const original = list.turns;
+    list.turns = [original[0], { ...original[1], costLabel: undefined }];
+    await list.updateComplete;
+    await answer.updateComplete;
+    expect(usage()).toHaveTextContent(/^1,284 in · 412 out$/);
+    list.turns = original;
+    await list.updateComplete;
+  },
+};
+
 export const NamedTranscript: Story = {
   render: () => html`<main class="story-frame constrained centered">
     <div class="story-panel" style="max-width:38rem">

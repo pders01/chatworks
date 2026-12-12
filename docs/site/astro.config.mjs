@@ -25,6 +25,14 @@ function guideLinks() {
 }
 
 // Keep the Markdown shipped with the npm package as the single source for the guides.
+// The guide text also ships in npm, but the illustrations live only on the site.
+const illustrations = {
+  "host-contract": "A garden planning session with a session sidebar, a transcript, and a composer connected to in-memory hosts.",
+  "repository-ui": "Read-only preview of src/plant.ts with Back, Refresh and Copy controls.",
+  "commits-reader": "A commit selected on a pinned branch, with its description and unified diff.",
+  "source-annotations": "A note after line 14 explains why the cache write follows compute().",
+  workbench: "The view switcher above a garden task board. The host supplies the board and canvas.",
+};
 const directory = "src/content/docs/guides";
 mkdirSync(directory, { recursive: true });
 const guides = manifest.files
@@ -34,6 +42,15 @@ const guides = manifest.files
     if (!heading.startsWith("# ")) throw new Error(`Missing guide title in ${file}`);
     const label = heading.replace(/^# /, "");
     const slug = file.slice("docs/".length, -3);
+    const alt = illustrations[slug];
+    if (alt) {
+      const images = ["light", "dark"].map((theme) => {
+        const hide = theme === "light" ? "dark" : "light";
+        return `<div class="${hide}:sl-hidden">\n\n![${alt}](../../../assets/screenshots/${slug}-${theme}.png)\n\n</div>`;
+      });
+      // Place both variants after the opening paragraph.
+      body.splice(body.indexOf("", 1), 0, "", ...images);
+    }
     writeFileSync(
       `${directory}/${slug}.md`,
       `---\ntitle: ${JSON.stringify(label)}\n---\n${body.join("\n")}`,
@@ -76,6 +93,8 @@ export default defineConfig({
       expressiveCode: { defaultProps: { wrap: true } },
       sidebar: [
         { label: "Display a chat turn", link: "/" },
+        { label: "Choose a component", link: "/components/" },
+        { label: "Compose a message", link: "/compose/" },
         { label: "Choose an integration", link: "/integration/" },
         ...guides,
         ...references.map(({ sidebar }) => sidebar),

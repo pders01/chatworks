@@ -37,29 +37,48 @@ through DOM events; event names and payloads depend on the component.
 
 ## Entry points
 
-All entries below use the `@jpahd/chatworks` prefix and resolve to compiled ESM
-and TypeScript declarations.
+Use the narrowest entry that fits. Every path below follows
+`@jpahd/chatworks` and resolves to compiled ESM and TypeScript declarations.
 
-| Entry                                                                       | Purpose                                                                  |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Default entry                                                               | Chat/workbench registrations, host contracts, adapter and common helpers |
-| `/chat-view`, `/composer`, `/message-list`, `/session-sidebar`              | Host-connected chat compositions                                         |
-| `/chat-turn`, `/attachment`, `/thinking-disclosure`, `/tool-event`          | Smaller chat content components                                          |
-| `/repository-ui`                                                            | File tabs, file picker, source preview and lazy repository tree          |
-| `/source-annotations`                                                       | Source selection and private-note presentation with an injected client   |
-| `/commits-reader`                                                           | Commit history and diffs with an injected provider                       |
-| `/diff-view`, `/diff`, `/commit-graph`                                      | Diff component and rendering/graph helpers                               |
-| `/workbench`, `/workbench-view`, `/workbench-switcher`, `/command-palette`  | Extension lifecycle, views and commands                                  |
-| `/host`, `/adapters/connect-rpc`                                            | Host interfaces/contexts and an optional Connect adapter                 |
-| `/settings-panel`, `/settings`, `/combobox`, `/loading-indicator`, `/toast` | Configuration, input and feedback                                        |
-| `/proto/auth`, `/proto/chat`, `/proto/repo`                                 | Canonical git-chat protocol compatibility exports                         |
-| `/events`, `/chat-types`, `/markdown`, `/highlight`                         | Event/data types and text presentation helpers                           |
+- **Primitives.** `/combobox` accepts suggestions or free text.
+  `/loading-indicator` and `/toast` display progress and notifications.
+- **Chat.** Render one message with `/chat-turn` or a transcript with
+  `/message-list`. Build a custom turn from `/attachment`,
+  `/thinking-disclosure` and `/tool-event`. Use `/message-input` for plain
+  drafts and a send button, `/composer` for attachments and completions,
+  or `/session-sidebar` for session navigation.
+- **Repository.** Give `/diff-view` a patch string. For browsing, history or
+  notes, choose one of the three experimental entries below.
+- **Workbench.** Register views and commands with `/workbench`. Add
+  `/workbench-view`, `/workbench-switcher` or `/command-palette` as needed.
+- **Compositions.** Use `/chat-view` to coordinate sessions and streaming;
+  `/settings-panel` to manage configuration; or `/connection-wizard` to edit
+  one profile. These workflows expect [host capabilities](docs/host-contract.md).
+
+### Helpers and integrations
+
+- **Chat data:** `/chat-types`, `/events`, `/chunk`, `/attachments` and
+  `/slash`. The plural `/attachments` reads files; `/attachment` displays one.
+- **Presentation:** `/markdown`, `/highlight`, `/diff` and `/commit-graph`.
+  `/clipboard` reports the result through `gc:toast`. To display it, import
+  `/toast` explicitly and mount `cw-toast`, or handle the event yourself.
+- **Configuration:** `/catalog` describes model availability. `/settings` and
+  `/focus` are browser layout preferences, not provider configuration or
+  keyboard focus management.
+- **Services:** implement `/host` yourself or use `/adapters/connect-rpc`.
+  `/transport` provides direct same-origin clients. `/proto/auth`,
+  `/proto/chat` and `/proto/repo` expose wire types and descriptors.
+
+The default import registers the nonexperimental components and re-exports
+host contracts, the Connect adapter and common helpers. Prefer individual
+entries if you don't use git-chat.
 
 The `/proto/*` entries forward canonical `@jpahd/git-chat-protocol` descriptors
 without copying/wrapping them; git-chat owns the Go wire schema.
 
-The three source-reading entries are **experimental and excluded from the
-default barrel**:
+### Experimental source reading
+
+Import each feature explicitly. None is included in the default barrel:
 
 - [`/repository-ui`](docs/repository-ui.md) uses structural clients and has no
   headless runtime dependency.
@@ -85,8 +104,8 @@ provide annotation RPC. No component automatically uploads private notes.
 ## Guides
 
 The [documentation site](https://github.com/pders01/chatworks/blob/main/CONTRIBUTING.md#documentation)
-starts with a single message, then shows how to choose a host or connect to
-git-chat. It includes these same guides and a searchable API reference for
+starts with a single message, then shows how to choose a component or
+connect a host. Screenshots from Storybook illustrate both color schemes. It includes these same guides and a searchable API reference for
 the compiled public entries. Storybook shows the components in use.
 
 - [Host contracts](docs/host-contract.md): injecting chat, repository and

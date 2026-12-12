@@ -55,12 +55,29 @@ details.addEventListener("click", () => {
 message.append(details);
 ```
 
-Click **Show details**. Lit sees a new object and updates the message.
+Before the click, your message should look like this:
+
+<div class="dark:sl-hidden">
+
+![Assistant message “The README changed.” with the Show details button beside the author.](../../assets/screenshots/readme-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![Assistant message “The README changed.” with the Show details button beside the author.](../../assets/screenshots/readme-dark.png)
+
+</div>
+
+Click **Show details** in your application. Lit sees a new object and updates the message.
 Changing only `message.turn.content` in place wouldn't notify the component.
 Use `content` for plain text. The optional `html` field expects sanitized
 markup; don't put raw model output there.
 
 ## Add a conversation or a repository
+
+See [Choose a component](/components/) for a transcript, a standalone
+composer and other ways to build on this example.
 
 For a conversation with sessions and streaming replies, provide a
 [chat host](/guides/host-contract/). For a file browser, inject a client
@@ -70,6 +87,5 @@ Chatworks, Repokit and git-chat fit together.
 
 To try the components with synthetic data, run `npm run storybook` after
 [development setup](https://github.com/pders01/chatworks/blob/main/CONTRIBUTING.md).
-Open **Chat** for the session views or **Primitives** for individual
-components. The [styling guide](/guides/styling/) explains how to change
+Open **Chat** for individual pieces or **Compositions** for a connected chat view. The [styling guide](/guides/styling/) explains how to change
 their appearance without depending on internal selectors.

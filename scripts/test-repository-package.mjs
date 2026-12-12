@@ -62,6 +62,12 @@ try {
   const snippets = [...tutorial.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
   assert.equal(snippets.length, 2, "Missing chat turn tutorial steps");
   await writeFile(join(consumer.directory, "docs-example-turn.ts"), snippets.join("\n"));
+  const compose = await readFile(join(root, "docs/site/src/content/docs/compose.md"), "utf8");
+  const steps = [...compose.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
+  assert.equal(steps.length, 4, "Missing message input or composer examples");
+  await writeFile(join(consumer.directory, "docs-example-input.ts"), steps.slice(0, 2).join("\n"));
+  await writeFile(join(consumer.directory, "docs-example-composer.ts"), steps[2]);
+  await writeFile(join(consumer.directory, "docs-example-paths.ts"), steps[3]);
   const main = `
 import { layoutGraph as barrelGraph, type GraphLayout } from '@jpahd/chatworks';
 import { CwAttachment } from '@jpahd/chatworks/attachment';
@@ -115,7 +121,9 @@ void (undefined as ChatHost|undefined); void (undefined as AnnotationClient|unde
     "-p",
     "tsconfig.json",
   ]);
-  console.log("Packed guide allowlist, six public API examples and chat turn tutorial passed");
+  console.log(
+    "Packed guide allowlist, six guide examples, chat turn, message input and composer tutorials passed",
+  );
   const fixtureRequire = createRequire(join(consumer.directory, "package.json"));
   const libraryRequire = createRequire(
     join(consumer.directory, "node_modules/@jpahd/chatworks/package.json"),
@@ -177,26 +185,49 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
   );
   console.log(consumer.run(process.execPath, ["runtime.mjs"]).trim());
   const { build } = await import("vite");
-  const modules = new Set();
-  await build({
-    configFile: false,
-    envDir: false,
-    root: consumer.directory,
-    logLevel: "error",
-    build: {
-      write: false,
-      minify: false,
-      rollupOptions: { input: join(consumer.directory, "main.ts") },
-    },
-    plugins: [
-      {
-        name: "packed-browser-boundaries",
-        moduleParsed(info) {
-          modules.add(info.id);
-        },
+  async function browserModules(entry) {
+    const modules = new Set();
+    await build({
+      configFile: false,
+      envDir: false,
+      root: consumer.directory,
+      logLevel: "error",
+      build: {
+        write: false,
+        minify: false,
+        rollupOptions: { input: join(consumer.directory, entry) },
       },
-    ],
-  });
+      plugins: [
+        {
+          name: "packed-browser-boundaries",
+          moduleParsed(info) {
+            modules.add(info.id);
+          },
+        },
+      ],
+    });
+    return modules;
+  }
+  // Inspect the graph before tree shaking: importing just the field should
+  // evaluate no other feature, provider, host context or service.
+  const inputModules = await browserModules("docs-example-input.ts");
+  const allowed = new Set(
+    ["components/chat/message-input.js", "components/chat/message-field.js", "styles.js"].map(
+      (path) => join(library, "dist", path),
+    ),
+  );
+  for (const id of inputModules) {
+    if (id.startsWith(library + sep))
+      assert(allowed.has(id), `Unexpected message input dependency: ${id}`);
+    assert(
+      !/node_modules\/(?:@lit\/context\/|@connectrpc\/|@bufbuild\/|@jpahd\/(?!chatworks\/))/.test(
+        id,
+      ),
+      `Unexpected message input peer: ${id}`,
+    );
+  }
+  assert(inputModules.has(join(library, "dist/components/chat/message-input.js")));
+  const modules = await browserModules("main.ts");
   for (const feature of ["source-annotations", "commits-reader", "repository-ui"]) {
     assert(
       [...modules].some((id) =>

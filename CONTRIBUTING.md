@@ -117,6 +117,12 @@ CI sets `DOCS_URL=https://pders01.github.io/chatworks/` for the static build.
 Set the same variable for both build and preview to test that subpath.
 The check does not publish the site.
 
+Run `npm run docs:screenshots` with the project's Chromium installed to
+rebuild Storybook and capture the documented states in light and dark.
+Review the PNGs in `docs/site/src/assets/screenshots/` and commit the
+intended pairs. Use synthetic stories only. The site build optimizes the
+checked-in images; it doesn't need a browser, and npm doesn't ship them.
+
 ## Catalog and examples
 
 ```sh

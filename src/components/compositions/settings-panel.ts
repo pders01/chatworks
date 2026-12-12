@@ -874,6 +874,7 @@ export class GcSettingsPanel extends LitElement {
               const mod = s.id !== "layout" ? this.configGroupModifiedCount(s.id) : 0;
               return html`
                 <button
+                  aria-current=${this.settingsSection === s.id ? "page" : nothing}
                   class="settings-nav-item ${this.settingsSection === s.id ? "active" : ""}"
                   part="settings-nav-item ${this.settingsSection === s.id ? "active" : ""}"
                   @click=${() => {
@@ -924,14 +925,6 @@ export class GcSettingsPanel extends LitElement {
 
   static override styles = css`
     ${browserStyles}
-    .settings-modal,
-      .settings-modal *,
-      .settings-modal *::before,
-      .settings-modal *::after {
-      box-sizing: border-box;
-    }
-
-    /* ── Modal chrome (duplicated from gc-app since shadow DOM walls off parent CSS) ── */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -951,15 +944,9 @@ export class GcSettingsPanel extends LitElement {
       max-height: calc(100vh - 120px);
       overflow-y: auto;
       border: 1px solid var(--_cw-border);
-      border-radius: 0.75rem;
+      color: CanvasText;
       background: Canvas;
-      box-shadow: 0 1rem 3rem color-mix(in srgb, CanvasText 24%, transparent);
       z-index: 51;
-    }
-    @keyframes panel-in {
-      from {
-        transform: translateY(-8px);
-      }
     }
     .modal-hint {
       margin: var(--space-4, 1rem) 0 0;
@@ -989,7 +976,6 @@ export class GcSettingsPanel extends LitElement {
       flex-direction: column;
       gap: var(--space-1, 0.25rem);
       border-inline-end: 1px solid var(--_cw-border);
-      background: ButtonFace;
     }
     .settings-title {
       margin: 0 0 var(--space-3, 0.75rem);
@@ -1001,16 +987,12 @@ export class GcSettingsPanel extends LitElement {
       justify-content: space-between;
       width: 100%;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-      border: 1px solid transparent;
-      border-radius: 0.375rem;
-      color: inherit;
-      background: transparent;
       text-align: left;
       cursor: pointer;
     }
     .settings-nav-item.active {
-      color: HighlightText;
-      background: Highlight;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
     }
     .settings-sidebar-footer {
       margin-top: auto;
@@ -1025,7 +1007,7 @@ export class GcSettingsPanel extends LitElement {
     }
     .settings-section-title {
       margin: 0 0 var(--space-4, 1rem);
-      font-size: 1.25rem;
+      font-size: 1.25em;
     }
     @media (max-width: 640px) {
       .settings-modal {

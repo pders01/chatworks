@@ -370,9 +370,8 @@ export class GcCombobox extends LitElement {
       max-height: 240px;
       overflow-y: auto;
       border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
+      color: CanvasText;
       background: Canvas;
-      box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, CanvasText 16%, transparent);
       list-style: none;
     }
     .empty-hint {
@@ -385,7 +384,6 @@ export class GcCombobox extends LitElement {
       gap: var(--space-1, 4px);
       padding: var(--space-2, 8px) var(--space-3, 12px);
       cursor: pointer;
-      border-radius: 0.375rem;
     }
     .option.active {
       color: HighlightText;
@@ -396,7 +394,7 @@ export class GcCombobox extends LitElement {
     }
     .option-desc {
       color: var(--_cw-muted);
-      font-size: 0.875rem;
+      font-size: 0.875em;
     }
     .option.active .option-desc {
       color: inherit;

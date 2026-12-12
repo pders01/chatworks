@@ -332,32 +332,23 @@ export class CwCommandPalette extends LitElement {
       overflow: auto;
       overflow-wrap: anywhere;
       border: 1px solid var(--_cw-border);
-      border-radius: 0.75rem;
+      color: CanvasText;
       background: Canvas;
-      box-shadow: 0 1rem 3rem color-mix(in srgb, CanvasText 24%, transparent);
     }
     .search {
       display: flex;
       align-items: center;
-      padding-inline-end: 0.5rem;
-      border-block-end: 1px solid var(--_cw-border);
+      padding: var(--space-2, 0.5rem);
+      gap: var(--space-2, 0.5rem);
     }
     input {
       min-width: 0;
       flex: 1;
-      height: 3rem;
-      padding: 0 1rem;
-      border: 0;
-      border-radius: 0;
-      color: inherit;
-      background: transparent;
-    }
-    input:focus-visible {
-      outline-offset: -3px;
+      padding-inline: var(--space-2, 0.5rem);
     }
     .commands {
       overflow: auto;
-      padding: 0.35rem;
+      padding: 0 var(--space-2, 0.5rem) var(--space-2, 0.5rem);
       min-block-size: 0;
     }
     button[role="option"] {
@@ -369,7 +360,6 @@ export class CwCommandPalette extends LitElement {
       width: 100%;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
       border: 1px solid transparent;
-      border-radius: 0.375rem;
       color: inherit;
       background: transparent;
       text-align: left;
@@ -389,7 +379,7 @@ export class CwCommandPalette extends LitElement {
       flex: none;
       max-inline-size: 40%;
       color: var(--_cw-muted);
-      font-size: 0.8125rem;
+      font-size: 0.875em;
     }
     button.active .category {
       color: inherit;

@@ -381,6 +381,7 @@ export class GcConnectionWizard extends LitElement {
             @click=${() => {
               if (i < current) this.navigate(s.id);
             }}
+            aria-current=${this.step === s.id ? "step" : nothing}
             ?disabled=${i > current}
           >
             ${s.label}
@@ -806,41 +807,16 @@ export class GcConnectionWizard extends LitElement {
     /* Step indicator */
     .steps {
       display: flex;
-      align-items: center;
-      gap: 0;
+      flex-wrap: wrap;
+      gap: var(--space-1, 0.25rem);
       margin-bottom: var(--space-4, 1rem);
     }
-    .step-dot {
-      padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-      border-radius: 999px;
-      cursor: pointer;
-    }
     .step-dot.active {
-      color: HighlightText;
-      background: Highlight;
-    }
-    .step-dot:disabled {
-      cursor: default;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
     }
     .step-line {
-      flex: 1;
-      height: 1px;
-      min-width: 12px;
-      background: var(--_cw-border);
-    }
-    .step-line.done {
-      background: Highlight;
-    }
-
-    @container (inline-size < 22rem) {
-      .steps {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
-        gap: var(--space-2, 0.5rem);
-      }
-      .step-line {
-        display: none;
-      }
+      display: none;
     }
 
     /* Step content */
@@ -903,15 +879,11 @@ export class GcConnectionWizard extends LitElement {
     .warn {
       margin: 0;
       padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-      border-radius: 0.375rem;
       color: MarkText;
       background: Mark;
     }
 
     /* Advanced */
-    details.advanced {
-      padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-    }
     details.advanced summary {
       cursor: pointer;
     }

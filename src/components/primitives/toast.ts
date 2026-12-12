@@ -129,9 +129,8 @@ export class GcToast extends LitElement {
       gap: var(--space-3, 0.75rem);
       padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
       border: 1px solid var(--_cw-border);
-      border-radius: 0.5rem;
+      color: CanvasText;
       background: Canvas;
-      box-shadow: 0 0.75rem 2rem color-mix(in srgb, CanvasText 18%, transparent);
     }
     .icon {
       display: inline-flex;

@@ -68,6 +68,13 @@ This workflow does not automatically follow Repokit's `main` or publish packages
 
 ## Component boundaries
 
+For presentation changes, compare **Compositions → Document defaults** in
+Storybook at wide and narrow widths. The browser preset resets typography
+inside Storybook; also try a bare page with only public imports. Inherit
+document text, keep ordinary controls native and reserve opaque surfaces
+for content that overlays other elements. Preserve public styling hooks.
+Don't compensate for component defaults by applying a theme in a fixture.
+
 Match the source group and Storybook category to the smallest usable unit:
 
 - `src/components/primitives/`: inputs and feedback without chat or repository

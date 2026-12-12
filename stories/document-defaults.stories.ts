@@ -6,10 +6,36 @@ import "@jpahd/chatworks/chat-turn";
 import "@jpahd/chatworks/commit-list";
 import "@jpahd/chatworks/file-tabs";
 import "@jpahd/chatworks/annotation-card";
-import { sampleNotes } from "../examples/source-annotations/memory-client.js";
+import type { AnnotationCardItem } from "@jpahd/chatworks/annotation-card";
 import "@jpahd/chatworks/message-input";
 import "@jpahd/chatworks/workbench-switcher";
 import "@jpahd/chatworks/layout-preferences";
+
+const note: AnnotationCardItem = {
+  annotation: {
+    id: "rota",
+    category: "question",
+    state: "open",
+    revision: 1,
+    createdAt: "2026-04-18T12:00:00Z",
+    author: { name: "Noor", kind: "human" },
+    body: "Who waters the seedlings on weekdays?",
+    target: {
+      commit: "a".repeat(40),
+      path: "notes.md",
+      startLine: 1,
+      endLine: 1,
+      whitespace: "exact",
+    },
+  },
+  placement: {
+    status: "unchanged",
+    ref: "a".repeat(40),
+    path: "notes.md",
+    startLine: 1,
+    endLine: 1,
+  },
+};
 
 // Only the enclosing document changes. No component selectors or theme tokens.
 const documents = {
@@ -64,10 +90,19 @@ const meta = {
           { id: "notes", label: "notes.md" },
           { id: "rota", label: "rota.md" },
         ]}
+        @cw:file-tabs-change=${(event: HTMLElementEventMap["cw:file-tabs-change"]) => {
+          const content = (event.currentTarget as HTMLElement).querySelector("p")!;
+          content.textContent =
+            event.detail.activeId === "notes"
+              ? "Weekend volunteers check the beds at noon."
+              : event.detail.activeId
+                ? "Saturday: Mira. Sunday: Noor."
+                : "No files open.";
+        }}
       >
         <p>Weekend volunteers check the beds at noon.</p>
       </cw-file-tabs>
-      <cw-annotation-card .item=${sampleNotes()[1]}></cw-annotation-card>
+      <cw-annotation-card .item=${note}></cw-annotation-card>
       <cw-message-input></cw-message-input>
       <cw-layout-preferences></cw-layout-preferences>
     </div>

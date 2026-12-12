@@ -62,7 +62,7 @@ class StoryComposerFixture extends LitElement {
       >
         ${this.embeddedControls
           ? html`<span slot="controls" style="display:flex; gap:.4rem; align-items:center">
-              <span style="font:.875rem ui-monospace, monospace">2 queued</span>
+              <span>2 queued</span>
               <button class="story-button" type="button">steer</button>
             </span>`
           : ""}
@@ -73,6 +73,10 @@ class StoryComposerFixture extends LitElement {
   static override styles = css`
     :host {
       display: block;
+    }
+    .story-button {
+      font: inherit;
+      min-block-size: 2.25rem;
     }
   `;
 }

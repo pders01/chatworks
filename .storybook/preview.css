@@ -33,10 +33,6 @@ body {
   box-sizing: border-box;
   inline-size: min(100%, 980px);
   min-inline-size: 0;
-  overflow: hidden;
-  border: 1px solid GrayText;
-  border-radius: 0.5rem;
-  background: Canvas;
 }
 
 .story-label {
@@ -46,7 +42,7 @@ body {
 }
 
 .story-button {
-  min-block-size: 2rem;
+  min-block-size: 2.25rem;
   font: inherit;
 }
 
@@ -70,7 +66,7 @@ body {
 }
 
 .story-controls :where(button, input, select) {
-  min-block-size: 2rem;
+  min-block-size: 2.25rem;
   max-inline-size: 100%;
   font: inherit;
 }
@@ -103,8 +99,6 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  border: 1px solid GrayText;
-  border-radius: 0.25rem;
 }
 
 @media (max-width: 520px) {

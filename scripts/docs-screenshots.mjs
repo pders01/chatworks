@@ -7,6 +7,12 @@ import { preview } from "vite";
 const directory = "docs/site/src/assets/screenshots";
 const reading = "repository-experimental-source-reading-";
 const shots = [
+  [
+    "styling",
+    "compositions-document-defaults--system",
+    ".story-stack",
+    "cw-annotation-card article",
+  ],
   ["readme", "chat-turn--readme", ".story-panel", 'button:text-is("Show details")'],
   ["chat-turn", "chat-turn--with-caller-actions", ".story-panel", 'button:text-is("regenerate")'],
   [
@@ -94,10 +100,15 @@ try {
       const url = new URL("iframe.html", server.resolvedUrls.local[0]);
       url.search = new URLSearchParams({
         viewMode: "story",
-        id,
+        id:
+          name === "styling" && colorScheme === "dark"
+            ? "compositions-document-defaults--dark"
+            : id,
         globals: "colorScheme:" + colorScheme,
       });
       await page.setViewportSize({ width: name === "host-contract" ? 990 : 760, height: 980 });
+      // Leave space for the complete patch, including both changed lines.
+      if (name === "commits-reader") url.searchParams.set("args", "height:820");
       await page.goto(url.href);
       const target = page.locator(selector);
       // Wait for the story's interaction, not a fixed delay after navigation.

@@ -27,6 +27,7 @@ function guideLinks() {
 // Keep the Markdown shipped with the npm package as the single source for the guides.
 // The guide text also ships in npm, but the illustrations live only on the site.
 const illustrations = {
+  styling: "Chat turns, commit history, file tabs, a note, message input and layout controls sharing the same system font and color scheme.",
   "host-contract": "A garden planning session with a session sidebar, a transcript, and a composer connected to in-memory hosts.",
   "repository-ui": "Read-only preview of src/plant.ts with Back, Refresh and Copy controls.",
   "commits-reader": "A commit selected on a pinned branch, with its description and unified diff.",

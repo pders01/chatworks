@@ -127,9 +127,9 @@ the compiled public entries. Storybook shows the components in use.
 - [Repository UI](docs/repository-ui.md), [source annotations](docs/source-annotations.md)
   and [Commits reader](docs/commits-reader.md): optional source-reading APIs.
 
-Components use an enhanced browser-default baseline, not a product skin. Set an
-appropriate `color-scheme`; customize exposed parts/tokens rather than internal
-selectors. Hosts remain responsible for testing their composed UI.
+No theme or global stylesheet is required. Set typography and `color-scheme`
+on the document or a wrapper. Use [CSS parts](docs/styling.md) for individual
+controls and test the result in your page.
 
 ## Development
 

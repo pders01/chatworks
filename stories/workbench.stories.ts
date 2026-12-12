@@ -13,9 +13,6 @@ const contentStyles = css`
     box-sizing: border-box;
     min-inline-size: 0;
     padding: 1rem;
-    color: CanvasText;
-    background: Canvas;
-    font: 1rem/1.5 system-ui;
   }
   h1 {
     font-size: 1.4rem;
@@ -25,7 +22,7 @@ const contentStyles = css`
     font-size: 1rem;
   }
   button {
-    min-block-size: 2rem;
+    min-block-size: 2.25rem;
     font: inherit;
   }
 `;
@@ -73,14 +70,9 @@ class StoryProjectBoard extends LitElement {
       }
       .columns {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
         gap: 1rem;
         margin-block-start: 1rem;
-      }
-      section {
-        border: 1px solid GrayText;
-        border-radius: 0.25rem;
-        padding: 0.75rem;
       }
       h2 {
         margin-block-start: 0;
@@ -116,8 +108,6 @@ class StoryWorkflowCanvas extends LitElement {
       li {
         flex: 1 1 10rem;
         padding: 1rem;
-        border: 1px solid GrayText;
-        border-radius: 0.25rem;
       }
       small,
       strong {
@@ -160,10 +150,7 @@ class StoryWorkbench extends LitElement {
       grid-template-rows: auto minmax(0, 1fr);
       inline-size: 100%;
       min-inline-size: 0;
-      min-block-size: 36rem;
-      border: 1px solid GrayText;
-      border-radius: 0.5rem;
-      overflow: hidden;
+      min-block-size: 0;
     }
     header {
       display: flex;
@@ -177,7 +164,7 @@ class StoryWorkbench extends LitElement {
       margin-inline-end: auto;
     }
     button {
-      min-block-size: 2rem;
+      min-block-size: 2.25rem;
       font: inherit;
     }
     cw-workbench-view {

@@ -95,7 +95,11 @@ export class GcMessageList extends LitElement {
   private renderTurn(t: Turn) {
     const pair = this.editablePair();
     const turns = this.turns;
-    const current = () => this.isConnected && this.turns === turns;
+    // The same turns can outlive several sets of action buttons and editors.
+    const current = (event: Event) =>
+      this.isConnected &&
+      this.turns === turns &&
+      this.renderRoot.contains(event.currentTarget as Node);
     const isEditing = this.editingTurn === t;
     const isEditable = this.canEdit(t);
     const isRegeneratable =
@@ -116,10 +120,10 @@ export class GcMessageList extends LitElement {
       exportparts="turn, user, assistant, system, turn-label, turn-model, turn-actions, body, md, cursor, turn-attachments, turn-warnings, turn-warning, token-info, thinking-block, is-streaming, thinking-head, thinking-label, thinking-caret, thinking-body, tool-events, tool-event, running, done, error, tool-event-head, tool-dot, tool-dot--running, tool-dot--done, tool-dot--error, tool-name, tool-summary, tool-caret, tool-body, tool-body-label, tool-body-pre, is-error, attachment, attachment-chip, is-image, is-file, attachment-thumb, attachment-glyph, attachment-meta, attachment-name, attachment-size"
       .turn=${t}
       @gc:toggle-thinking=${(e: CustomEvent<ToggleThinkingDetail>) => {
-        if (current()) this.toggleThinking(e);
+        if (current(e)) this.toggleThinking(e);
       }}
       @gc:toggle-tool-event=${(e: CustomEvent<ToggleToolEventDetail>) => {
-        if (current()) this.toggleToolEvent(e);
+        if (current(e)) this.toggleToolEvent(e);
       }}
     >
       ${isEditable && !isEditing
@@ -127,8 +131,8 @@ export class GcMessageList extends LitElement {
             slot="actions"
             class="turn-action"
             part="turn-action"
-            @click=${() => {
-              if (current() && this.canEdit(t)) this.beginEdit(t);
+            @click=${(event: Event) => {
+              if (current(event) && this.canEdit(t)) this.beginEdit(t);
             }}
             aria-label="Edit message and resend"
             title="Edit message and resend"
@@ -142,8 +146,9 @@ export class GcMessageList extends LitElement {
                 slot="actions"
                 class="turn-action primary"
                 part="turn-action primary"
-                @click=${() => {
-                  if (current() && !this.sending && this.allows("retry")) this.fire("gc:retry", {});
+                @click=${(event: Event) => {
+                  if (current(event) && !this.sending && this.allows("retry"))
+                    this.fire("gc:retry", {});
                 }}
                 aria-label="Retry"
                 title="Retry"
@@ -156,8 +161,8 @@ export class GcMessageList extends LitElement {
                 slot="actions"
                 class="turn-action"
                 part="turn-action"
-                @click=${() => {
-                  if (current() && !this.sending && this.allows("regenerate"))
+                @click=${(event: Event) => {
+                  if (current(event) && !this.sending && this.allows("regenerate"))
                     this.fire("gc:regenerate", {});
                 }}
                 aria-label="Regenerate response"
@@ -172,7 +177,7 @@ export class GcMessageList extends LitElement {
                 class="turn-action"
                 part="turn-action"
                 @click=${(event: Event) => {
-                  if (current() && this.allows("copy")) this.copyTurn(event, t);
+                  if (current(event) && this.allows("copy")) this.copyTurn(event, t);
                 }}
                 aria-label="Copy message"
                 title="Copy message"
@@ -181,7 +186,7 @@ export class GcMessageList extends LitElement {
               </button>`
             : nothing}`
         : nothing}
-      ${isEditing ? this.renderEditTurn(t) : nothing}
+      ${isEditing ? this.renderEditTurn(t, current) : nothing}
     </cw-chat-turn>`;
   }
 
@@ -214,7 +219,8 @@ export class GcMessageList extends LitElement {
     });
   }
 
-  private renderEditTurn(t: Turn) {
+  private renderEditTurn(t: Turn, current: (event: Event) => boolean) {
+    const active = (event: Event) => current(event) && this.editingTurn === t && this.canEdit(t);
     const rows = Math.max(2, Math.min(12, t.content.split("\n").length));
     return html`
       <div slot="body" class="body edit" part="body edit">
@@ -225,7 +231,7 @@ export class GcMessageList extends LitElement {
           rows=${rows}
           .value=${t.content}
           @keydown=${(e: KeyboardEvent) => {
-            if (e.isComposing || (e.key === "Enter" && e.keyCode === 229)) return;
+            if (!active(e) || e.isComposing || (e.key === "Enter" && e.keyCode === 229)) return;
             if (e.key === "Escape") {
               e.preventDefault();
               this.cancelEdit(true);
@@ -242,13 +248,20 @@ export class GcMessageList extends LitElement {
           }}
         ></textarea>
         <div class="edit-actions" part="edit-actions">
-          <button class="turn-action" part="turn-action" @click=${() => this.cancelEdit(true)}>
+          <button
+            class="turn-action"
+            part="turn-action"
+            @click=${(e: Event) => {
+              if (active(e)) this.cancelEdit(true);
+            }}
+          >
             cancel
           </button>
           <button
             class="turn-action primary"
             part="turn-action primary"
             @click=${(e: Event) => {
+              if (!active(e)) return;
               const ta = (
                 e.currentTarget as HTMLElement
               ).parentElement?.parentElement?.querySelector<HTMLTextAreaElement>(".edit-input");
@@ -295,7 +308,6 @@ export class GcMessageList extends LitElement {
   }
 
   private commitEdit(turn: Turn, newText: string) {
-    if (!this.isConnected || this.editingTurn !== turn || !this.canEdit(turn)) return;
     const text = newText.trim();
     const unchanged = !text || text === turn.content;
     this.cancelEdit(unchanged);

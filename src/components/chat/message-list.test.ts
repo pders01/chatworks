@@ -105,6 +105,65 @@ describe("cw-message-list chat-turn compatibility", () => {
     expect(calls).toHaveLength(0);
   });
 
+  test("restoring actions does not reactivate detached transcript controls", async () => {
+    const list = new GcMessageList();
+    list.turns = [completedPair[0], { ...completedPair[1], error: "failed" }];
+    document.body.append(list);
+    await list.updateComplete;
+    const root = list.shadowRoot!;
+    const calls: string[] = [];
+    list.addEventListener("gc:retry", () => calls.push("retry"));
+    list.addEventListener("gc:regenerate", () => calls.push("regenerate"));
+    const old = [...root.querySelectorAll("button")];
+    expect(old).toHaveLength(5);
+    list.actions = [];
+    await list.updateComplete;
+    list.actions = undefined;
+    await list.updateComplete;
+    for (const button of old) {
+      expect(button.isConnected).toBe(false);
+      button.addEventListener("gc:toast", () => calls.push("clipboard"));
+      button.click();
+    }
+    await list.updateComplete;
+    expect(calls).toEqual([]);
+    expect(root.querySelector("textarea")).toBeNull();
+    root.querySelector<HTMLButtonElement>('[aria-label="Retry"]')!.click();
+    expect(calls).toEqual(["retry"]);
+  });
+
+  for (const action of ["Enter", "Escape", "send", "cancel"]) {
+    test(`obsolete ${action} cannot finish a reopened editor`, async () => {
+      const list = new GcMessageList();
+      list.turns = completedPair;
+      document.body.append(list);
+      await list.updateComplete;
+      const root = list.shadowRoot!;
+      const edits: string[] = [];
+      list.addEventListener("gc:edit-turn", (e) => edits.push(e.detail.text));
+      const open = async () => {
+        root.querySelector<HTMLButtonElement>('[aria-label="Edit message and resend"]')!.click();
+        await list.updateComplete;
+        return root.querySelector("textarea")!;
+      };
+      const previous = await open();
+      previous.value = "Discarded draft";
+      const [cancel, send] = root.querySelectorAll<HTMLButtonElement>(".edit-actions button");
+      cancel.click();
+      await list.updateComplete;
+      const current = await open();
+      current.value = "Current draft";
+      if (action === "send") send.click();
+      else if (action === "cancel") cancel.click();
+      else previous.dispatchEvent(new KeyboardEvent("keydown", { key: action }));
+      await list.updateComplete;
+      expect(edits).toEqual([]);
+      expect(root.activeElement).toBe(current);
+      current.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      expect(edits).toEqual(["Current draft"]);
+    });
+  }
+
   test("a replacement pair with reused IDs cannot receive the previous edit", async () => {
     const list = new GcMessageList();
     list.turns = completedPair;

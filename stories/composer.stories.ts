@@ -12,6 +12,7 @@ type ComposerArgs = {
   value: string;
   sending: boolean;
   compact: boolean;
+  attachmentsDisabled: boolean;
   errorMsg: string;
   embeddedControls: boolean;
 };
@@ -21,6 +22,7 @@ class StoryComposerFixture extends LitElement {
   @property() value = "";
   @property({ type: Boolean }) sending = false;
   @property({ type: Boolean }) compact = false;
+  @property({ type: Boolean }) attachmentsDisabled = false;
   @property() errorMsg = "";
   @property({ type: Boolean }) embeddedControls = false;
 
@@ -55,6 +57,7 @@ class StoryComposerFixture extends LitElement {
         .placeholder=${this.placeholder}
         .sending=${this.sending}
         .compact=${this.compact}
+        .attachmentsDisabled=${this.attachmentsDisabled}
         .errorMsg=${this.errorMsg}
       >
         ${this.embeddedControls
@@ -94,6 +97,7 @@ const meta = {
     value: "",
     sending: false,
     compact: false,
+    attachmentsDisabled: false,
     errorMsg: "",
     embeddedControls: false,
   },
@@ -114,6 +118,7 @@ const meta = {
             .value=${args.value}
             .sending=${args.sending}
             .compact=${args.compact}
+            .attachmentsDisabled=${args.attachmentsDisabled}
             .errorMsg=${args.errorMsg}
             .embeddedControls=${args.embeddedControls}
           ></cw-story-composer-fixture>
@@ -130,6 +135,10 @@ export const Empty: Story = {};
 
 export const SlashDiscovery: Story = {
   args: { value: "/" },
+};
+
+export const CommandsWithoutAttachments: Story = {
+  args: { value: "/diff ", attachmentsDisabled: true },
 };
 
 export const FileMention: Story = {

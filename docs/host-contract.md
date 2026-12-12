@@ -74,6 +74,12 @@ a single argument with a slash looks like a path to `/diff`. It omits
 ambiguous legacy names. A ref can move, and a tag's `commit` may identify
 a tag object. Resolve the selector before paging through immutable history.
 
+For a standalone `cw-composer`, set its `repository` property to an
+object implementing only `listTree`. Add `getFilePreview` or `listBranches`
+if needed. This replaces the context host for that editor, not just the
+supplied methods. Set `repository` to `null` to opt out or `undefined`
+to inherit context. The smaller `cw-message-input` consumes no host at all.
+
 Set `cw-composer.fileMentionsDisabled=true` while a draft lacks an allocated
 workspace. It suppresses repository-backed file suggestions/previews and `/diff`
 completion. Supply its allocated `repoId` and clear the flag to resume on input.

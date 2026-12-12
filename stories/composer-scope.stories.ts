@@ -4,13 +4,17 @@ import { html } from "lit";
 import { transformSlashCommands } from "@jpahd/chatworks/slash";
 import { GcComposer } from "@jpahd/chatworks/composer";
 import { EntryType, type FilePreview, type RepoHost } from "@jpahd/chatworks/host";
-import { CwStoryHost, createStoryRepoHost } from "./support/story-host.js";
+import {
+  CwStoryHost,
+  createStoryRepoHost,
+  createStoryLlmConfigHost,
+} from "./support/story-host.js";
 
 void GcComposer;
 void CwStoryHost;
 
 const meta = {
-  title: "Chat/Composer/Repository scope",
+  title: "Chat/Composer/Host scope",
   component: "cw-composer",
   render: () => html`
     <cw-story-host>
@@ -75,6 +79,103 @@ async function fixture(canvas: HTMLElement) {
   };
   return { composer, textarea, root, setRepo, type };
 }
+
+export const ConfigurationHostChanges: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, root, type } = await fixture(canvasElement);
+    const host = canvasElement.querySelector<CwStoryHost>("cw-story-host")!;
+    const configure = async (name: string) => {
+      const config = createStoryLlmConfigHost();
+      config.discoverLocalEndpoints = async () => ({
+        endpoints: [{ name, url: "http://localhost", models: [name] }],
+      });
+      host.llmConfigHost = config;
+      await host.updateComplete;
+      await composer.updateComplete;
+      await type("/model ");
+      await waitFor(() => expect(root.querySelector("#arg-list")?.textContent).toContain(name));
+    };
+    await configure("previous-model");
+    await configure("current-model");
+    expect(root.querySelector("#arg-list")?.textContent).not.toContain("previous-model");
+  },
+};
+
+export const FileNamesOnly: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, textarea, root, type, setRepo } = await fixture(canvasElement);
+    const inherited = repo();
+    await setRepo(inherited);
+    composer.attachmentsDisabled = true;
+    composer.slashCommands = [];
+    composer.repository = { listTree: async () => tree("notes.txt") };
+    await composer.updateComplete;
+    await type("@notes");
+    await waitFor(() =>
+      expect(root.querySelector(".mention-item")?.textContent).toContain("notes.txt"),
+    );
+    expect(root.querySelector(".mention-preview, dialog, input[type=file]")).toBeNull();
+    expect(inherited.getFilePreview).not.toHaveBeenCalled();
+    expect(inherited.listTree).not.toHaveBeenCalled();
+
+    const stale = root.querySelector<HTMLElement>(".mention-item")!;
+    composer.repository = null;
+    stale.click();
+    await composer.updateComplete;
+    expect(textarea.value).toBe("@notes");
+    expect(root.querySelector(".mention-picker")).toBeNull();
+    await type("/diff main");
+    const sent = fn();
+    composer.addEventListener("gc:send", sent);
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent.mock.calls[0][0].detail).toEqual({ text: "/diff main", attachments: [] });
+  },
+};
+
+export const AttachmentScope: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, root, textarea, type } = await fixture(canvasElement);
+    await type("Keep this draft");
+    const drop = (file: File) => {
+      const data = new DataTransfer();
+      data.items.add(file);
+      root
+        .querySelector("form")!
+        .dispatchEvent(new DragEvent("drop", { dataTransfer: data, cancelable: true }));
+    };
+    const file = (name: string) => new File(["text"], name, { type: "text/plain" });
+    drop(file("one.txt"));
+    drop(file("two.txt"));
+    await waitFor(() => expect(root.querySelectorAll("cw-attachment")).toHaveLength(2));
+    const pending = deferred<ArrayBuffer>();
+    const slow = file("pending.txt");
+    const read = fn(() => pending.promise);
+    slow.arrayBuffer = read;
+    drop(slow);
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    composer.attachmentsDisabled = true;
+    await composer.updateComplete;
+    expect(root.querySelector("cw-attachment, input[type=file], .attach-btn")).toBeNull();
+    const blocked = file("blocked.txt");
+    const blockedRead = fn(async () => new ArrayBuffer(4));
+    blocked.arrayBuffer = blockedRead;
+    drop(blocked);
+    const data = new DataTransfer();
+    data.items.add(blocked);
+    textarea.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
+    composer.attachmentsDisabled = false;
+    await composer.updateComplete;
+    pending.resolve(new ArrayBuffer(4));
+    drop(file("current.txt"));
+    await waitFor(() =>
+      expect(root.querySelector("cw-attachment")?.attachment?.filename).toBe("current.txt"),
+    );
+    expect(blockedRead).not.toHaveBeenCalled();
+    expect(root.querySelectorAll("cw-attachment")).toHaveLength(1);
+    expect(textarea.value).toBe("Keep this draft");
+  },
+};
 
 export const QualifiedDiffRefs: Story = {
   play: async ({ canvasElement }) => {

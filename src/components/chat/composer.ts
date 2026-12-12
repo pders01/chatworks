@@ -19,10 +19,8 @@ import { type ClientAttachment, fmtBytes, messageOf } from "../../lib/chat-types
 import { highlight } from "../../lib/highlight.js";
 import {
   ALLOWED_ATTACHMENT_MIMES,
-  MAX_ATTACHMENT_BYTES,
-  MAX_ATTACHMENTS_TOTAL_BYTES,
   MAX_ATTACHMENTS_PER_MESSAGE,
-  readFileToAttachment,
+  readAttachmentBatch,
 } from "../../lib/attachments.js";
 import {
   SLASH_COMMANDS,
@@ -33,30 +31,52 @@ import {
   type SlashCommand,
   type ActionArgContext,
 } from "../../lib/slash.js";
-import { buildAvailabilityContext, formatSources, isProviderAvailable } from "../../lib/catalog.js";
+import {
+  type ArgSuggestion,
+  diffSuggestions,
+  modelSuggestions,
+  profileSuggestions,
+} from "./composer-suggestions.js";
 import { browserStyles } from "../../styles.js";
+import {
+  messageField,
+  messageFieldStyles,
+  sendButton,
+  syncMessageHeight,
+} from "./message-field.js";
 import "./attachment.js";
 
-// Rendered form of an action-arg suggestion. Shape mirrors ComboboxOption
-// but is local to the composer so slash.ts stays pure — lib/ has no DOM
-// imports and should stay framework-agnostic.
-interface ArgSuggestion {
-  value: string;
-  label: string;
-  description?: string;
-}
+/** Only directory listings are required for path mentions. Add previews or refs independently. */
+export type ComposerRepository = Pick<RepoHost, "listTree" | "getFilePreview"> &
+  Partial<Pick<RepoHost, "listBranches">>;
 
+/**
+ * An assembled draft editor. Listen for `gc:send` and call `clearAfterSend()`
+ * after accepting the draft. For a text-only field use the message-input entry.
+ */
 @customElement("cw-composer")
 export class GcComposer extends LitElement {
   @consume({ context: repoHostContext, subscribe: true })
   @state()
-  private repoHost?: RepoHost;
+  private contextRepo?: RepoHost;
+
+  /** Supply only the reads this editor needs. Undefined inherits Lit context; null opts out. */
+  @property({ attribute: false }) repository?: ComposerRepository | null;
+
+  private get repoHost() {
+    return this.repository === undefined ? this.contextRepo : this.repository;
+  }
+
   @consume({ context: llmConfigHostContext, subscribe: true })
-  private llmConfigHost!: LlmConfigHost;
+  @state()
+  private llmConfigHost?: LlmConfigHost;
+  private configScopeSeq = 0;
 
   @property({ type: String }) repoId = "";
   /** Suppress repository-backed mentions, previews, and path/ref completion reads. */
   @property({ type: Boolean }) fileMentionsDisabled = false;
+  /** Disable file picking, paste and drop. Enabling this discards queued and in-flight files, not text. */
+  @property({ type: Boolean, attribute: "attachments-disabled" }) attachmentsDisabled = false;
   @property({ type: Boolean }) sending = false;
   @property({ type: String }) errorMsg = "";
   // Consumer-overridable placeholder. Empty string falls back to the
@@ -65,11 +85,13 @@ export class GcComposer extends LitElement {
   // shells) can pass a product-appropriate prompt.
   @property({ type: String }) placeholder = "";
   @property({ type: Boolean, reflect: true }) compact = false;
-  /** Commands shown and interpreted by slash completion. */
+  /** Commands shown and interpreted by slash completion. Use [] for literal text. */
   @property({ attribute: false }) slashCommands: readonly SlashCommand[] = SLASH_COMMANDS;
 
   @state() private input = "";
   @state() private pendingAttachments: ClientAttachment[] = [];
+  private fileReads = Promise.resolve();
+  private fileScope = 0;
   @state() private dragActive = false;
   private dragDepth = 0;
   @state() private mentionResults: string[] = [];
@@ -90,8 +112,7 @@ export class GcComposer extends LitElement {
   @state() private commandHelpQuery = "";
 
   // Arg-completion mode: engaged after the user types a space following
-  // an action command (e.g. `/model `). Suggestions come from RPC calls
-  // made lazily and cached for the lifetime of this composer instance.
+  // an action command (e.g. `/model `). Cache results only within their host scope.
   @state() private argCtx: ActionArgContext | null = null;
   @state() private argResults: ArgSuggestion[] = [];
   @state() private showArgs = false;
@@ -102,16 +123,37 @@ export class GcComposer extends LitElement {
   private refSuggestionCache: ArgSuggestion[] | null = null;
 
   protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has("repoId") || changed.has("repoHost") || changed.has("fileMentionsDisabled")) {
+    if (changed.has("attachmentsDisabled") && this.attachmentsDisabled) {
+      this.clearFiles();
+      this.dragDepth = 0;
+      this.dragActive = false;
+    }
+    if (changed.has("slashCommands")) {
+      this.showSlash = false;
+      this.slashResults = [];
+    }
+    const repoChanged =
+      changed.has("repoId") ||
+      changed.has("repository") ||
+      (changed.has("contextRepo") && this.repository === undefined) ||
+      changed.has("fileMentionsDisabled");
+    if (changed.has("llmConfigHost")) {
+      this.configScopeSeq++;
+      this.profileSuggestionCache = null;
+      this.modelSuggestionCache = null;
+    }
+    if (repoChanged) {
       this.repoScopeSeq++;
       this.dirCache.clear();
       this.refSuggestionCache = null;
       this.checkMentionSeq++;
-      this.argFetchSeq++;
       this.mentionResults = [];
       this.mentionIdx = -1;
       this.showMentions = false;
       this.clearMentionPreview();
+    }
+    if (repoChanged || changed.has("llmConfigHost") || changed.has("slashCommands")) {
+      this.argFetchSeq++;
       this.argCtx = null;
       this.argResults = [];
       this.argIdx = 0;
@@ -168,19 +210,30 @@ export class GcComposer extends LitElement {
   /** Public: reset after send. */
   clearAfterSend() {
     this.input = "";
-    this.pendingAttachments = [];
-    const ta = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
-    if (ta) ta.style.height = "auto";
+    this.clearFiles();
+    this.argFetchSeq++;
+    this.checkMentionSeq++;
+    this.showSlash = this.showArgs = this.showMentions = false;
+    this.clearMentionPreview();
   }
 
   private fire<T>(name: string, detail: T) {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   }
 
-  private onInput(e: Event) {
-    const ta = e.target as HTMLTextAreaElement;
-    this.input = ta.value;
-    this.autoResize(ta);
+  protected override updated(changed: PropertyValues) {
+    if (changed.has("input")) syncMessageHeight(this.renderRoot);
+    if (changed.has("slashCommands")) this.closeCommandHelp();
+    if (
+      changed.has("attachmentsDisabled") &&
+      this.attachmentsDisabled &&
+      changed.get("attachmentsDisabled") === false
+    )
+      this.emitInputChanged();
+  }
+
+  private onInput(value: string) {
+    this.input = value;
     void this.checkMention();
     this.checkSlash();
     void this.checkArgContext();
@@ -201,6 +254,7 @@ export class GcComposer extends LitElement {
   }
 
   private async checkArgContext() {
+    const seq = ++this.argFetchSeq;
     const ta = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
     if (!ta) return;
     const pos = ta.selectionStart;
@@ -219,7 +273,6 @@ export class GcComposer extends LitElement {
     this.showSlash = false;
     this.argCtx = ctx;
     const { priorArgs, currentToken } = splitArgPartial(ctx.command.argCompletion, ctx.partial);
-    const seq = ++this.argFetchSeq;
     const isCurrentScope = this.repoScopeGuard();
     const all = await this.loadArgSuggestions(
       ctx.command.command ?? ctx.command.trigger,
@@ -240,65 +293,21 @@ export class GcComposer extends LitElement {
     priorArgs: string[],
     currentToken: string,
   ): Promise<ArgSuggestion[]> {
-    if (trigger === "profile") {
-      if (this.profileSuggestionCache) return this.profileSuggestionCache;
+    if (trigger === "profile" || trigger === "model") {
+      const host = this.llmConfigHost;
+      if (!host) return [];
+      const cached =
+        trigger === "profile" ? this.profileSuggestionCache : this.modelSuggestionCache;
+      if (cached) return cached;
+      const scope = this.configScopeSeq;
       try {
-        const resp = await this.llmConfigHost.listProfiles({});
-        const list = (resp.profiles ?? []).map((p) => ({
-          value: p.name,
-          label: p.name,
-          description: `${p.backend} · ${p.model || "backend default"}`,
-        }));
-        this.profileSuggestionCache = list;
+        const list = await (trigger === "profile"
+          ? profileSuggestions(host)
+          : modelSuggestions(host));
+        if (scope !== this.configScopeSeq || host !== this.llmConfigHost) return [];
+        if (trigger === "profile") this.profileSuggestionCache = list;
+        else this.modelSuggestionCache = list;
         return list;
-      } catch {
-        return [];
-      }
-    }
-    if (trigger === "model") {
-      if (this.modelSuggestionCache) return this.modelSuggestionCache;
-      try {
-        // Fetch catalog + local endpoints + profiles + current config
-        // in parallel so we can filter the catalog to *callable*
-        // providers. Without this filter, /model would surface Claude
-        // and GPT-4o even when the user has no Anthropic/OpenAI key —
-        // picking one just leaves the config in a broken state or,
-        // worse, sends a key meant for another provider.
-        const [catResp, localResp, profilesResp, configResp] = await Promise.all([
-          this.llmConfigHost.getProviderCatalog({}).catch(() => null),
-          this.llmConfigHost.discoverLocalEndpoints({}).catch(() => null),
-          this.llmConfigHost.listProfiles({}).catch(() => null),
-          this.llmConfigHost.getConfig({}).catch(() => null),
-        ]);
-        const ctx = buildAvailabilityContext(
-          localResp?.endpoints ?? [],
-          profilesResp?.profiles ?? [],
-          configResp?.entries ?? [],
-        );
-        const seen = new Set<string>();
-        const out: ArgSuggestion[] = [];
-        for (const ep of localResp?.endpoints ?? []) {
-          for (const id of ep.models ?? []) {
-            if (seen.has(id)) continue;
-            seen.add(id);
-            out.push({ value: id, label: id, description: `${ep.name} (local)` });
-          }
-        }
-        for (const prov of catResp?.providers ?? []) {
-          if (!isProviderAvailable(prov, ctx)) continue;
-          for (const m of prov.models ?? []) {
-            if (seen.has(m.id)) continue;
-            seen.add(m.id);
-            const sourceTag = formatSources(m.sources);
-            out.push({
-              value: m.id,
-              label: m.name || m.id,
-              description: sourceTag ? `${prov.name} · ${sourceTag}` : prov.name,
-            });
-          }
-        }
-        this.modelSuggestionCache = out;
-        return out;
       } catch {
         return [];
       }
@@ -321,52 +330,14 @@ export class GcComposer extends LitElement {
     if (this.fileMentionsDisabled) return [];
     const isCurrentScope = this.repoScopeGuard();
     if (this.refSuggestionCache) return this.refSuggestionCache;
-    const shortcuts: ArgSuggestion[] = [
-      { value: "HEAD", label: "HEAD", description: "latest commit" },
-      { value: "HEAD~1", label: "HEAD~1", description: "one commit back" },
-      { value: "HEAD~3", label: "HEAD~3", description: "three commits back" },
-      { value: "HEAD~5", label: "HEAD~5", description: "five commits back" },
-      { value: "HEAD~10", label: "HEAD~10", description: "ten commits back" },
-    ];
-    if (!this.repoHost) {
-      this.refSuggestionCache = shortcuts;
-      return shortcuts;
-    }
+    if (!this.repoHost?.listBranches) return diffSuggestions();
     try {
-      const resp = await this.repoHost.listBranches({ repoId: this.repoId });
+      const { branches, tags } = await this.repoHost.listBranches({ repoId: this.repoId });
       if (!isCurrentScope()) return [];
-      const names = new Set<string>();
-      const ambiguous = new Set<string>();
-      for (const { name } of [...resp.branches, ...resp.tags]) {
-        if (names.has(name)) ambiguous.add(name);
-        names.add(name);
-      }
-      const suggestions = (entries: typeof resp.branches, kind: "heads" | "tags") =>
-        entries.flatMap(({ name, fullRef, subject }) => {
-          // A legacy display name may already be shortened to heads/foo or tags/foo.
-          if (
-            fullRef
-              ? !fullRef.startsWith(`refs/${kind}/`)
-              : ambiguous.has(name) || /^(refs|heads|tags|remotes)\//.test(name)
-          )
-            return [];
-          const ref = fullRef || name;
-          if (!ref || /\s|\]|\.\./.test(ref)) return [];
-          // A bare argument containing "/" is a file path in the /diff grammar.
-          return [
-            {
-              value: `${ref}..HEAD`,
-              label: name,
-              description: kind === "tags" ? "tag" : subject || "branch",
-            },
-          ];
-        });
-      const branches = suggestions(resp.branches, "heads");
-      const tags = suggestions(resp.tags, "tags");
-      this.refSuggestionCache = [...shortcuts, ...branches, ...tags];
+      this.refSuggestionCache = diffSuggestions(branches, tags);
       return this.refSuggestionCache;
     } catch {
-      return shortcuts;
+      return diffSuggestions();
     }
   }
 
@@ -552,11 +523,6 @@ export class GcComposer extends LitElement {
     });
   }
 
-  private autoResize(ta: HTMLTextAreaElement) {
-    ta.style.height = "auto";
-    ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.4) + "px";
-  }
-
   private async checkMention() {
     const seq = ++this.checkMentionSeq;
     const isCurrentScope = this.repoScopeGuard();
@@ -683,7 +649,7 @@ export class GcComposer extends LitElement {
     });
   }
 
-  private onKeydown(e: KeyboardEvent) {
+  private onKeydown(e: KeyboardEvent, current: () => boolean) {
     if (this.showMentions && this.mentionResults.length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -781,7 +747,10 @@ export class GcComposer extends LitElement {
         // keep editing. Directory suggestions never submit.
         const autoSubmit = cmd?.kind === "action" && !isDir;
         this.acceptArgSuggestion(sugg);
-        if (autoSubmit) queueMicrotask(() => this.submit());
+        if (autoSubmit)
+          queueMicrotask(() => {
+            if (current()) this.submit();
+          });
         return;
       }
       if (e.key === "Escape") {
@@ -790,17 +759,13 @@ export class GcComposer extends LitElement {
         return;
       }
     }
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      this.submit();
-    }
   }
 
   private submit() {
     if (this.sending) return;
     // Action commands short-circuit the LLM send and fire an event
     // for the parent to handle (switch model, activate profile, etc.).
-    // /help is handled locally via a toast rather than eventing up.
+    // /help opens a local dialog rather than eventing up.
     const action = parseSlashAction(this.input, this.slashCommands);
     if (action) {
       this.input = "";
@@ -812,46 +777,34 @@ export class GcComposer extends LitElement {
       return;
     }
     const text = transformSlashCommands(this.input, this.slashCommands).trim();
-    const attachments = this.pendingAttachments;
+    const attachments = this.attachmentsDisabled ? [] : this.pendingAttachments;
     if (!text && attachments.length === 0) return;
     this.fire("gc:send", { text, attachments });
   }
 
-  private async addFiles(files: FileList | File[] | null | undefined) {
-    if (!files || files.length === 0) return;
-    const existing = this.pendingAttachments;
-    const additions: ClientAttachment[] = [];
-    const rejections: string[] = [];
-    let runningTotal = existing.reduce((n, a) => n + a.size, 0);
-    for (const f of Array.from(files)) {
-      if (existing.length + additions.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
-        rejections.push(`max ${MAX_ATTACHMENTS_PER_MESSAGE} attachments reached`);
-        break;
-      }
-      if (!ALLOWED_ATTACHMENT_MIMES.has(f.type)) {
-        rejections.push(`${f.name}: unsupported type ${f.type || "unknown"}`);
-        continue;
-      }
-      if (f.size > MAX_ATTACHMENT_BYTES) {
-        rejections.push(
-          `${f.name}: too large (${fmtBytes(f.size)} > ${fmtBytes(MAX_ATTACHMENT_BYTES)})`,
-        );
-        continue;
-      }
-      if (runningTotal + f.size > MAX_ATTACHMENTS_TOTAL_BYTES) {
-        rejections.push(`${f.name}: would exceed total size cap`);
-        continue;
-      }
-      try {
-        const att = await readFileToAttachment(f);
-        additions.push(att);
-        runningTotal += att.size;
-      } catch (e) {
-        rejections.push(`${f.name}: ${messageOf(e)}`);
-      }
-    }
+  private clearFiles() {
+    this.fileScope++;
+    this.fileReads = Promise.resolve();
+    this.pendingAttachments = [];
+  }
+
+  private addFiles(files: FileList | null | undefined) {
+    if (this.attachmentsDisabled || this.sending || !files?.length) return;
+    // FileList can become empty when the paste/drop handler returns. Snapshot it
+    // now, but apply each batch against the limits remaining after earlier reads.
+    const batch = Array.from(files);
+    const scope = this.fileScope;
+    this.fileReads = this.fileReads.then(() => this.appendFiles(batch, scope));
+    return this.fileReads;
+  }
+
+  private async appendFiles(batch: File[], scope: number) {
+    const current = () => scope === this.fileScope && !this.attachmentsDisabled && !this.sending;
+    if (!current()) return;
+    const { additions, rejections } = await readAttachmentBatch(this.pendingAttachments, batch);
+    if (!current()) return;
     if (additions.length > 0) {
-      this.pendingAttachments = [...existing, ...additions];
+      this.pendingAttachments = [...this.pendingAttachments, ...additions];
       this.fire("gc:announce", {
         message: `${additions.length} attachment${additions.length === 1 ? "" : "s"} added`,
       });
@@ -869,13 +822,14 @@ export class GcComposer extends LitElement {
     this.emitInputChanged();
   }
 
-  private async onPickFiles(e: Event) {
+  private onPickFiles(e: Event) {
     const input = e.target as HTMLInputElement;
-    await this.addFiles(input.files);
+    void this.addFiles(input.files);
     input.value = "";
   }
 
   private async onPasteAttach(e: ClipboardEvent) {
+    if (this.attachmentsDisabled || this.sending) return;
     const items = e.clipboardData?.files;
     if (items && items.length > 0) {
       e.preventDefault();
@@ -884,24 +838,27 @@ export class GcComposer extends LitElement {
   }
 
   private onDragEnter(e: DragEvent) {
-    if (!e.dataTransfer?.types.includes("Files")) return;
+    if (this.attachmentsDisabled || this.sending || !e.dataTransfer?.types.includes("Files"))
+      return;
     e.preventDefault();
     this.dragDepth++;
     this.dragActive = true;
   }
 
   private onDragOver(e: DragEvent) {
-    if (!e.dataTransfer?.types.includes("Files")) return;
+    if (this.attachmentsDisabled || !e.dataTransfer?.types.includes("Files")) return;
     e.preventDefault();
   }
 
   private onDragLeave(e: DragEvent) {
+    if (this.attachmentsDisabled) return;
     e.preventDefault();
     this.dragDepth = Math.max(0, this.dragDepth - 1);
     if (this.dragDepth === 0) this.dragActive = false;
   }
 
   private async onDrop(e: DragEvent) {
+    if (this.attachmentsDisabled) return;
     e.preventDefault();
     this.dragDepth = 0;
     this.dragActive = false;
@@ -1074,7 +1031,32 @@ export class GcComposer extends LitElement {
     </dialog>`;
   }
 
+  private inputLabel() {
+    const features = ["Message input"];
+    if (!this.fileMentionsDisabled && this.repoHost) features.push("type @ for file autocomplete");
+    if (this.slashCommands.length) features.push("type / for slash commands");
+    features.push("Enter to send");
+    if (!this.attachmentsDisabled) features.push("drop files to attach");
+    return features.join(", ");
+  }
+
   override render() {
+    // A caller can replace a capability before Lit removes the old controls.
+    const inScope = this.repoScopeGuard();
+    const commands = this.slashCommands;
+    const config = this.llmConfigHost;
+    const current = () =>
+      inScope() &&
+      commands === this.slashCommands &&
+      config === this.llmConfigHost &&
+      !this.sending;
+    const handleKey = (event: KeyboardEvent) => {
+      if (!current()) {
+        if (event.key === "Enter") event.preventDefault();
+        return;
+      }
+      this.onKeydown(event, current);
+    };
     return html`
       <form
         class="composer ${this.dragActive ? "drag-active" : ""} ${this.showMentions
@@ -1103,34 +1085,37 @@ export class GcComposer extends LitElement {
                 )}
               </div>`
             : nothing}
-          <textarea
-            part="input"
-            .value=${this.input}
-            @input=${this.onInput}
-            @keydown=${this.onKeydown}
-            @paste=${this.onPasteAttach}
-            placeholder=${this.placeholder ||
-            "ask about the repo — use @path/to/file to pin content"}
-            ?disabled=${this.sending}
-            rows="1"
-            aria-label="Message input — type @ for file autocomplete or / for slash commands, Enter to send, drop files to attach"
-            aria-describedby="composer-status"
-            aria-autocomplete="list"
-            aria-controls=${this.showMentions
+          ${messageField({
+            value: this.input,
+            disabled: this.sending,
+            placeholder:
+              this.placeholder ||
+              (this.fileMentionsDisabled || !this.repoHost
+                ? "Write a message"
+                : "ask about the repo — use @path/to/file to pin content"),
+            label: this.inputLabel(),
+            describedBy: "composer-status",
+            onInput: (value) => this.onInput(value),
+            onShortcut: handleKey,
+            onPaste: this.onPasteAttach,
+            autocomplete:
+              this.slashCommands.length > 0 || (!this.fileMentionsDisabled && !!this.repoHost),
+            list: this.showMentions
               ? "mention-list"
               : this.showSlash
                 ? "slash-list"
                 : this.showArgs
                   ? "arg-list"
-                  : nothing}
-            aria-activedescendant=${this.showMentions && this.mentionIdx >= 0
-              ? `mention-option-${this.mentionIdx}`
-              : this.showSlash
-                ? `slash-option-${this.slashIdx}`
-                : this.showArgs
-                  ? `arg-option-${this.argIdx}`
-                  : nothing}
-          ></textarea>
+                  : undefined,
+            active:
+              this.showMentions && this.mentionIdx >= 0
+                ? `mention-option-${this.mentionIdx}`
+                : this.showSlash
+                  ? `slash-option-${this.slashIdx}`
+                  : this.showArgs
+                    ? `arg-option-${this.argIdx}`
+                    : undefined,
+          })}
           ${this.showMentions
             ? html`<div
                 class="mention-picker ${this.repoHost?.getFilePreview ? "with-preview" : ""}"
@@ -1143,7 +1128,7 @@ export class GcComposer extends LitElement {
                   role="listbox"
                   aria-label="Workspace files"
                   tabindex="0"
-                  @keydown=${this.onKeydown}
+                  @keydown=${handleKey}
                 >
                   ${this.mentionResults.map(
                     (p, i) => html`<li
@@ -1152,8 +1137,12 @@ export class GcComposer extends LitElement {
                       class="mention-item ${i === this.mentionIdx ? "active" : ""}"
                       part="mention-item ${i === this.mentionIdx ? "active" : ""}"
                       aria-selected=${i === this.mentionIdx ? "true" : "false"}
-                      @pointerenter=${() => this.selectMention(i)}
-                      @click=${() => this.insertMention(p)}
+                      @pointerenter=${() => {
+                        if (current()) this.selectMention(i);
+                      }}
+                      @click=${() => {
+                        if (current()) this.insertMention(p);
+                      }}
                     >
                       ${p}
                     </li>`,
@@ -1170,7 +1159,7 @@ export class GcComposer extends LitElement {
                 role="listbox"
                 aria-label="Slash commands"
                 tabindex="0"
-                @keydown=${this.onKeydown}
+                @keydown=${handleKey}
               >
                 ${this.slashResults.map(
                   (c, i) => html`<li
@@ -1179,7 +1168,9 @@ export class GcComposer extends LitElement {
                     class="slash-item ${i === this.slashIdx ? "active" : ""}"
                     part="slash-item ${i === this.slashIdx ? "active" : ""}"
                     aria-selected=${i === this.slashIdx ? "true" : "false"}
-                    @click=${() => this.acceptSlash(c)}
+                    @click=${() => {
+                      if (current()) this.acceptSlash(c);
+                    }}
                     title=${`${c.label} — ${c.hint}\n${c.example}`}
                   >
                     <span class="slash-label" part="slash-label">${c.label}</span>
@@ -1201,7 +1192,7 @@ export class GcComposer extends LitElement {
                 role="listbox"
                 aria-label="${this.argCtx.command.label} arguments"
                 tabindex="0"
-                @keydown=${this.onKeydown}
+                @keydown=${handleKey}
               >
                 ${this.argResults.map(
                   (s, i) => html`<li
@@ -1219,8 +1210,12 @@ export class GcComposer extends LitElement {
                       const cmd = this.argCtx?.command;
                       const isDir = s.value.endsWith("/");
                       const autoSubmit = cmd?.kind === "action" && !isDir;
+                      if (!current()) return;
                       this.acceptArgSuggestion(s);
-                      if (autoSubmit) queueMicrotask(() => this.submit());
+                      if (autoSubmit)
+                        queueMicrotask(() => {
+                          if (current()) this.submit();
+                        });
                     }}
                   >
                     <span class="arg-label" part="arg-label">${s.label}</span>
@@ -1238,47 +1233,11 @@ export class GcComposer extends LitElement {
                 : this.sending
                   ? html`<span class="dim" part="dim">Generating response…</span>`
                   : html`<span class="dim" part="dim"
-                      >Enter to send · Shift+Enter for a new line · Paste or attach files</span
+                      >Enter to send · Shift+Enter for a new
+                      line${this.attachmentsDisabled ? nothing : " · Paste or attach files"}</span
                     >`}
             </span>
-            <input
-              type="file"
-              class="attach-input"
-              part="attach-input"
-              multiple
-              accept=${[...ALLOWED_ATTACHMENT_MIMES].join(",")}
-              @change=${(e: Event) => void this.onPickFiles(e)}
-              aria-hidden="true"
-              tabindex="-1"
-            />
-            <button
-              type="button"
-              class="attach-btn"
-              part="attach-btn"
-              aria-label="Attach file"
-              title="Attach file"
-              ?disabled=${this.sending ||
-              this.pendingAttachments.length >= MAX_ATTACHMENTS_PER_MESSAGE}
-              @click=${() => {
-                const el = this.renderRoot.querySelector<HTMLInputElement>(".attach-input");
-                el?.click();
-              }}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 14 14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path
-                  d="M10.5 6.5 6 11a2.5 2.5 0 0 1-3.54-3.54L7.5 2.5a1.75 1.75 0 0 1 2.47 2.47L5.5 9.44"
-                />
-              </svg>
-            </button>
+            ${this.attachmentsDisabled ? nothing : this.renderFilePicker()}
             ${this.sending
               ? html`<button
                   type="button"
@@ -1292,31 +1251,52 @@ export class GcComposer extends LitElement {
                   </svg>
                   stop
                 </button>`
-              : html`<button
-                  type="submit"
-                  aria-label="Send message"
-                  class="send"
-                  part="send"
-                  ?disabled=${!this.input.trim() && this.pendingAttachments.length === 0}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M8 12V4M4 7l4-4 4 4" />
-                  </svg>
-                </button>`}
+              : sendButton(!this.input.trim() && this.pendingAttachments.length === 0)}
           </div>
         </div>
       </form>
-      ${this.renderCommandHelp()}
+      ${this.slashCommands.length ? this.renderCommandHelp() : nothing}
     `;
+  }
+
+  private renderFilePicker() {
+    return html`<input
+        type="file"
+        class="attach-input"
+        part="attach-input"
+        multiple
+        accept=${[...ALLOWED_ATTACHMENT_MIMES].join(",")}
+        @change=${this.onPickFiles}
+        aria-hidden="true"
+        tabindex="-1"
+      />
+      <button
+        type="button"
+        class="attach-btn"
+        part="attach-btn"
+        aria-label="Attach file"
+        title="Attach file"
+        ?disabled=${this.sending || this.pendingAttachments.length >= MAX_ATTACHMENTS_PER_MESSAGE}
+        @click=${() => {
+          const el = this.renderRoot.querySelector<HTMLInputElement>(".attach-input");
+          el?.click();
+        }}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 14 14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M10.5 6.5 6 11a2.5 2.5 0 0 1-3.54-3.54L7.5 2.5a1.75 1.75 0 0 1 2.47 2.47L5.5 9.44"
+          />
+        </svg>
+      </button>`;
   }
 
   private renderAttachment(attachment: ClientAttachment, index: number) {
@@ -1332,6 +1312,7 @@ export class GcComposer extends LitElement {
 
   static override styles = css`
     ${browserStyles}
+    ${messageFieldStyles}
     :host {
       display: block;
       container-type: inline-size;
@@ -1377,19 +1358,6 @@ export class GcComposer extends LitElement {
       padding: 0.42rem 0.65rem var(--space-1, 0.25rem);
       gap: var(--space-1, 0.25rem);
       transform: translateX(calc(var(--composer-gutter, 0px) / 2));
-    }
-    textarea {
-      width: 100%;
-      box-sizing: border-box;
-      resize: none;
-      padding: var(--space-1, 0.25rem);
-      min-height: 2.5rem;
-      max-height: 40vh;
-      overflow-y: auto;
-      border: 0;
-      color: inherit;
-      background: transparent;
-      field-sizing: content;
     }
     /* Slash completion remains a compact popover. File mentions expand the
        composer in-flow so the picker can use enough space without clipping. */
@@ -1716,25 +1684,6 @@ export class GcComposer extends LitElement {
       color: var(--cw-muted-color);
       font-size: 0.875rem;
     }
-    .send {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 2.25rem;
-      height: 2.25rem;
-      padding: 0;
-      border-color: Highlight;
-      color: HighlightText;
-      background: Highlight;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .send:disabled {
-      border-color: var(--cw-border-color);
-      color: var(--cw-muted-color);
-      background: ButtonFace;
-      cursor: not-allowed;
-    }
     .stop {
       display: flex;
       align-items: center;
@@ -1871,6 +1820,4 @@ declare global {
   interface HTMLElementTagNameMap {
     "cw-composer": GcComposer;
   }
-  // Event payloads are declared centrally in web/src/lib/events.ts so
-  // every consumer sees the same contract.
 }

@@ -4,6 +4,7 @@
  * @module session-sidebar
  */
 import { LitElement, html, css, nothing } from "lit";
+import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
@@ -208,7 +209,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
         part="session-filter"
         type="search"
         placeholder="${filterLabel}…"
-        .value=${this.sessionFilter}
+        .value=${live(this.sessionFilter)}
         @input=${(e: Event) => {
           if (!current(e)) return;
           this.resetInteraction();
@@ -343,6 +344,16 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
           : nothing}
       </div>
     </li>`;
+  }
+
+  /**
+   * Clear a nonempty title filter, cancelling any rename or delete confirmation
+   * as typing in the field would. Does not select a session or request focus.
+   */
+  clearFilter(): void {
+    if (!this.sessionFilter) return;
+    this.resetInteraction();
+    this.sessionFilter = "";
   }
 
   /** Focus New chat, or the filter when the action is omitted. */

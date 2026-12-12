@@ -118,6 +118,41 @@ test("navigation needs only summaries and the host acknowledges selection", asyn
   expect(selected).toEqual(["two"]);
 });
 
+test("a host can reveal a newly selected row without moving focus or emitting a selection", async () => {
+  const box = sidebar();
+  const selected: string[] = [];
+  box.addEventListener("gc:select-session", (e) => selected.push(e.detail.sessionId));
+  await box.updateComplete;
+  const root = box.shadowRoot!;
+  const filter = root.querySelector<HTMLInputElement>(".session-filter")!;
+  filter.focus();
+  filter.value = "One";
+  filter.dispatchEvent(new Event("input"));
+  box.selected = "two";
+  await box.updateComplete;
+  expect(root.querySelector(".selected")).toBeNull();
+  box.clearFilter();
+  box.clearFilter();
+  await box.updateComplete;
+  expect(filter.value).toBe("");
+  expect(root.activeElement).toBe(filter);
+  expect(root.querySelector(".selected")?.textContent).toContain("Two");
+  expect(box.selected).toBe("two");
+  expect(selected).toEqual([]);
+});
+
+test("clearing during input also clears the native field before the next paint", async () => {
+  const box = sidebar();
+  await box.updateComplete;
+  const filter = box.shadowRoot!.querySelector<HTMLInputElement>(".session-filter")!;
+  filter.addEventListener("input", () => box.clearFilter());
+  filter.value = "One";
+  filter.dispatchEvent(new Event("input"));
+  await box.updateComplete;
+  expect(filter.value).toBe("");
+  expect(box.shadowRoot!.querySelectorAll(".sess").length).toBe(2);
+});
+
 test("restoring actions does not reactivate detached buttons", async () => {
   const box = sidebar();
   const calls: string[] = [];

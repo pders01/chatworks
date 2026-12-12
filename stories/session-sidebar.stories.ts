@@ -97,7 +97,14 @@ export const ThreadLabels: Story = {
     expect(filter).toHaveAccessibleName("Filter threads");
     await userEvent.type(filter, "not in the list");
     expect(root.textContent).toContain("No matching threads");
-    await userEvent.keyboard("{Control>}a{/Control}{Backspace}");
+    sidebar.selected = storySessions[1].id;
+    sidebar.clearFilter();
+    await sidebar.updateComplete;
+    expect(filter.value).toBe("");
+    expect(root.activeElement).toBe(filter);
+    expect(root.querySelector('[aria-current="true"]')?.textContent).toContain(
+      storySessions[1].title,
+    );
   },
 };
 

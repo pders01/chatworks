@@ -170,17 +170,18 @@ conversation. Use stable, unique turn IDs and replace the array when content
 changes. Set `label` to distinguish the transcript from other conversations
 on the page. It names the log for assistive technology without adding a
 visible heading. An omitted or blank label defaults to “Chat messages”.
-This example only offers **copy**.
+This example only offers **copy**. The application supplies the token
+counts and an illustrative price label.
 
 <div class="dark:sl-hidden">
 
-![Two message turns about planting tomatoes, with copy buttons but no edit or regenerate actions.](../../assets/screenshots/transcript-light.png)
+![A copy-only transcript. The reply shows 1,284 input tokens, 412 output tokens and the supplied estimate of €0.009.](../../assets/screenshots/transcript-light.png)
 
 </div>
 
 <div class="light:sl-hidden">
 
-![Two message turns about planting tomatoes, with copy buttons but no edit or regenerate actions.](../../assets/screenshots/transcript-dark.png)
+![A copy-only transcript. The reply shows 1,284 input tokens, 412 output tokens and the supplied estimate of €0.009.](../../assets/screenshots/transcript-dark.png)
 
 </div>
 
@@ -193,7 +194,11 @@ list.label = "Garden discussion";
 list.actions = ["copy"];
 list.turns = [
   { id: "question", role: MessageRole.USER, content: "When should we plant the tomatoes?" },
-  { id: "answer", role: MessageRole.ASSISTANT, content: "Wait until the last frost has passed." },
+  {
+    id: "answer", role: MessageRole.ASSISTANT,
+    content: "Wait until the last frost has passed.",
+    tokensIn: 1_284, tokensOut: 412, costLabel: "Estimated €0.009",
+  },
 ];
 list.addEventListener("gc:update-turns", ({ detail }) => {
   list.turns = detail.updater(list.turns);
@@ -218,6 +223,44 @@ property for the standard controls, or name just the ones you support:
   suppress resend actions.
 
 These are requests to the parent. The list never sends a message itself.
+
+### Show usage and optional cost
+
+Both `cw-chat-turn` and `cw-message-list` display the counts you supply on
+a reply. Omit an unknown count rather than setting it to zero. During
+streaming, the progress indicator takes the place of this metadata.
+
+Omit `costLabel` for counts alone. You can also supply just a label, such
+as “Included in subscription”. The label is plain text, not an amount used
+for send confirmation. For a live reply, assign a new turn with the label
+once you know the applicable price.
+
+If you know the rates, [`estimateCostUsd`](/api/catalog/functions/estimatecostusd/)
+calculates a numeric estimate. For example, to replace the euro label above
+with a USD estimate using **synthetic** rates per million tokens:
+
+```ts
+import { estimateCostUsd } from "@jpahd/chatworks/catalog";
+
+const reply = list.turns[1];
+const rates = { in: 3, out: 12 };
+if (reply.tokensIn != null && reply.tokensOut != null) {
+  const usd = estimateCostUsd(reply.tokensIn, reply.tokensOut, rates);
+  list.turns = list.turns.map(turn =>
+    turn === reply ? { ...turn, costLabel: "Estimated $" + usd.toFixed(3) } : turn
+  );
+}
+```
+
+When using [`findModelPricing`](/api/catalog/functions/findmodelpricing/),
+pass only the relevant provider: `findModelPricing(id, [provider])`.
+The first matching model ID wins. Check for `null` before estimating:
+unknown pricing and explicit zero rates both produce a numeric estimate
+of zero.
+
+If you want the fixed rates from `@jpahd/chatworks/chat-types`, set
+`costLabel` to the result of [`estimateCost(model, tokensIn, tokensOut)`](/api/chat-types/functions/estimatecost/).
+It assumes fallback rates even for unknown models. Neither estimate is a bill.
 
 ## Render a streamed reply
 

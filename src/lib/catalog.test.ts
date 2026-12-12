@@ -265,6 +265,13 @@ describe("findModelPricing", () => {
     expect(findModelPricing("gpt-4o", cat)).toEqual({ in: 2.5, out: 10 });
   });
 
+  test("keeps listed zero rates distinct from a missing model and uses the first match", () => {
+    const free = catalogWith([{ id: "shared", in: 0, out: 0 }]);
+    const paid = catalogWith([{ id: "shared", in: 3, out: 12 }]);
+    expect(findModelPricing("shared", [...free, ...paid])).toEqual({ in: 0, out: 0 });
+    expect(findModelPricing("shared", [...paid, ...free])).toEqual({ in: 3, out: 12 });
+  });
+
   test("returns null when model isn't in catalog", () => {
     const cat = catalogWith([{ id: "gpt-4o", in: 2.5, out: 10 }]);
     expect(findModelPricing("missing-model", cat)).toBeNull();

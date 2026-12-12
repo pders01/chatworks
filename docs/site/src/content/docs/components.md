@@ -16,17 +16,19 @@ Connect adapter and registers components you may not need.
 Use [`/chat-turn`](/api/chat-turn/overview/) for [one message](/).
 The same element can show a reasoning summary, tool activity and attachments.
 In this example, the **copy** and **regenerate** buttons come from the
-application through the `actions` slot.
+application through the `actions` slot. The reply shows token counts without
+assuming a price. [Supply a cost label](/conversations/#show-usage-and-optional-cost)
+if your application knows what to display.
 
 <div class="dark:sl-hidden">
 
-![An assistant turn with copy and regenerate controls, collapsed thinking and tool details, and a reply.](../../assets/screenshots/chat-turn-light.png)
+![An assistant turn with copy and regenerate controls, a model name in the header and token counts below the reply.](../../assets/screenshots/chat-turn-light.png)
 
 </div>
 
 <div class="light:sl-hidden">
 
-![An assistant turn with copy and regenerate controls, collapsed thinking and tool details, and a reply.](../../assets/screenshots/chat-turn-dark.png)
+![An assistant turn with copy and regenerate controls, a model name in the header and token counts below the reply.](../../assets/screenshots/chat-turn-dark.png)
 
 </div>
 

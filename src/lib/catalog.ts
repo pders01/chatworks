@@ -248,10 +248,11 @@ export interface ModelPricing {
   out: number;
 }
 
-/** Look up pricing for a model by scanning the catalog. Returns null
- * if the model isn't listed, or if it's listed but priced at 0 on both
- * axes (free models — caller decides whether that still means "free"
- * or "unknown pricing" in context). */
+/**
+ * Return the rates for the first exact model ID match in catalog order.
+ * A matching entry with two zero rates returns `{ in: 0, out: 0 }`; no match
+ * returns `null`. If providers share an ID, pass just the intended provider.
+ */
 export function findModelPricing(
   modelId: string,
   catalog: readonly CatalogProvider[],
@@ -266,19 +267,20 @@ export function findModelPricing(
   return null;
 }
 
-/** Convert a character count to a rough token count. 1 token ≈ 4 chars
- * for English prose is the well-known heuristic; code and non-English
- * text will diverge, but for pre-send cost estimation this is fine —
- * the actual count comes back with the turn and the estimate's job is
- * "give the user a ballpark before they commit." */
+/**
+ * Estimate one token per four characters, rounded up. This is a rough
+ * heuristic for English prose, not a tokenizer or a bound on usage.
+ */
 export function estimateTokensFromChars(chars: number): number {
   return Math.ceil(chars / 4);
 }
 
-/** Combine input/output token counts with a pricing pair to produce a
- * USD cost. Returns 0 when pricing is null (unknown) — callers should
- * render "unknown" separately if that's a material distinction for
- * them; most surfaces just want "the number or zero." */
+/**
+ * Estimate USD from token counts and rates per million tokens.
+ * A missing rate pair (`null`) returns zero for compatibility. Check the
+ * pricing object first to distinguish an unknown rate from a zero rate.
+ * This estimate is not a billed amount.
+ */
 export function estimateCostUsd(
   tokensIn: number,
   tokensOut: number,

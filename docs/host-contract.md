@@ -178,6 +178,19 @@ approval. Cancelling a retry, edit or regeneration leaves the transcript
 and any unrelated draft intact. These checks guide the user; the host
 must enforce routing and cost policy when it accepts the request.
 
+The session header shows token totals, not a bill. The view estimates
+remote sends from the draft and catalog rates. A missing rate contributes
+zero to the calculation, which does **not** mean the call is free.
+Once a remote route is approved, missing pricing alone won't trigger a new
+prompt. The threshold defaults to USD 1; set `sessionMaxCostKey` to read a
+positive USD threshold from a configuration entry. Exceeding it prompts
+for confirmation rather than blocking the send.
+
+The view tracks estimated costs from completed requests in memory using
+reported usage and the rates selected for each request. Loading history
+restores token counts, not past expenditure. A display-only `Turn.costLabel`
+doesn't affect either calculation.
+
 For a single profile, import `@jpahd/chatworks/connection-wizard` and
 mount `cw-connection-wizard`. Provide `catalog`, `localEndpoints` and an
 optional existing `profile` as properties. On `gc-profile-save`, the host

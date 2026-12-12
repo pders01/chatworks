@@ -156,6 +156,9 @@ export const Archive: Story = {
             id: "answer",
             role: MessageRole.ASSISTANT,
             content: "Wait until the last frost has passed.",
+            tokensIn: 1_284,
+            tokensOut: 412,
+            costLabel: "Estimated €0.009",
           },
         ]}
         .actions=${["copy"]}

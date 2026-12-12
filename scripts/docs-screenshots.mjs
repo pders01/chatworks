@@ -31,7 +31,7 @@ const shots = [
     "transcript",
     "chat-message-list--archive",
     ".story-panel",
-    "cw-chat-turn[data-turn-id='answer'] button[aria-label='Copy message']",
+    "cw-chat-turn[data-turn-id='answer'] [part='token-info']:has-text('Estimated €0.009')",
   ],
   ["message-input", "chat-message-input--text-only", "cw-message-input", "textarea"],
   ["composer", "chat-composer--embedded-controls", "cw-composer", 'button:text-is("steer")'],

@@ -876,7 +876,7 @@ export class GcChatView extends LitElement {
       <span
         class="model-indicator-estimate"
         part="model-indicator-estimate"
-        title="Rough estimate: input tokens are chars/4; output assumed equal. Real cost comes back with the turn."
+        title="Rough estimate: one input token per four characters or attachment bytes, with equal output. The reply reports token counts, not a bill."
       >
         ≈${tokens.toLocaleString()}t · ${costStr}
       </span>`;

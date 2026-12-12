@@ -81,8 +81,8 @@ try {
     "utf8",
   );
   const browsing = [...conversations.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
-  assert.equal(browsing.length, 7, "Missing conversation examples");
-  const [sidebar, rename, threads, exchange, transcript, stream, drafts] = browsing;
+  assert.equal(browsing.length, 8, "Missing conversation examples");
+  const [sidebar, rename, threads, exchange, transcript, usage, stream, drafts] = browsing;
   await writeFile(
     join(consumer.directory, "docs-example-sessions.ts"),
     [sidebar, rename].join("\n"),
@@ -93,6 +93,10 @@ try {
   );
   await writeFile(join(consumer.directory, "docs-example-exchange.ts"), exchange);
   await writeFile(join(consumer.directory, "docs-example-transcript.ts"), transcript);
+  await writeFile(
+    join(consumer.directory, "docs-example-usage.ts"),
+    [transcript, usage].join("\n"),
+  );
   await writeFile(join(consumer.directory, "docs-example-stream.ts"), stream);
   await writeFile(
     join(consumer.directory, "docs-example-conversations.ts"),

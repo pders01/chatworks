@@ -102,6 +102,15 @@ const MODEL_PRICING: Record<string, { in: number; out: number }> = {
 };
 const DEFAULT_PRICING = { in: 5, out: 15 };
 
+/**
+ * Format a rough USD estimate using a fixed table, not a provider catalog.
+ * Matches model names by case-insensitive substring, so variants can inherit
+ * another model's rates. Unrecognized names use $5 per million input tokens
+ * and $15 per million output tokens, even for local or free models.
+ *
+ * Returns a display string such as `~$0.020` or `<$0.001`. Use only when
+ * these assumptions are appropriate, never for billing or approval decisions.
+ */
 export function estimateCost(model: string, tokensIn: number, tokensOut: number): string {
   const key = Object.keys(MODEL_PRICING).find((k) => model.toLowerCase().includes(k));
   const rate = key ? MODEL_PRICING[key] : DEFAULT_PRICING;
@@ -158,7 +167,11 @@ export type ViewState =
     }
   | { phase: "error"; message: string };
 
-/** Convert a stored host message to a display turn, without starting a stream. */
+/**
+ * Convert a stored host message to a display turn without starting a stream.
+ * Zero token counts in stored messages are treated as unspecified. To display
+ * an explicit zero, set the corresponding count on the turn yourself.
+ */
 export function turnFromMessage(m: import("../host.js").ChatMessage): Turn {
   return {
     id: m.id,

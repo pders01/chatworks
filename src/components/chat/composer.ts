@@ -1409,9 +1409,6 @@ export class GcComposer extends LitElement {
       flex-direction: column;
       gap: var(--space-2, 0.5rem);
     }
-    :host([unfocused]) .composer-inner {
-      max-width: 1000px;
-    }
     :host([compact]) .composer-inner {
       width: min(
         calc(100% - var(--composer-gutter, 0px)),

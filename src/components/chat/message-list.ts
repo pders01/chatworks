@@ -344,9 +344,6 @@ export class GcMessageList extends LitElement {
       max-width: var(--content-max-width, 52rem);
       margin: 0 auto;
     }
-    :host([unfocused]) .messages-inner {
-      max-width: none;
-    }
 
     /* ── Turns ───────────────────────────────────────────────────── */
     cw-chat-turn {

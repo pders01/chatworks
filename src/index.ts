@@ -63,15 +63,6 @@ export {
   type WorkbenchView,
   type WorkbenchViewContext,
 } from "./lib/workbench.js";
-export {
-  readFocus,
-  writeFocus,
-  cycleFocus,
-  focusButtonLabel,
-  focusGlyph,
-  focusNextLabel,
-  type FocusMode,
-} from "./lib/focus.js";
 export { copyText } from "./lib/clipboard.js";
 export {
   parseUnifiedDiff,

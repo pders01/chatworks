@@ -188,10 +188,6 @@
       "types": "./dist/lib/events.d.ts",
       "import": "./dist/lib/events.js"
     },
-    "./focus": {
-      "types": "./dist/lib/focus.d.ts",
-      "import": "./dist/lib/focus.js"
-    },
     "./catalog": {
       "types": "./dist/lib/catalog.d.ts",
       "import": "./dist/lib/catalog.js"

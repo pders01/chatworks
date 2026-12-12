@@ -6,7 +6,6 @@
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
-import { classMap } from "lit/directives/class-map.js";
 import {
   chatHostContext,
   llmConfigHostContext,
@@ -15,15 +14,6 @@ import {
   type LlmConfigHost,
   type RepoHost,
 } from "../../host.js";
-import {
-  readFocus,
-  writeFocus,
-  cycleFocus,
-  focusButtonLabel,
-  focusGlyph,
-  focusNextLabel,
-  type FocusMode,
-} from "../../lib/focus.js";
 import {
   isProviderAvailable,
   isLocalhostURL,
@@ -122,7 +112,6 @@ export class GcChatView extends LitElement {
   @property({ attribute: false }) pendingPrefill: { text: string; nonce: number } | null = null;
   @property({ attribute: false }) pendingFileMention: { path: string; nonce: number } | null = null;
   @property({ type: Number }) newChatNonce = 0;
-  @property({ type: Number }) focusNonce = 0;
   /** Name of the LlmConfigHost.getConfig() entry that holds the per-
    * session USD spend cap. Empty string (default) disables the
    * lookup and uses the default $1 estimate threshold instead.
@@ -150,7 +139,6 @@ export class GcChatView extends LitElement {
   @state() private draftWarning = "";
   private sendRequest = 0;
   private announcementTimer?: ReturnType<typeof setTimeout>;
-  @state() private focusMode: FocusMode = readFocus();
   @state() private drawerOpen = false;
   private drawerObserver?: ResizeObserver;
   @state() private sessionTokensIn = 0;
@@ -187,21 +175,6 @@ export class GcChatView extends LitElement {
   private _lastPrefillNonce = 0;
   private _lastFileMentionNonce = 0;
   private _lastNewChatNonce = 0;
-  private _lastFocusNonce = 0;
-
-  private toggleFocus = () => {
-    this.focusMode = cycleFocus(this.focusMode);
-    writeFocus(this.focusMode);
-    // See repo-browser.onToggleFocus — bubble up so gc-app bumps
-    // focusNonce and other tabs don't render with stale focusMode.
-    this.dispatchEvent(
-      new CustomEvent("gc:focus-changed", {
-        bubbles: true,
-        composed: true,
-        detail: {},
-      }),
-    );
-  };
 
   override willUpdate(changed: Map<string, unknown>) {
     if (
@@ -264,10 +237,6 @@ export class GcChatView extends LitElement {
     if (this.newChatNonce > 0 && this.newChatNonce !== this._lastNewChatNonce) {
       this._lastNewChatNonce = this.newChatNonce;
       this.newChat();
-    }
-    if (this.focusNonce > 0 && this.focusNonce !== this._lastFocusNonce) {
-      this._lastFocusNonce = this.focusNonce;
-      this.focusMode = readFocus();
     }
   }
 
@@ -1196,17 +1165,11 @@ export class GcChatView extends LitElement {
       </div>`;
     }
     const s = this.state;
+    const layout = this.drawerOpen ? "layout drawer-open" : "layout";
     return html`
       <div
-        class=${classMap({
-          layout: true,
-          focused: this.focusMode !== "off",
-          zen: this.focusMode === "zen",
-          "drawer-open": this.drawerOpen,
-        })}
-        part="layout ${this.focusMode !== "off" ? "focused" : ""} ${this.focusMode === "zen"
-          ? "zen"
-          : ""} ${this.drawerOpen ? "drawer-open" : ""}"
+        class=${layout}
+        part=${layout}
         role="main"
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === "Escape" && this.drawerOpen && !e.isComposing && !e.defaultPrevented) {
@@ -1272,19 +1235,6 @@ export class GcChatView extends LitElement {
                   ↓ export
                 </button>`
               : nothing}
-            <button
-              class="focus-btn"
-              part="focus-btn"
-              @click=${this.toggleFocus}
-              aria-label=${focusNextLabel(this.focusMode)}
-              aria-pressed=${this.focusMode !== "off" ? "true" : "false"}
-              title=${focusNextLabel(this.focusMode)}
-            >
-              ${focusGlyph(this.focusMode)}
-              <span class="focus-label" part="focus-label"
-                >${focusButtonLabel(this.focusMode)}</span
-              >
-            </button>
           </div>
 
           ${this.history === "failed" && s.selected
@@ -1307,7 +1257,6 @@ export class GcChatView extends LitElement {
                     exportparts="messages, messages-inner, turn, user, assistant, system, turn-label, turn-model, turn-actions, turn-action, primary, body, md, cursor, turn-attachments, turn-warnings, turn-warning, token-info, thinking-block, is-streaming, thinking-head, thinking-label, thinking-caret, thinking-body, tool-events, tool-event, running, done, error, tool-event-head, tool-dot, tool-dot--running, tool-dot--done, tool-dot--error, tool-name, tool-summary, tool-caret, tool-body, tool-body-label, tool-body-pre, is-error, attachment, attachment-chip, is-image, is-file, attachment-thumb, attachment-glyph, attachment-meta, attachment-name, attachment-size, edit-input, edit-actions"
                     .turns=${this.turns}
                     .sending=${this.sending}
-                    ?unfocused=${this.focusMode === "focus"}
                     @gc:retry=${this.onMessageRetry}
                     @gc:regenerate=${this.onMessageRegenerate}
                     @gc:edit-turn=${this.onMessageEdit}
@@ -1342,7 +1291,6 @@ export class GcChatView extends LitElement {
             .sending=${this.sending}
             .errorMsg=${this.history === "ready" ? this.error || this.draftWarning : ""}
             .placeholder=${this.composerPlaceholder}
-            ?unfocused=${this.focusMode === "focus"}
             @gc:send=${this.onComposerSend}
             @gc:stop=${this.onComposerStop}
             @gc:error=${this.onComposerError}
@@ -1378,16 +1326,6 @@ export class GcChatView extends LitElement {
       min-height: 0;
       min-width: 0;
     }
-    .layout.focused {
-      grid-template-columns: 0 1fr;
-    }
-    .layout.focused .sidebar {
-      visibility: hidden;
-    }
-    /* Tighter content max-width so reading is easier in zen. */
-    .layout.zen {
-      --content-max-width: 68ch;
-    }
     .sidebar {
       display: flex;
       flex-direction: column;
@@ -1417,11 +1355,6 @@ export class GcChatView extends LitElement {
       padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
       border-block-end: 1px solid var(--_cw-border);
       flex-shrink: 0;
-    }
-    .focus-btn {
-      display: flex;
-      align-items: center;
-      gap: var(--space-1, 0.25rem);
     }
     .session-tokens {
       margin-right: auto;
@@ -1526,8 +1459,7 @@ export class GcChatView extends LitElement {
       display: none;
     }
     @container (max-width: 768px) {
-      .layout,
-      .layout.focused {
+      .layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr);
         isolation: isolate;
@@ -1552,7 +1484,6 @@ export class GcChatView extends LitElement {
         display: none;
       }
       .layout.drawer-open .sidebar {
-        visibility: visible;
         display: flex;
         z-index: 2;
         color: CanvasText;

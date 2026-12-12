@@ -224,6 +224,9 @@ assert.equal(customElements.get('cw-connection-wizard'), wizard.GcConnectionWiza
 assert.deepEqual(registrations.slice(4).sort(), ['cw-combobox', 'cw-connection-wizard']);
 const root = await import('@jpahd/chatworks');
 assert(!('settings' in root));
+for (const name of ['readFocus', 'writeFocus', 'cycleFocus', 'focusButtonLabel', 'focusGlyph', 'focusNextLabel'])
+  assert(!(name in root), name);
+await assert.rejects(import('@jpahd/chatworks/focus'), {code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
 await assert.rejects(import('@jpahd/chatworks/settings'), {code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
 assert(customElements.get('cw-toast'));
 for (const tag of ['cw-annotation-card','cw-annotation-provenance','cw-commit-list','source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {

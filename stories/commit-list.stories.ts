@@ -30,6 +30,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Merge: Story = {};
+export const NarrowColumn: Story = {
+  decorators: [
+    (story) => html`<div style="max-inline-size: 17rem; font: 1.125rem/1.5 Georgia, serif">
+      ${story()}
+    </div>`,
+  ],
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector("cw-commit-list")!;
+    await list.updateComplete;
+    const subjects = [...list.shadowRoot!.querySelectorAll("strong")];
+    expect(subjects).toHaveLength(commits.length);
+    for (const subject of subjects) {
+      expect(subject.scrollWidth).toBeLessThanOrEqual(subject.clientWidth);
+      expect(subject.scrollHeight).toBeLessThanOrEqual(subject.clientHeight);
+    }
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  },
+};
+
 export const FilterAndSelect: Story = {
   play: async ({ canvasElement }) => {
     const el = canvasElement.querySelector("cw-commit-list")!;

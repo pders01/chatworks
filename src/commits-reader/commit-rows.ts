@@ -66,7 +66,7 @@ export function commitRows(
             preserveAspectRatio="none"
           >
             <path d=${[...paths[row]].join(" ")}></path>
-            <circle cx=${node.lane * 12 + 6} cy="22" r="3"></circle>
+            <path class="node" d=${`M ${node.lane * 12 + 6} 22 h 0`}></path>
           </svg>
           <span
             ><strong part="message">${commit.message}</strong
@@ -141,8 +141,11 @@ export const commitRowStyles = css`
     fill: none;
     stroke: currentColor;
     stroke-width: 1.25;
+    vector-effect: non-scaling-stroke;
   }
-  svg circle {
-    fill: currentColor;
+  /* A round cap on a zero-length segment stays circular as rows stretch. */
+  svg .node {
+    stroke-width: 6;
+    stroke-linecap: round;
   }
 `;

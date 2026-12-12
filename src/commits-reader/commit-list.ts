@@ -77,7 +77,14 @@ export class CwCommitList extends LitElement {
       }
       ol {
         margin: 0;
-        padding: 4px;
+        padding: 0.5rem 0;
+      }
+      li strong {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
     `,
   ];

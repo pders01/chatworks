@@ -811,6 +811,12 @@ export class GcConnectionWizard extends LitElement {
       gap: var(--space-1, 0.25rem);
       margin-bottom: var(--space-4, 1rem);
     }
+    @container (inline-size < 20em) {
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
     .step-dot.active {
       text-decoration: underline;
       text-underline-offset: 0.2em;

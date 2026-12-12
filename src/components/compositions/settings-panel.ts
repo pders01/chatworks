@@ -1020,10 +1020,20 @@ export class GcSettingsPanel extends LitElement {
       }
       .settings-sidebar {
         width: 100%;
-        flex-direction: row;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: var(--space-1, 0.25rem);
         padding: var(--space-3, 0.75rem);
+      }
+      @media (max-width: 27em) {
+        .settings-sidebar {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .settings-nav-item {
+        overflow-wrap: anywhere;
+        justify-content: center;
+        padding-inline: var(--space-2, 0.5rem);
       }
       .settings-title {
         display: none;

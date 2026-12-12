@@ -68,6 +68,10 @@ try {
   await writeFile(join(consumer.directory, "docs-example-input.ts"), steps.slice(0, 2).join("\n"));
   await writeFile(join(consumer.directory, "docs-example-composer.ts"), steps[2]);
   await writeFile(join(consumer.directory, "docs-example-paths.ts"), steps[3]);
+  const choices = await readFile(join(root, "docs/site/src/content/docs/components.md"), "utf8");
+  const layout = choices.match(/^```ts\n([\s\S]*?)^```/m);
+  assert(layout, "Missing layout preferences example");
+  await writeFile(join(consumer.directory, "docs-example-layout.ts"), layout[1]);
   const main = `
 import { layoutGraph as barrelGraph, type GraphLayout } from '@jpahd/chatworks';
 import { CwAttachment } from '@jpahd/chatworks/attachment';
@@ -155,6 +159,9 @@ customElements.define = (name, ...args) => {
 const { CwMessageInput } = await import('@jpahd/chatworks/message-input');
 assert.equal(customElements.get('cw-message-input'), CwMessageInput);
 assert.deepEqual(registrations.splice(0), ['cw-message-input']);
+const { CwLayoutPreferences } = await import('@jpahd/chatworks/layout-preferences');
+assert.equal(customElements.get('cw-layout-preferences'), CwLayoutPreferences);
+assert.deepEqual(registrations.splice(0), ['cw-layout-preferences']);
 await import('@jpahd/chatworks/attachments');
 await import('@jpahd/chatworks/clipboard');
 await import('@jpahd/chatworks/workbench');
@@ -227,6 +234,16 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     );
   }
   assert(inputModules.has(join(library, "dist/components/chat/message-input.js")));
+  const layoutModules = await browserModules("docs-example-layout.ts");
+  assert(layoutModules.has(join(library, "dist/components/settings/layout-preferences.js")));
+  for (const id of layoutModules) {
+    if (id.startsWith(library + sep)) {
+      assert(
+        /\/dist\/(?:components\/settings\/[^/]+|lib\/layout-defaults|styles)\.js$/.test(id),
+        `Unexpected layout dependency: ${id}`,
+      );
+    }
+  }
   const modules = await browserModules("main.ts");
   for (const feature of ["source-annotations", "commits-reader", "repository-ui"]) {
     assert(

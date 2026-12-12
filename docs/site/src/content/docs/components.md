@@ -83,6 +83,52 @@ the save event: it can contain a key.
 
 </div>
 
+## Edit layout preferences
+
+Use [`/layout-preferences`](/api/layout-preferences/overview/) for a
+settings page or a live preview. Unlike the full settings panel, it needs
+no configuration host and doesn't modify the document or browser storage.
+
+<div class="dark:sl-hidden">
+
+![Three sliders showing a 260px sidebar, 820px content width and 84% font size.](../../assets/screenshots/layout-preferences-light.png)
+
+</div>
+
+<div class="light:sl-hidden">
+
+![Three sliders showing a 260px sidebar, 820px content width and 84% font size.](../../assets/screenshots/layout-preferences-dark.png)
+
+</div>
+
+The editor leaves the supplied object alone. To discard edits, assign
+the saved values again. Only user edits emit `cw:layout-change`.
+
+```ts
+import "@jpahd/chatworks/layout-preferences";
+
+const editor = document.createElement("cw-layout-preferences");
+const saved = { "sidebar-width": "300px" };
+editor.values = saved;
+const discard = document.createElement("button");
+discard.type = "button";
+discard.textContent = "Discard edits";
+discard.disabled = true;
+editor.addEventListener("cw:layout-change", () => {
+  discard.disabled = false;
+});
+discard.onclick = () => {
+  editor.values = saved;
+  discard.disabled = true;
+};
+document.body.append(editor, discard);
+```
+
+Widths use pixels. A font size of 85% emits `0.85rem`. To apply a change
+immediately and persist it, pass the event's `key` and `value` to
+[`set`](/api/settings/functions/set/) from `@jpahd/chatworks/settings`.
+This updates the document root, so use it only for page-wide preferences.
+
 ## Read source or a patch
 
 - Have a patch string? Give it to [`/diff-view`](/api/diff-view/overview/).

@@ -116,6 +116,10 @@
       "types": "./dist/components/compositions/connection-wizard.d.ts",
       "import": "./dist/components/compositions/connection-wizard.js"
     },
+    "./layout-preferences": {
+      "types": "./dist/components/settings/layout-preferences.d.ts",
+      "import": "./dist/components/settings/layout-preferences.js"
+    },
     "./settings-panel": {
       "types": "./dist/components/compositions/settings-panel.d.ts",
       "import": "./dist/components/compositions/settings-panel.js"

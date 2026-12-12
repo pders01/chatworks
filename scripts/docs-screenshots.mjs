@@ -11,6 +11,12 @@ const shots = [
   ["chat-turn", "chat-turn--with-caller-actions", ".story-panel", 'button:text-is("regenerate")'],
   ["message-input", "chat-message-input--text-only", "cw-message-input", "textarea"],
   ["composer", "chat-composer--embedded-controls", "cw-composer", 'button:text-is("steer")'],
+  [
+    "layout-preferences",
+    "settings-layout-preferences--defaults",
+    "cw-layout-preferences",
+    "input#font-size",
+  ],
   ["host-contract", "compositions-chat-view--interactive", "cw-chat-view", "cw-session-sidebar"],
   [
     "connection-wizard",

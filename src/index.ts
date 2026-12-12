@@ -27,6 +27,7 @@ import "./components/primitives/combobox.js";
 import "./components/compositions/connection-wizard.js";
 import "./components/compositions/chat-view.js";
 import "./components/repository/diff-view.js";
+import "./components/settings/layout-preferences.js";
 import "./components/compositions/settings-panel.js";
 import "./components/workbench/workbench-view.js";
 import "./components/workbench/workbench-switcher.js";

@@ -15,6 +15,7 @@ import {
   type LocalEndpoint,
 } from "../../host.js";
 import * as settings from "../../lib/settings.js";
+import { layoutFields, layoutStyles } from "../settings/layout-fields.js";
 import {
   buildAvailabilityContext,
   formatSources,
@@ -629,72 +630,13 @@ export class GcSettingsPanel extends LitElement {
     `;
   }
 
-  private renderLayout() {
-    const sidebarW = parseInt(settings.get("sidebar-width"));
-    const contentW = parseInt(settings.get("content-max-width"));
-    const fontSize = parseFloat(settings.get("font-size")) * 100;
-    return html`
-      <label class="setting-row" part="setting-row">
-        <span class="setting-label" part="setting-label">Sidebar width</span>
-        <div class="setting-control" part="setting-control">
-          <input
-            type="range"
-            min="180"
-            max="450"
-            .value=${String(sidebarW)}
-            @input=${(e: Event) => {
-              const v = (e.target as HTMLInputElement).value;
-              settings.set("sidebar-width", v + "px");
-              this.requestUpdate();
-            }}
-          />
-          <span class="setting-value" part="setting-value">${sidebarW}px</span>
-        </div>
-      </label>
-
-      <label class="setting-row" part="setting-row">
-        <span class="setting-label" part="setting-label">Content max width</span>
-        <div class="setting-control" part="setting-control">
-          <input
-            type="range"
-            min="600"
-            max="1400"
-            step="20"
-            .value=${String(contentW)}
-            @input=${(e: Event) => {
-              const v = (e.target as HTMLInputElement).value;
-              settings.set("content-max-width", v + "px");
-              this.requestUpdate();
-            }}
-          />
-          <span class="setting-value" part="setting-value">${contentW}px</span>
-        </div>
-      </label>
-
-      <label class="setting-row" part="setting-row">
-        <span class="setting-label" part="setting-label">Font size</span>
-        <div class="setting-control" part="setting-control">
-          <input
-            type="range"
-            min="60"
-            max="120"
-            .value=${String(Math.round(fontSize))}
-            @input=${(e: Event) => {
-              const v = parseInt((e.target as HTMLInputElement).value);
-              settings.set("font-size", (v / 100).toFixed(2) + "rem");
-              this.requestUpdate();
-            }}
-          />
-          <span class="setting-value" part="setting-value">${Math.round(fontSize)}%</span>
-        </div>
-      </label>
-    `;
-  }
-
   private renderSettingsSection() {
     switch (this.settingsSection) {
       case "layout":
-        return this.renderLayout();
+        return layoutFields(settings.get, (key, value) => {
+          settings.set(key, value);
+          this.requestUpdate();
+        });
       case "llm":
         return this.renderLLMSection();
       default:
@@ -1103,25 +1045,7 @@ export class GcSettingsPanel extends LitElement {
       }
     }
 
-    /* ── Layout settings ──────────────────────────────────────── */
-    .setting-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: var(--space-2, 0.5rem) 0;
-    }
-    .setting-control {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2, 0.5rem);
-    }
-    .setting-control input[type="range"] {
-      width: 140px;
-    }
-    .setting-value {
-      min-width: 4.5em;
-      text-align: right;
-    }
+    ${layoutStyles}
     .config-group-body {
       display: grid;
       grid-template-columns: 1fr 1fr;

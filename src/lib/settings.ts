@@ -7,15 +7,10 @@
 // overrides on :root. Color scheme and palette belong to the embedding host;
 // Chatworks components use a neutral system-color baseline.
 
+import { DEFAULTS, type SettingKey } from "./layout-defaults.js";
+export type { SettingKey } from "./layout-defaults.js";
+
 const PREFIX = "gc.settings.";
-
-export type SettingKey = "sidebar-width" | "content-max-width" | "font-size";
-
-const DEFAULTS: Record<SettingKey, string> = {
-  "sidebar-width": "260px",
-  "content-max-width": "820px",
-  "font-size": "0.84rem",
-};
 
 const CSS_VAR: Record<SettingKey, string> = {
   "sidebar-width": "--sidebar-width",

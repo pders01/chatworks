@@ -49,6 +49,8 @@ Use the narrowest entry that fits. Every path below follows
   or `/session-sidebar` for session navigation.
 - **Repository.** Give `/diff-view` a patch string. For browsing, history or
   notes, choose one of the three experimental entries below.
+- **Settings.** `/layout-preferences` edits widths and font size without
+  changing your document or saving anything. The host chooses how to apply edits.
 - **Workbench.** Register views and commands with `/workbench`. Add
   `/workbench-view`, `/workbench-switcher` or `/command-palette` as needed.
 - **Compositions.** Use `/chat-view` to coordinate sessions and streaming;

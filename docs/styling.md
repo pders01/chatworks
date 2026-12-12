@@ -57,6 +57,8 @@ Common groups include:
 - messages: `messages`, `turn-action`, `primary`, `edit-input`, `edit-actions`,
   chat-turn parts, thinking-disclosure parts, tool-event parts, and attachment
   parts;
+- layout preferences: `setting-row`, `setting-label`, `setting-control` and
+  `setting-value` are available on both the standalone editor and settings panel;
 - sessions and settings: controls expose their semantic names plus state tokens
   such as `selected`, `pinned`, `confirming`, `active`, and `danger`;
 - diffs: `viewport`, `diff`, `file`, `hunk`, `line`, `addition`, `deletion`,

@@ -72,7 +72,7 @@ Match the source group and Storybook category to the smallest usable unit:
 
 - `src/components/primitives/`: inputs and feedback without chat or repository
   knowledge. Prefer native elements when they already express the interaction.
-- `src/components/{chat,repository,workbench}/`: domain components. Keep
+- `src/components/{chat,repository,settings,workbench}/`: domain components. Keep
   feature-specific helpers beside the component, not in the public API.
   The three optional source-reading entries keep their own directories under
   `src/` and stay out of the default registration list.

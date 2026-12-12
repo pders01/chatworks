@@ -156,6 +156,82 @@ export const ReplacePendingDraft: Story = {
   },
 };
 
+function settingsHost(label: string) {
+  const host = createStoryLlmConfigHost();
+  const entry = (key: string) => ({
+    key,
+    value: label,
+    defaultValue: label,
+    group: "chat",
+    description: "",
+    secret: false,
+  });
+  host.getConfig = async () => ({ entries: [entry("FIRST"), entry("SECOND")] });
+  host.updateConfig = fn(host.updateConfig);
+  return host;
+}
+
+export const ReplaceSettingsHost: Story = {
+  render: () => html`<cw-story-host .llmConfigHost=${settingsHost("original")}>
+    <cw-settings-panel open></cw-settings-panel>
+  </cw-story-host>`,
+  play: async ({ canvasElement }) => {
+    const provider = canvasElement.querySelector("cw-story-host")!;
+    const original = provider.llmConfigHost;
+    const panel = canvasElement.querySelector("cw-settings-panel")!;
+    await panel.updateComplete;
+    const root = panel.shadowRoot!;
+    action(root, "Chat").click();
+    const first = () => root.querySelector("cw-combobox");
+    await waitFor(() => expect(first()?.value).toBe("original"));
+    const old = first()!;
+    const edit = (field: HTMLElement, value: string) =>
+      field.dispatchEvent(new CustomEvent("gc-input", { detail: value }));
+    edit(old, "unsent");
+    const replacement = settingsHost("replacement");
+    provider.llmConfigHost = replacement;
+    await provider.updateComplete;
+    await waitFor(() => expect(first()?.value).toBe("replacement"));
+    expect(old.isConnected).toBe(false);
+    edit(old, "detached");
+    edit(root.querySelectorAll("cw-combobox")[1], "current");
+    await waitFor(() =>
+      expect(replacement.updateConfig).toHaveBeenCalledWith({
+        key: "SECOND",
+        value: "current",
+      }),
+    );
+    expect(original.updateConfig).not.toHaveBeenCalled();
+    expect(replacement.updateConfig).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const DiscardPreviousConfig: Story = {
+  render: () => html`<cw-story-host .llmConfigHost=${settingsHost("original")}>
+    <cw-settings-panel open></cw-settings-panel>
+  </cw-story-host>`,
+  play: async ({ canvasElement }) => {
+    const provider = canvasElement.querySelector("cw-story-host")!;
+    const original = provider.llmConfigHost;
+    const panel = canvasElement.querySelector("cw-settings-panel")!;
+    const root = panel.shadowRoot!;
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof original.getConfig>>>();
+    const slow = settingsHost("stale");
+    const result = await slow.getConfig({});
+    slow.getConfig = fn(() => pending.promise);
+    provider.llmConfigHost = slow;
+    await waitFor(() => expect(slow.getConfig).toHaveBeenCalled());
+    provider.llmConfigHost = original;
+    action(root, "Chat").click();
+    const first = () => root.querySelector("cw-combobox")?.value;
+    await waitFor(() => expect(first()).toBe("original"));
+    pending.resolve(result);
+    await pending.promise;
+    await panel.updateComplete;
+    expect(first()).toBe("original");
+  },
+};
+
 export const LoopbackDiscovery: Story = {
   render: () => {
     const host = createStoryLlmConfigHost();

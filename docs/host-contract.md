@@ -181,6 +181,11 @@ Consumed by settings, connection wizard, composer model/profile completion and
 chat view model/route availability checks. The host decides where configuration
 lives and which discovery/network operations are authorized.
 
+When the configuration host changes or the settings panel disconnects,
+the panel discards pending edits and cached host data. A replacement host
+gets a fresh read when the panel is open. Writes already dispatched to
+the previous host can still complete.
+
 When you confirm a remote send, the view rechecks the route and estimated
 cost. A changed destination requires another submission. Editing the
 submitted draft or replacing the configuration host invalidates pending

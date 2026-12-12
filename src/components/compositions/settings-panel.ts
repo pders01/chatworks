@@ -36,8 +36,15 @@ import { browserStyles } from "../../styles.js";
 
 @customElement("cw-settings-panel")
 export class GcSettingsPanel extends LitElement {
+  // Bind immediately: even A → B → A before the next render invalidates A's work.
+  @state() private scope?: { host: LlmConfigHost };
+
   @consume({ context: llmConfigHostContext, subscribe: true })
-  private llmConfigHost!: LlmConfigHost;
+  private set llmConfigHost(host: LlmConfigHost | undefined) {
+    if (this.scope?.host === host) return;
+    this.scope = host ? { host } : undefined;
+    this.clearHostState();
+  }
 
   @property({ type: Boolean }) open = false;
   /** Prefix stripped from config keys when rendered as human labels.
@@ -69,7 +76,22 @@ export class GcSettingsPanel extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.llmConfigHost = undefined;
+  }
+
+  private clearHostState() {
+    this.configEntries = [];
+    this.configLoading = false;
     this.profilesRequest++;
+    this.profiles = [];
+    this.activeProfileId = "";
+    this.editingProfile = null;
+    this.catalog = [];
+    this.catalogLoading = false;
+    this.localEndpoints = [];
+    this.localDiscovering = false;
+    this.discoveredModelsByUrl = new Map();
+    this.discoveringModelsForUrl = "";
     this.savingProfile = null;
     for (const t of this.configDebounceTimers.values()) clearTimeout(t);
     this.configDebounceTimers.clear();
@@ -79,14 +101,24 @@ export class GcSettingsPanel extends LitElement {
     }
   }
 
-  override updated(changed: Map<string, unknown>) {
-    if (changed.has("open") && this.open) this.scheduleOpenLoad();
+  private controlGuard() {
+    const scope = this.scope;
+    return (event: Event) =>
+      this.isConnected &&
+      this.open &&
+      scope === this.scope &&
+      this.renderRoot.contains(event.currentTarget as Node);
   }
 
-  private scheduleOpenLoad() {
+  override updated(changed: Map<string, unknown>) {
+    if (!changed.has("open") && !changed.has("scope")) return;
+    const scope = this.scope;
+    if (!scope || !this.open) return;
     queueMicrotask(() => {
-      if (!this.isConnected || !this.open) return;
-      void this.loadConfig().then(() => this.discoverModelsForCurrentBaseUrl());
+      if (!this.isConnected || !this.open || this.scope !== scope) return;
+      void this.loadConfig().then(() => {
+        if (this.open && this.scope === scope) void this.discoverModelsForCurrentBaseUrl();
+      });
       void this.loadProfiles();
       void this.loadCatalog();
     });
@@ -121,21 +153,26 @@ export class GcSettingsPanel extends LitElement {
   };
 
   private async loadConfig() {
+    const scope = this.scope;
+    if (!scope) return;
     this.configLoading = true;
     try {
-      const resp = await this.llmConfigHost.getConfig({});
+      const resp = await scope.host.getConfig({});
+      if (this.scope !== scope) return;
       this.configEntries = resp.entries ?? [];
     } catch {
+      if (this.scope !== scope) return;
       this.configEntries = [];
     } finally {
-      this.configLoading = false;
+      if (this.scope === scope) this.configLoading = false;
     }
   }
 
   private async loadProfiles() {
-    const host = this.llmConfigHost;
+    const host = this.scope?.host;
+    if (!host) return;
     const request = ++this.profilesRequest;
-    const current = () => this.llmConfigHost === host && this.profilesRequest === request;
+    const current = () => this.scope?.host === host && this.profilesRequest === request;
     try {
       const resp = await host.listProfiles({});
       if (!current()) return;
@@ -166,7 +203,7 @@ export class GcSettingsPanel extends LitElement {
       this.isConnected &&
       this.open &&
       this.settingsSection === "llm" &&
-      this.llmConfigHost === host &&
+      this.scope?.host === host &&
       this.editingProfile === draft &&
       this.renderRoot.contains(wizard);
     if (!current() || this.savingProfile === draft) return;
@@ -191,21 +228,31 @@ export class GcSettingsPanel extends LitElement {
   }
 
   private async deleteProfile(id: string) {
+    const scope = this.scope;
+    if (!scope) return;
     try {
-      await this.llmConfigHost.deleteProfile({ id });
+      await scope.host.deleteProfile({ id });
+      if (this.scope !== scope) return;
       await this.loadProfiles();
+      if (this.scope !== scope) return;
       await this.loadConfig();
+      if (this.scope !== scope) return;
       this.editingProfile = null;
     } catch (e) {
+      if (this.scope !== scope) return;
       toast(this, this.errorMessage(e, "could not delete profile"), "error");
     }
   }
 
   private async loadCatalog() {
+    const scope = this.scope;
+    if (!scope) return;
     try {
-      const resp = await this.llmConfigHost.getProviderCatalog({});
+      const resp = await scope.host.getProviderCatalog({});
+      if (this.scope !== scope) return;
       this.catalog = resp.providers ?? [];
     } catch {
+      if (this.scope !== scope) return;
       // Initial load is silent — the user hasn't asked for anything yet.
       // Refresh path (below) surfaces errors.
       this.catalog = [];
@@ -213,48 +260,59 @@ export class GcSettingsPanel extends LitElement {
   }
 
   private async refreshCatalog() {
+    const scope = this.scope;
+    if (!scope) return;
     this.catalogLoading = true;
     try {
-      const resp = await this.llmConfigHost.refreshProviderCatalog({});
+      const resp = await scope.host.refreshProviderCatalog({});
+      if (this.scope !== scope) return;
       this.catalog = resp.providers ?? [];
       toast(this, `catalog refreshed · ${this.catalog.length} providers`, "success");
     } catch (e) {
+      if (this.scope !== scope) return;
       toast(this, this.errorMessage(e, "catalog refresh failed"), "error");
     } finally {
-      this.catalogLoading = false;
+      if (this.scope === scope) this.catalogLoading = false;
     }
   }
 
   private async discoverLocal() {
+    const scope = this.scope;
+    if (!scope) return;
     this.localDiscovering = true;
     try {
-      const resp = await this.llmConfigHost.discoverLocalEndpoints({});
+      const resp = await scope.host.discoverLocalEndpoints({});
+      if (this.scope !== scope) return;
       this.localEndpoints = resp.endpoints ?? [];
       if (this.localEndpoints.length === 0) {
         toast(this, "no local endpoints detected on the usual ports", "info");
       }
     } catch (e) {
+      if (this.scope !== scope) return;
       this.localEndpoints = [];
       toast(this, this.errorMessage(e, "local endpoint discovery failed"), "error");
     } finally {
-      this.localDiscovering = false;
+      if (this.scope === scope) this.localDiscovering = false;
     }
   }
 
   private async activateProfile(id: string) {
-    const host = this.llmConfigHost;
+    const scope = this.scope;
+    if (!scope) return;
     try {
-      await host.activateProfile({ id });
+      await scope.host.activateProfile({ id });
     } catch (e) {
-      if (host === this.llmConfigHost && this.isConnected)
+      if (this.scope === scope)
         toast(this, this.errorMessage(e, "could not activate profile"), "error");
     }
     // A saved profile still belongs in the list even when activation failed.
-    if (host === this.llmConfigHost && this.isConnected) await this.loadProfiles();
-    if (host === this.llmConfigHost && this.isConnected) await this.loadConfig();
+    if (this.scope === scope) await this.loadProfiles();
+    if (this.scope === scope) await this.loadConfig();
   }
 
   private updateConfigEntry(key: string, value: string) {
+    const scope = this.scope;
+    if (!scope) return;
     // Capture prior value BEFORE the optimistic mutation below so we
     // can detect provider-identity changes and warn about stale keys.
     const priorValue = this.configEntries.find((e) => e.key === key)?.value ?? "";
@@ -262,17 +320,17 @@ export class GcSettingsPanel extends LitElement {
     this.configEntries = this.configEntries.map((e) => (e.key === key ? { ...e, value } : e));
     const existing = this.configDebounceTimers.get(key);
     if (existing) clearTimeout(existing);
-    this.configDebounceTimers.set(
-      key,
-      setTimeout(async () => {
-        try {
-          await this.llmConfigHost.updateConfig({ key, value });
-        } catch (e) {
+    const timer = setTimeout(async () => {
+      if (scope !== this.scope || this.configDebounceTimers.get(key) !== timer) return;
+      this.configDebounceTimers.delete(key);
+      try {
+        await scope.host.updateConfig({ key, value });
+      } catch (e) {
+        if (scope === this.scope)
           toast(this, this.errorMessage(e, `could not save ${key}`), "error");
-        }
-        this.configDebounceTimers.delete(key);
-      }, 300),
-    );
+      }
+    }, 300);
+    this.configDebounceTimers.set(key, timer);
     // Any change to LLM_BASE_URL (or the API key used with it) kicks a
     // model discovery against the new endpoint so the model combobox
     // below populates automatically — mirrors what the connection wizard
@@ -319,6 +377,8 @@ export class GcSettingsPanel extends LitElement {
   }
 
   private async discoverModelsForCurrentBaseUrl(opts: { force?: boolean } = {}) {
+    const scope = this.scope;
+    if (!scope) return;
     const baseUrl = this.configEntries.find((e) => e.key === "LLM_BASE_URL")?.value?.trim() ?? "";
     if (!baseUrl) return;
     // Silent remote probes are banned (see PATTERNS.md §7): auto-fire
@@ -340,7 +400,8 @@ export class GcSettingsPanel extends LitElement {
       : "";
     this.discoveringModelsForUrl = baseUrl;
     try {
-      const resp = await this.llmConfigHost.discoverModels({ baseUrl, apiKey });
+      const resp = await scope.host.discoverModels({ baseUrl, apiKey });
+      if (this.scope !== scope) return;
       if (!resp.error && resp.modelIds?.length) {
         this.discoveredModelsByUrl = new Map(this.discoveredModelsByUrl).set(
           baseUrl,
@@ -352,13 +413,15 @@ export class GcSettingsPanel extends LitElement {
         this.discoveredModelsByUrl = new Map(this.discoveredModelsByUrl).set(baseUrl, []);
       }
     } catch {
+      if (this.scope !== scope) return;
       this.discoveredModelsByUrl = new Map(this.discoveredModelsByUrl).set(baseUrl, []);
     } finally {
-      if (this.discoveringModelsForUrl === baseUrl) this.discoveringModelsForUrl = "";
+      if (scope === this.scope && this.discoveringModelsForUrl === baseUrl)
+        this.discoveringModelsForUrl = "";
     }
   }
 
-  private async resetConfigEntry(entry: ConfigEntry) {
+  private resetConfigEntry(entry: ConfigEntry) {
     this.updateConfigEntry(entry.key, entry.defaultValue);
   }
 
@@ -406,6 +469,7 @@ export class GcSettingsPanel extends LitElement {
       (c) => c.defaultBaseUrl && baseUrl.startsWith(c.defaultBaseUrl),
     );
     if (inCatalog) return nothing; // catalog already seeds the combobox
+    const current = this.controlGuard();
     const discovering = this.discoveringModelsForUrl === baseUrl;
     const discovered = this.discoveredModelsByUrl.get(baseUrl);
     return html`<div class="config-entry-action" part="config-entry-action">
@@ -413,7 +477,7 @@ export class GcSettingsPanel extends LitElement {
         class="config-action-btn"
         part="config-action-btn"
         ?disabled=${discovering}
-        @click=${() => void this.discoverModelsForCurrentBaseUrl({ force: true })}
+        @click=${(e: Event) => current(e) && this.discoverModelsForCurrentBaseUrl({ force: true })}
         title="Query ${hostOf(baseUrl) || baseUrl} for its model list"
       >
         ${discovering
@@ -554,6 +618,7 @@ export class GcSettingsPanel extends LitElement {
   }
 
   private renderConfigGroup(group: string) {
+    const current = this.controlGuard();
     const entries = this.configGroupEntries(group);
     if (this.configLoading) {
       return html`<cw-spinner></cw-spinner><span>loading…</span>`;
@@ -580,7 +645,7 @@ export class GcSettingsPanel extends LitElement {
                   ? html`<button
                       class="config-reset-btn"
                       part="config-reset-btn"
-                      @click=${() => this.resetConfigEntry(entry)}
+                      @click=${(e: Event) => current(e) && this.resetConfigEntry(entry)}
                       title="Reset to default"
                       aria-label="Reset ${this.humanizeKey(entry.key)} to default"
                     >
@@ -599,7 +664,7 @@ export class GcSettingsPanel extends LitElement {
                     .value=${""}
                     @change=${(e: Event) => {
                       const v = (e.target as HTMLInputElement).value;
-                      if (v) this.updateConfigEntry(entry.key, v);
+                      if (v && current(e)) this.updateConfigEntry(entry.key, v);
                     }}
                   />`
                 : suggestions.length > 0 || this.comboboxEmptyHint(entry.key)
@@ -611,10 +676,10 @@ export class GcSettingsPanel extends LitElement {
                       .label=${this.humanizeKey(entry.key)}
                       empty-hint=${this.comboboxEmptyHint(entry.key)}
                       @gc-select=${(e: CustomEvent) => {
-                        this.updateConfigEntry(entry.key, e.detail.value);
+                        if (current(e)) this.updateConfigEntry(entry.key, e.detail.value);
                       }}
                       @gc-input=${(e: CustomEvent) => {
-                        this.updateConfigEntry(entry.key, e.detail);
+                        if (current(e)) this.updateConfigEntry(entry.key, e.detail);
                       }}
                     ></cw-combobox>`
                   : html`<input
@@ -625,7 +690,8 @@ export class GcSettingsPanel extends LitElement {
                       autocomplete="off"
                       .value=${entry.value}
                       @input=${(e: Event) => {
-                        this.updateConfigEntry(entry.key, (e.target as HTMLInputElement).value);
+                        if (current(e))
+                          this.updateConfigEntry(entry.key, (e.target as HTMLInputElement).value);
                       }}
                     />`}
               ${this.renderEntryAction(entry)}
@@ -692,7 +758,9 @@ export class GcSettingsPanel extends LitElement {
 
   private renderLLMSection() {
     const draft = this.editingProfile;
-    const host = this.llmConfigHost;
+    const host = this.scope?.host;
+    if (!host) return nothing;
+    const current = this.controlGuard();
     const status = this.effectiveLLMStatus();
     return html`
       <div class="llm-status" part="llm-status">
@@ -728,7 +796,7 @@ export class GcSettingsPanel extends LitElement {
               class="action-btn"
               part="action-btn"
               ?disabled=${this.catalogLoading}
-              @click=${() => this.refreshCatalog()}
+              @click=${(e: Event) => current(e) && this.refreshCatalog()}
               title="Fetch latest provider/model catalog. Sources: catwalk.charm.sh (curated), openrouter.ai (aggregator), models.dev (long-tail providers). Models show their source after the context window size."
             >
               ${this.catalogLoading
@@ -741,7 +809,7 @@ export class GcSettingsPanel extends LitElement {
               class="action-btn"
               part="action-btn"
               ?disabled=${this.localDiscovering}
-              @click=${() => this.discoverLocal()}
+              @click=${(e: Event) => current(e) && this.discoverLocal()}
               title="Detect LM Studio, Ollama, and other local endpoints"
             >
               ${this.localDiscovering
@@ -753,7 +821,8 @@ export class GcSettingsPanel extends LitElement {
             <button
               class="action-btn"
               part="action-btn"
-              @click=${() => {
+              @click=${(e: Event) => {
+                if (!current(e)) return;
                 this.editingProfile = {};
               }}
             >
@@ -775,7 +844,8 @@ export class GcSettingsPanel extends LitElement {
                     <button
                       class="profile-name"
                       part="profile-name"
-                      @click=${() => {
+                      @click=${(e: Event) => {
+                        if (!current(e)) return;
                         this.editingProfile = { ...p };
                       }}
                     >
@@ -792,15 +862,17 @@ export class GcSettingsPanel extends LitElement {
                         : html`<button
                             class="action-btn"
                             part="action-btn"
-                            @click=${() => this.activateProfile(p.id)}
+                            @click=${(e: Event) => current(e) && this.activateProfile(p.id)}
                           >
                             activate
                           </button>`}
                       <button
                         class="action-btn danger"
                         part="action-btn danger"
-                        @click=${() => {
-                          if (confirm(`Delete profile "${p.name}"?`)) this.deleteProfile(p.id);
+                        @click=${(e: Event) => {
+                          if (!current(e)) return;
+                          if (confirm(`Delete profile "${p.name}"?`) && current(e))
+                            this.deleteProfile(p.id);
                         }}
                       >
                         &times;
@@ -814,7 +886,7 @@ export class GcSettingsPanel extends LitElement {
           ? html`<button
               class="action-btn profile-deactivate"
               part="action-btn profile-deactivate"
-              @click=${() => this.activateProfile("")}
+              @click=${(e: Event) => current(e) && this.activateProfile("")}
             >
               use manual settings
             </button>`
@@ -855,6 +927,7 @@ export class GcSettingsPanel extends LitElement {
 
   override render() {
     if (!this.open) return nothing;
+    const current = this.controlGuard();
     const sections = (this.constructor as typeof GcSettingsPanel).SETTINGS_SECTIONS;
     return html`
       <div class="modal-backdrop" part="modal-backdrop" @click=${() => this.requestClose()}>
@@ -894,12 +967,14 @@ export class GcSettingsPanel extends LitElement {
               <button
                 class="action-btn"
                 part="action-btn"
-                @click=${async () => {
+                @click=${(e: Event) => {
+                  if (!current(e)) return;
                   if (!confirm("Reset all settings to defaults? This cannot be undone.")) return;
                   for (const k of settings.allKeys()) settings.reset(k);
                   for (const entry of this.configEntries) {
                     if (entry.value !== entry.defaultValue) {
-                      await this.resetConfigEntry(entry);
+                      if (!current(e)) return;
+                      this.resetConfigEntry(entry);
                     }
                   }
                   this.requestUpdate();
@@ -913,7 +988,7 @@ export class GcSettingsPanel extends LitElement {
             <h3 class="settings-section-title" part="settings-section-title">
               ${this.settingsSectionLabel(this.settingsSection)}
             </h3>
-            ${this.renderSettingsSection()}
+            ${keyed(this.scope, this.renderSettingsSection())}
             <p class="modal-hint" part="modal-hint">
               changes apply immediately and persist across sessions
             </p>

@@ -1387,9 +1387,6 @@ export class GcChatView extends LitElement {
 
   static override styles = css`
     ${browserStyles}
-    :host([hidden]) {
-      display: none !important;
-    }
     :host {
       display: flex;
       flex: 1;

@@ -8,6 +8,11 @@ export const browserStyles = css`
     --_cw-muted: var(--cw-muted-color, color-mix(in srgb, currentColor 78%, transparent));
   }
 
+  /* Keep hidden effective even with host layout rules. Let the browser reveal search matches. */
+  :host([hidden]:not([hidden="until-found" i])) {
+    display: none !important;
+  }
+
   *,
   *::before,
   *::after {

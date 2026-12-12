@@ -112,8 +112,16 @@ const meta = {
     const doc = getComputedStyle(main);
     const input = main.querySelector("cw-message-input")!;
     await input.updateComplete;
-    for (const element of main.querySelectorAll(".story-stack > :not(h1)")) {
+    for (const element of main.querySelectorAll<HTMLElement>(".story-stack > :not(h1)")) {
       const style = getComputedStyle(element);
+      const display = style.display;
+      expect(display).not.toBe("none");
+      element.hidden = true;
+      expect(style.display, element.localName).toBe("none");
+      element.setAttribute("hidden", "until-found");
+      expect(style.display, element.localName).toBe(display);
+      element.hidden = false;
+      expect(style.display, element.localName).toBe(display);
       expect(style.fontFamily).toBe(doc.fontFamily);
       expect(style.fontSize).toBe(doc.fontSize);
       expect(style.color).toBe(doc.color);

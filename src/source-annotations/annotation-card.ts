@@ -39,9 +39,6 @@ export class CwAnnotationCard extends LitElement {
   static override styles = [
     annotationStyles,
     css`
-      :host([hidden]) {
-        display: none;
-      }
       :focus-visible {
         outline: 2px solid var(--_sa-accent);
         outline-offset: 3px;

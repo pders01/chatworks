@@ -177,6 +177,47 @@ export const AttachmentScope: Story = {
   },
 };
 
+export const RestoreDraft: Story = {
+  play: async ({ canvasElement }) => {
+    const { root, composer, textarea, type } = await fixture(canvasElement);
+    const sent = fn();
+    composer.addEventListener("gc:send", sent);
+    const pick = (picker: HTMLInputElement, file: File) => {
+      const files = new DataTransfer();
+      files.items.add(file);
+      picker.files = files.files;
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const picker = root.querySelector<HTMLInputElement>("input[type=file]")!;
+    const file = () => new File(["notes"], "plant.txt", { type: "text/plain" });
+    await type("  /diff main");
+    pick(picker, file());
+    await waitFor(() => expect(composer.draft.attachments).toHaveLength(1));
+    const saved = composer.draft;
+    const pending = deferred<ArrayBuffer>();
+    const late = file();
+    late.arrayBuffer = fn(() => pending.promise);
+    pick(picker, late);
+    await waitFor(() => expect(late.arrayBuffer).toHaveBeenCalled());
+    composer.restoreDraft({ text: "Other session", attachments: [] });
+    root.querySelector<HTMLButtonElement>(".send")!.click();
+    pending.resolve(new ArrayBuffer(5));
+    await composer.updateComplete;
+    pick(picker, file());
+    await type("New message");
+    expect(sent).not.toHaveBeenCalled();
+    expect(composer.draft.attachments).toHaveLength(0);
+    composer.restoreDraft(saved);
+    await composer.updateComplete;
+    expect(textarea.value).toBe("  /diff main");
+    expect(root.querySelectorAll("cw-attachment")).toHaveLength(1);
+    expect(root.querySelector("[role=listbox]")).toBeNull();
+    root.querySelector<HTMLButtonElement>(".send")!.click();
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent.mock.calls[0][0].detail.attachments[0].filename).toBe("plant.txt");
+  },
+};
+
 export const QualifiedDiffRefs: Story = {
   play: async ({ canvasElement }) => {
     const { composer, textarea, root, setRepo, type } = await fixture(canvasElement);

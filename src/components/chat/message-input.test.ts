@@ -34,6 +34,36 @@ test("a message is a request, not an instruction to erase the draft", async () =
   expect(root.querySelector("button")!.disabled).toBe(true);
 });
 
+test("draft snapshots keep raw text and completed files across editor changes", async () => {
+  const composer = new GcComposer();
+  document.body.append(composer);
+  const file = {
+    mimeType: "text/plain",
+    filename: "draft.txt",
+    data: new Uint8Array([42]),
+    size: 1,
+  };
+  composer.restoreDraft({ text: " /diff main\n", attachments: [file] });
+  const first = composer.draft;
+  await composer.updateComplete;
+  composer.setInput("updated");
+  expect(composer.draft).not.toBe(first);
+  expect(first.text).toBe(" /diff main\n");
+  composer.clearAfterSend();
+  expect(composer.draft.attachments).toHaveLength(0);
+  composer.restoreDraft(first);
+  expect(composer.draft.attachments[0].data).toBe(file.data);
+  expect(() =>
+    composer.restoreDraft({ text: "broken", attachments: [{ ...file, size: 0 }] }),
+  ).toThrow(RangeError);
+  expect(composer.draft.text).toBe(first.text);
+  composer.attachmentsDisabled = true;
+  composer.restoreDraft(first);
+  await composer.updateComplete;
+  expect(composer.draft.attachments).toHaveLength(0);
+  expect(composer.shadowRoot!.querySelector("textarea")!.value).toBe(first.text);
+});
+
 test("IME confirmation neither submits nor accepts a composer completion", async () => {
   for (const element of [new CwMessageInput(), new GcComposer()]) {
     const sent: Event[] = [];

@@ -109,6 +109,17 @@ For a network request, set `sending` while the request is in flight.
 Clear the draft only after accepting it. On failure, keep the draft and
 set `errorMsg` so the person writing it can recover.
 
+To switch between drafts, keep a reference to `composer.draft` before
+calling `composer.restoreDraft(next)`. Pass no argument to start empty.
+The snapshot holds the original text (before slash command expansion)
+and files that finished loading. Restoring it dismisses completions and
+ignores late file reads. With `attachmentsDisabled`, only text is restored.
+
+Keep snapshots in memory and treat their file data as immutable. Only
+restore trusted drafts: previews and file bytes are shared, not copied.
+Each edit replaces the snapshot, so after an asynchronous operation
+you can check `composer.draft === submittedDraft` before clearing.
+
 If you already have your own picker, you can instead use
 [`readAttachmentBatch`](/api/attachments/functions/readattachmentbatch/)
 from `/attachments` without importing either element. Pass the attachments

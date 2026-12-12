@@ -4,6 +4,7 @@
  * @module composer
  */
 import { LitElement, html, css, nothing, type PropertyValues } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
@@ -20,6 +21,8 @@ import { highlight } from "../../lib/highlight.js";
 import {
   ALLOWED_ATTACHMENT_MIMES,
   MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS_TOTAL_BYTES,
   readAttachmentBatch,
 } from "../../lib/attachments.js";
 import {
@@ -49,6 +52,12 @@ import "./attachment.js";
 /** Only directory listings are required for path mentions. Add previews or refs independently. */
 export type ComposerRepository = Pick<RepoHost, "listTree" | "getFilePreview"> &
   Partial<Pick<RepoHost, "listBranches">>;
+
+/** Untransformed input and completed files. Treat the shared attachment bytes as immutable. */
+export interface ComposerDraft {
+  readonly text: string;
+  readonly attachments: readonly ClientAttachment[];
+}
 
 /**
  * An assembled draft editor. Listen for `gc:send` and call `clearAfterSend()`
@@ -88,8 +97,26 @@ export class GcComposer extends LitElement {
   /** Commands shown and interpreted by slash completion. Use [] for literal text. */
   @property({ attribute: false }) slashCommands: readonly SlashCommand[] = SLASH_COMMANDS;
 
-  @state() private input = "";
-  @state() private pendingAttachments: ClientAttachment[] = [];
+  @state() private currentDraft: ComposerDraft = { text: "", attachments: [] };
+
+  /** Capture the current draft by reference. Edits replace it, never update it in place. */
+  get draft(): ComposerDraft {
+    return this.currentDraft;
+  }
+
+  private get input() {
+    return this.currentDraft.text;
+  }
+  private set input(text: string) {
+    this.currentDraft = { ...this.currentDraft, text };
+  }
+  private get pendingAttachments() {
+    return this.currentDraft.attachments;
+  }
+  private set pendingAttachments(attachments: readonly ClientAttachment[]) {
+    this.currentDraft = { ...this.currentDraft, attachments };
+  }
+
   private fileReads = Promise.resolve();
   private fileScope = 0;
   @state() private dragActive = false;
@@ -192,14 +219,14 @@ export class GcComposer extends LitElement {
     const atIdx = before.lastIndexOf("@");
     if (atIdx >= 0 && !before.slice(atIdx).includes(" ")) {
       this.input = before.slice(0, atIdx) + "@" + path + " " + after;
-      requestAnimationFrame(() => {
+      this.afterDraftRender(() => {
         ta.focus();
         const newPos = atIdx + path.length + 2;
         ta.setSelectionRange(newPos, newPos);
       });
     } else {
       this.input = before + " @" + path + " " + after;
-      requestAnimationFrame(() => {
+      this.afterDraftRender(() => {
         ta.focus();
         const newPos = pos + path.length + 3;
         ta.setSelectionRange(newPos, newPos);
@@ -207,14 +234,46 @@ export class GcComposer extends LitElement {
     }
   }
 
-  /** Public: reset after send. */
+  /** Reset the input, files and completions after accepting a submission. */
   clearAfterSend() {
-    this.input = "";
+    this.restoreDraft();
+  }
+
+  /**
+   * Replace the draft with a trusted in-memory snapshot or start empty.
+   * Invalidate outstanding file reads and completions. File data and preview
+   * URLs are shared, not copied. Disabled attachments are omitted.
+   * Throws RangeError for unsupported files or exceeded attachment limits.
+   */
+  restoreDraft(draft?: ComposerDraft) {
+    const files = this.attachmentsDisabled ? [] : (draft?.attachments ?? []);
+    if (
+      files.length > MAX_ATTACHMENTS_PER_MESSAGE ||
+      files.some(
+        (file) =>
+          !ALLOWED_ATTACHMENT_MIMES.has(file.mimeType) ||
+          file.size !== file.data.byteLength ||
+          file.size > MAX_ATTACHMENT_BYTES,
+      ) ||
+      files.reduce((total, file) => total + file.size, 0) > MAX_ATTACHMENTS_TOTAL_BYTES
+    )
+      throw new RangeError("Invalid draft attachments");
     this.clearFiles();
+    this.currentDraft = { text: draft?.text ?? "", attachments: [...files] };
+    this.dragActive = false;
+    this.dragDepth = 0;
+    this.argCtx = null;
     this.argFetchSeq++;
     this.checkMentionSeq++;
     this.showSlash = this.showArgs = this.showMentions = false;
     this.clearMentionPreview();
+  }
+
+  private afterDraftRender(callback: () => void) {
+    const scope = this.fileScope;
+    requestAnimationFrame(() => {
+      if (this.isConnected && this.fileScope === scope) callback();
+    });
   }
 
   private fire<T>(name: string, detail: T) {
@@ -222,7 +281,7 @@ export class GcComposer extends LitElement {
   }
 
   protected override updated(changed: PropertyValues) {
-    if (changed.has("input")) syncMessageHeight(this.renderRoot);
+    if (changed.has("currentDraft")) syncMessageHeight(this.renderRoot);
     if (changed.has("slashCommands")) this.closeCommandHelp();
     if (
       changed.has("attachmentsDisabled") &&
@@ -417,7 +476,7 @@ export class GcComposer extends LitElement {
     this.showArgs = false;
     this.argResults = [];
     this.argCtx = null;
-    requestAnimationFrame(() => {
+    this.afterDraftRender(() => {
       ta.focus();
       const newPos = lineStart + newCaretInLine;
       ta.setSelectionRange(newPos, newPos);
@@ -473,7 +532,7 @@ export class GcComposer extends LitElement {
   private chooseHelpCommand(command: SlashCommand) {
     this.input = `/${command.trigger} `;
     this.closeCommandHelp();
-    requestAnimationFrame(() => {
+    this.afterDraftRender(() => {
       const textarea = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
       textarea?.focus();
       textarea?.setSelectionRange(this.input.length, this.input.length);
@@ -511,7 +570,7 @@ export class GcComposer extends LitElement {
     const replacement = `/${cmd.trigger} `;
     this.input = before.slice(0, lineStart) + replacement + after;
     this.showSlash = false;
-    requestAnimationFrame(() => {
+    this.afterDraftRender(() => {
       ta.focus();
       const newPos = lineStart + replacement.length;
       ta.setSelectionRange(newPos, newPos);
@@ -632,7 +691,7 @@ export class GcComposer extends LitElement {
     const suffix = isDirectory ? "" : " ";
     this.input = before.slice(0, atIdx) + "@" + path + suffix + after;
     if (isDirectory) {
-      requestAnimationFrame(() => {
+      this.afterDraftRender(() => {
         ta.focus();
         const newPos = atIdx + path.length + 1;
         ta.setSelectionRange(newPos, newPos);
@@ -642,7 +701,7 @@ export class GcComposer extends LitElement {
     }
     this.showMentions = false;
     this.clearMentionPreview();
-    requestAnimationFrame(() => {
+    this.afterDraftRender(() => {
       ta.focus();
       const newPos = atIdx + path.length + 2;
       ta.setSelectionRange(newPos, newPos);
@@ -777,7 +836,7 @@ export class GcComposer extends LitElement {
       return;
     }
     const text = transformSlashCommands(this.input, this.slashCommands).trim();
-    const attachments = this.attachmentsDisabled ? [] : this.pendingAttachments;
+    const attachments = this.attachmentsDisabled ? [] : [...this.pendingAttachments];
     if (!text && attachments.length === 0) return;
     this.fire("gc:send", { text, attachments });
   }
@@ -1043,9 +1102,12 @@ export class GcComposer extends LitElement {
   override render() {
     // A caller can replace a capability before Lit removes the old controls.
     const inScope = this.repoScopeGuard();
+    const scope = this.fileScope;
+    const sameDraft = () => this.isConnected && scope === this.fileScope;
     const commands = this.slashCommands;
     const config = this.llmConfigHost;
     const current = () =>
+      sameDraft() &&
       inScope() &&
       commands === this.slashCommands &&
       config === this.llmConfigHost &&
@@ -1069,12 +1131,15 @@ export class GcComposer extends LitElement {
         aria-label="Chat composer"
         @submit=${(e: Event) => {
           e.preventDefault();
-          this.submit();
+          if (current()) this.submit();
         }}
         @dragenter=${this.onDragEnter}
         @dragover=${this.onDragOver}
         @dragleave=${this.onDragLeave}
-        @drop=${this.onDrop}
+        @drop=${(event: DragEvent) => {
+          if (sameDraft()) void this.onDrop(event);
+          else event.preventDefault();
+        }}
       >
         <div class="composer-inner" part="composer-inner">
           <slot name="controls"></slot>
@@ -1095,9 +1160,14 @@ export class GcComposer extends LitElement {
                 : "ask about the repo — use @path/to/file to pin content"),
             label: this.inputLabel(),
             describedBy: "composer-status",
-            onInput: (value) => this.onInput(value),
+            onInput: (value) => {
+              if (sameDraft()) this.onInput(value);
+            },
             onShortcut: handleKey,
-            onPaste: this.onPasteAttach,
+            onPaste: (event) => {
+              if (sameDraft()) void this.onPasteAttach(event);
+              else event.preventDefault();
+            },
             autocomplete:
               this.slashCommands.length > 0 || (!this.fileMentionsDisabled && !!this.repoHost),
             list: this.showMentions
@@ -1237,7 +1307,7 @@ export class GcComposer extends LitElement {
                       line${this.attachmentsDisabled ? nothing : " · Paste or attach files"}</span
                     >`}
             </span>
-            ${this.attachmentsDisabled ? nothing : this.renderFilePicker()}
+            ${this.attachmentsDisabled ? nothing : keyed(scope, this.renderFilePicker(sameDraft))}
             ${this.sending
               ? html`<button
                   type="button"
@@ -1259,14 +1329,16 @@ export class GcComposer extends LitElement {
     `;
   }
 
-  private renderFilePicker() {
+  private renderFilePicker(sameDraft: () => boolean) {
     return html`<input
         type="file"
         class="attach-input"
         part="attach-input"
         multiple
         accept=${[...ALLOWED_ATTACHMENT_MIMES].join(",")}
-        @change=${this.onPickFiles}
+        @change=${(event: Event) => {
+          if (sameDraft()) this.onPickFiles(event);
+        }}
         aria-hidden="true"
         tabindex="-1"
       />
@@ -1278,6 +1350,7 @@ export class GcComposer extends LitElement {
         title="Attach file"
         ?disabled=${this.sending || this.pendingAttachments.length >= MAX_ATTACHMENTS_PER_MESSAGE}
         @click=${() => {
+          if (!sameDraft()) return;
           const el = this.renderRoot.querySelector<HTMLInputElement>(".attach-input");
           el?.click();
         }}
@@ -1306,7 +1379,9 @@ export class GcComposer extends LitElement {
       .attachment=${attachment}
       removable
       list-item
-      @gc:remove-attachment=${() => this.removeAttachment(index)}
+      @gc:remove-attachment=${() => {
+        if (this.pendingAttachments[index] === attachment) this.removeAttachment(index);
+      }}
     ></cw-attachment>`;
   }
 

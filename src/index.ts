@@ -40,7 +40,6 @@ export * from "./host.js";
 export { createConnectRpcHosts, type ConnectRpcHosts } from "./adapters/connect-rpc.js";
 
 // ── Runtime helpers ──────────────────────────────────────────────
-export * as settings from "./lib/settings.js";
 export {
   DisposableStore,
   WorkbenchExtensionHost,

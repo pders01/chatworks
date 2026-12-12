@@ -66,9 +66,8 @@ Use the narrowest entry that fits. Every path below follows
   `/clipboard` reports the result through `gc:toast`. To display it, import
   `/toast` explicitly and mount `cw-toast`, or handle the event yourself.
 - **Configuration:** `/catalog` formats provider and model options for native
-  selects or `/combobox` and describes model availability. `/settings` and
-  `/focus` are browser layout preferences, not provider configuration or
-  keyboard focus management.
+  selects or `/combobox` and describes model availability. `/focus` manages
+  the chat view's focus and zen layout modes, not keyboard focus.
 - **Services:** implement `/host` yourself or use `/adapters/connect-rpc`.
   `/transport` provides direct same-origin clients. `/proto/auth`,
   `/proto/chat` and `/proto/repo` expose wire types and descriptors.

@@ -184,10 +184,6 @@
       "types": "./dist/adapters/transport.d.ts",
       "import": "./dist/adapters/transport.js"
     },
-    "./settings": {
-      "types": "./dist/lib/settings.d.ts",
-      "import": "./dist/lib/settings.js"
-    },
     "./events": {
       "types": "./dist/lib/events.d.ts",
       "import": "./dist/lib/events.js"

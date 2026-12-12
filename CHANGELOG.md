@@ -8,6 +8,9 @@
   `gc:close` event. Use `cw-layout-preferences` for layout edits or
   `cw-connection-wizard` for a profile. Your application owns the surrounding
   UI, persistence and reset behavior.
+- Removed `/settings` and the root `settings` namespace. Import the
+  `SettingKey` type from `/layout-preferences` and handle `cw:layout-change`
+  to apply or store edits. Existing browser preferences are left untouched.
 
 ### Changed
 

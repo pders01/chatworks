@@ -1,21 +1,30 @@
 import { css, html } from "lit";
-import { DEFAULTS, type SettingKey } from "../../lib/layout-defaults.js";
+
+/** Layout fields editable by `cw-layout-preferences`. */
+export type SettingKey = "sidebar-width" | "content-max-width" | "font-size";
 
 const fields = [
-  { key: "sidebar-width", label: "Sidebar width", min: 180, max: 450, step: 1 },
-  { key: "content-max-width", label: "Content max width", min: 600, max: 1400, step: 20 },
-  { key: "font-size", label: "Font size", min: 60, max: 120, step: 1 },
+  { key: "sidebar-width", label: "Sidebar width", min: 180, max: 450, step: 1, initial: 260 },
+  {
+    key: "content-max-width",
+    label: "Content max width",
+    min: 600,
+    max: 1400,
+    step: 20,
+    initial: 820,
+  },
+  { key: "font-size", label: "Font size", min: 60, max: 120, step: 1, initial: 84 },
 ] as const;
 
 export function layoutFields(
   read: (key: SettingKey) => string | undefined,
   change: (key: SettingKey, value: string) => void,
 ) {
-  return fields.map(({ key, label, min, max, step }) => {
+  return fields.map(({ key, label, min, max, step, initial }) => {
     const font = key === "font-size";
     const raw = read(key);
     const valid = raw && (font ? /^\d+(?:\.\d+)?rem$/ : /^\d+px$/).test(raw);
-    const number = parseFloat(valid ? raw : DEFAULTS[key]) * (font ? 100 : 1);
+    const number = valid ? parseFloat(raw) * (font ? 100 : 1) : initial;
     // Keep the text and accessible value in sync with native clamping and steps.
     const value = Math.max(min, Math.min(max, min + Math.round((number - min) / step) * step));
     const display = value + (font ? "%" : "px");

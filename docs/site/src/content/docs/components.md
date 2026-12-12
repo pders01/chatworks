@@ -196,9 +196,10 @@ the saved values again. Only user edits emit `cw:layout-change`.
 
 ```ts
 import "@jpahd/chatworks/layout-preferences";
+import type { SettingKey } from "@jpahd/chatworks/layout-preferences";
 
 const editor = document.createElement("cw-layout-preferences");
-const saved = { "sidebar-width": "300px" };
+const saved: Partial<Record<SettingKey, string>> = { "sidebar-width": "300px" };
 editor.values = saved;
 const discard = document.createElement("button");
 discard.type = "button";
@@ -214,10 +215,10 @@ discard.onclick = () => {
 document.body.append(editor, discard);
 ```
 
-Widths use pixels. A font size of 85% emits `0.85rem`. To apply a change
-immediately and persist it, pass the event's `key` and `value` to
-[`set`](/api/settings/functions/set/) from `@jpahd/chatworks/settings`.
-This updates the document root, so use it only for page-wide preferences.
+Read `event.detail.key` and `event.detail.value` for one edit, or
+`editor.values` for the current snapshot. Widths use pixels. A font size
+of 85% emits `0.85rem`. Apply edits to the part of your page that needs
+them. To reset the sliders to their defaults, assign `editor.values = {}`.
 
 ## Read source or a patch
 

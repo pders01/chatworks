@@ -5,9 +5,10 @@
  */
 import { LitElement, css } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { SettingKey } from "../../lib/layout-defaults.js";
 import { browserStyles } from "../../styles.js";
-import { layoutFields, layoutStyles } from "./layout-fields.js";
+import { layoutFields, layoutStyles, type SettingKey } from "./layout-fields.js";
+
+export type { SettingKey };
 
 /** A single user edit. Widths use px; the font scale uses rem. */
 export interface LayoutChangeDetail {

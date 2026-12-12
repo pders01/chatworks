@@ -222,7 +222,9 @@ assert.deepEqual([...registrations].sort(), ['cw-attachment','cw-chat-turn','cw-
 const wizard = await import('@jpahd/chatworks/connection-wizard');
 assert.equal(customElements.get('cw-connection-wizard'), wizard.GcConnectionWizard);
 assert.deepEqual(registrations.slice(4).sort(), ['cw-combobox', 'cw-connection-wizard']);
-await import('@jpahd/chatworks');
+const root = await import('@jpahd/chatworks');
+assert(!('settings' in root));
+await assert.rejects(import('@jpahd/chatworks/settings'), {code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
 assert(customElements.get('cw-toast'));
 for (const tag of ['cw-annotation-card','cw-annotation-provenance','cw-commit-list','source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {
   assert.equal(customElements.get(tag), undefined, tag);
@@ -352,7 +354,7 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
   for (const id of layoutModules) {
     if (id.startsWith(library + sep)) {
       assert(
-        /\/dist\/(?:components\/settings\/[^/]+|lib\/layout-defaults|styles)\.js$/.test(id),
+        /\/dist\/(?:components\/settings\/[^/]+|styles)\.js$/.test(id),
         `Unexpected layout dependency: ${id}`,
       );
     }

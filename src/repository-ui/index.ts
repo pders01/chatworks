@@ -25,7 +25,7 @@ export {
   SOURCE_PREVIEW_MAX_SURFACES,
   type SourcePreviewState,
 } from "./source-preview-controller.js";
-export { CwSourcePreview } from "./source-preview.js";
+export { CwSourcePreview, type SourcePreviewAction } from "./source-preview.js";
 export {
   CwRepositoryTree,
   REPOSITORY_TREE_CHILD_LIMIT,

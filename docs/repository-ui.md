@@ -44,6 +44,7 @@ function mountFiles(
   picker.addEventListener("cw:file-open", ({ detail }) => void previews.open("main", detail));
   const source = document.createElement("cw-source-preview");
   source.controller = previews;
+  source.closeLabel = "Return to file search";
   source.addEventListener("cw:source-preview-close", () => {
     previews.close("main");
     picker.open = true;
@@ -163,6 +164,17 @@ source only**, not headers, notes, DOM text or invented ellipses; truncated copy
 is labeled and late clipboard status cannot leak to another file.
 `rememberScroll` accepts ready-state positions only; it replaces the frozen state
 without emitting change, so loading scroll cannot clobber saved position.
+
+When navigation lives outside the preview, choose the built-in controls with
+`actions`. For example, set `source.actions = ["copy"]` inside a tab, or
+`source.actions = []` if the surrounding page provides its own toolbar.
+Omit the property or set it to `undefined` for all three. The order is always
+`"close"`, `"refresh"`, `"copy"`. Set `closeLabel` (or `close-label`) to name
+the destination; blank labels fall back to Back. The event stays the same.
+
+This only changes the controls. Removing Copy does not restrict access to
+the displayed text, and removing Refresh does not prevent controller reads.
+Truncation and error messages remain visible even without actions.
 
 Literal Lit-bound plaintext is intentional: `language` is metadata, not an async
 highlighter. Binary, empty, loading, error and truncated states remain distinct.

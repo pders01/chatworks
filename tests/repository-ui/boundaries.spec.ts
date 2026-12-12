@@ -330,6 +330,90 @@ test("preview cache eviction cannot be undone by an ignored abort and saved scro
   });
 });
 
+test("preview action changes fence clicks before rendering and preserve the current file", async ({
+  page,
+}) => {
+  const view = page.locator("cw-source-preview");
+  const actions = view.getByRole("group", { name: "Preview actions" });
+  await expect(actions.getByRole("button")).toHaveCount(3);
+  const calls = await page.evaluate(async () => {
+    const { preview, controller } = (window as any).fixture;
+    const calls: string[] = [];
+    preview.addEventListener("cw:source-preview-close", () => calls.push("close"));
+    controller.addEventListener("change", () => calls.push("read"));
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          calls.push("copy");
+        },
+      },
+    });
+    const old = [...preview.shadowRoot.querySelectorAll("button")];
+    preview.actions = [];
+    for (const button of old) button.click();
+    await preview.updateComplete;
+    preview.actions = undefined;
+    for (const button of old) button.click();
+    await preview.updateComplete;
+    preview.actions = [];
+    return calls;
+  });
+  expect(calls).toEqual([]);
+  await expect(actions).toHaveCount(0);
+  await expect(view.getByRole("document")).toBeVisible();
+  await expect(view).toContainText("Preview truncated.");
+  await expect(view).not.toContainText("Copy includes");
+  await page.evaluate(() => {
+    const { preview } = (window as any).fixture;
+    preview.closeLabel = "Return to changes";
+    preview.actions = ["close"];
+  });
+  const close = actions.getByRole("button", { name: "Return to changes" });
+  await expect(actions.getByRole("button")).toHaveCount(1);
+  await close.press("Enter");
+  await expect(view).toContainText("Open a file");
+});
+
+test("removing copy clears feedback and ignores late clipboard results", async ({ page }) => {
+  const view = page.locator("cw-source-preview");
+  const copy = view.getByRole("button", { name: "Copy displayed preview" });
+  await page.evaluate(() => {
+    const f = (window as any).fixture;
+    f.preview.actions = ["copy"];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          if (f.hold)
+            await new Promise((resolve) => {
+              f.finish = resolve;
+            });
+        },
+      },
+    });
+  });
+  await expect(view.getByRole("button")).toHaveCount(1);
+  await copy.click();
+  await expect(view).toContainText("Copied displayed preview");
+  await page.evaluate(() => {
+    (window as any).fixture.hold = true;
+  });
+  await copy.click();
+  await page.evaluate(async () => {
+    const f = (window as any).fixture;
+    f.preview.actions = ["refresh"];
+    await f.preview.updateComplete;
+    f.preview.actions = undefined;
+    f.preview.closeLabel = " ";
+    await f.preview.updateComplete;
+    f.finish();
+  });
+  await expect(view.getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(view.getByRole("button")).toHaveCount(3);
+  await expect(view.locator('[part="copy-status"]')).toBeEmpty();
+});
+
 test("preview binary/empty states and clipboard outcomes are explicit in the actual view", async ({
   page,
 }) => {

@@ -3,6 +3,7 @@ import { LitElement, html } from "lit";
 import { property } from "lit/decorators.js";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
 import "@jpahd/chatworks/source-preview";
+import type { SourcePreviewAction } from "@jpahd/chatworks/source-preview";
 import { SourcePreviewController } from "@jpahd/chatworks/source-preview-controller";
 import { previewClient, scope, type ReadState } from "./fixtures/repository-ui.js";
 
@@ -10,6 +11,7 @@ type PreviewState = ReadState | "binary";
 class StorySourcePreview extends LitElement {
   @property() state: PreviewState = "loaded";
   @property() revision = scope.ref;
+  @property({ attribute: false }) actions?: readonly SourcePreviewAction[];
   private controller?: SourcePreviewController;
   protected override willUpdate(changed: Map<string, unknown>): void {
     if (!changed.has("state") && !changed.has("revision")) return;
@@ -25,6 +27,7 @@ class StorySourcePreview extends LitElement {
   override render() {
     return html`<cw-source-preview
       .controller=${this.controller}
+      .actions=${this.actions}
       @cw:source-preview-close=${() => this.controller?.close()}
     ></cw-source-preview>`;
   }
@@ -102,6 +105,20 @@ export const Loaded: Story = {
     await waitFor(() =>
       expect(preview.shadowRoot!.querySelector("code")?.textContent).toContain("<seedling>"),
     );
+  },
+};
+export const Embedded: Story = {
+  parameters: { controls: { disable: true } },
+  render: () => html`<main class="story-frame constrained">
+    <h1>Source</h1>
+    <cw-story-source-preview state="bounded" .actions=${["copy"]}></cw-story-source-preview>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const root = previewIn(canvasElement).shadowRoot!;
+    await waitFor(() => expect(root.querySelector("code")).not.toBeNull());
+    expect(root.querySelectorAll("button")).toHaveLength(1);
+    expect(root.querySelector("button")?.getAttribute("aria-label")).toBe("Copy displayed preview");
+    expect(root.textContent).toContain("Preview truncated.");
   },
 };
 const longRef = "0123456789abcdef".repeat(4);

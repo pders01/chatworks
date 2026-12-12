@@ -9,10 +9,18 @@ import { emit, type FileIdentity } from "./contracts.js";
 export type { FileIdentity } from "./contracts.js";
 import type { SourcePreviewController, SourcePreviewState } from "./source-preview-controller.js";
 
+/** Controls in the source preview, in display order. */
+export type SourcePreviewAction = "close" | "refresh" | "copy";
+
 /** Plaintext source reader. Annotation selection belongs to SourceAnnotationPanel, not this view. */
 @customElement("cw-source-preview")
 export class CwSourcePreview extends LitElement {
   @property({ attribute: false }) controller?: SourcePreviewController;
+  /** Omit for all controls. Supply a subset or [] for a host-owned toolbar. */
+  @property({ attribute: false }) actions?: readonly SourcePreviewAction[];
+  /** Visible label for the close intent. Blank labels fall back to Back. */
+  @property({ attribute: "close-label" }) closeLabel = "Back";
+
   @state() private copyStatus = "";
   private subscribed?: SourcePreviewController;
   private previous?: SourcePreviewState | null;
@@ -37,7 +45,11 @@ export class CwSourcePreview extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("controller")) this.subscribe();
     const next = this.controller?.state;
-    if (next?.file !== this.previous?.file || next?.status !== this.previous?.status) {
+    if (
+      !this.allows("copy") ||
+      next?.file !== this.previous?.file ||
+      next?.status !== this.previous?.status
+    ) {
       this.copyStatus = "";
       ++this.copySequence;
     }
@@ -69,8 +81,12 @@ export class CwSourcePreview extends LitElement {
     );
   }
 
+  private allows(action: SourcePreviewAction): boolean {
+    return this.actions === undefined || this.actions.includes(action);
+  }
+
   private async copy(expected: SourcePreviewState): Promise<void> {
-    if (!this.current(expected) || !expected.preview || expected.preview.binary) return;
+    if (!expected.preview || expected.preview.binary) return;
     const sequence = ++this.copySequence,
       controller = this.controller;
     let message: string;
@@ -80,8 +96,51 @@ export class CwSourcePreview extends LitElement {
     } catch {
       message = "Copy unavailable";
     }
-    if (sequence === this.copySequence && this.current(expected, controller))
+    if (sequence === this.copySequence && this.allows("copy") && this.current(expected, controller))
       this.copyStatus = message;
+  }
+
+  private renderActions(state: SourcePreviewState) {
+    if (this.actions?.length === 0) return nothing;
+    const active = (event: Event, action: SourcePreviewAction) =>
+      this.renderRoot.contains(event.currentTarget as Node) &&
+      this.allows(action) &&
+      this.current(state);
+    return html`<div class="actions" role="group" aria-label="Preview actions">
+      ${this.allows("close")
+        ? html`<button
+            type="button"
+            @click=${(event: Event) => {
+              if (active(event, "close")) emit(this, "cw:source-preview-close", state.file);
+            }}
+          >
+            ${this.closeLabel?.trim() || "Back"}
+          </button>`
+        : nothing}
+      ${this.allows("refresh")
+        ? html`<button
+            type="button"
+            ?disabled=${state.status === "loading"}
+            @click=${(event: Event) => {
+              if (active(event, "refresh")) void this.controller?.refresh();
+            }}
+          >
+            Refresh
+          </button>`
+        : nothing}
+      ${this.allows("copy")
+        ? html`<button
+            type="button"
+            aria-label=${state.preview?.truncated ? "Copy displayed preview" : "Copy file contents"}
+            ?disabled=${state.status !== "ready" || state.preview?.binary || !state.preview}
+            @click=${(event: Event) => {
+              if (active(event, "copy")) void this.copy(state);
+            }}
+          >
+            Copy
+          </button>`
+        : nothing}
+    </div>`;
   }
 
   override render() {
@@ -100,33 +159,7 @@ export class CwSourcePreview extends LitElement {
               </small>`
             : nothing}
         </div>
-        <div class="actions" role="group" aria-label="Preview actions">
-          <button
-            type="button"
-            @click=${() => {
-              if (this.current(state)) emit(this, "cw:source-preview-close", state.file);
-            }}
-          >
-            Back
-          </button>
-          <button
-            type="button"
-            ?disabled=${state.status === "loading"}
-            @click=${() => {
-              if (this.current(state)) void this.controller?.refresh();
-            }}
-          >
-            Refresh
-          </button>
-          <button
-            type="button"
-            aria-label=${preview?.truncated ? "Copy displayed preview" : "Copy file contents"}
-            ?disabled=${state.status !== "ready" || preview?.binary || !preview}
-            @click=${() => this.copy(state)}
-          >
-            Copy
-          </button>
-        </div>
+        ${this.renderActions(state)}
       </header>
       <div
         class="scroll"
@@ -145,7 +178,9 @@ export class CwSourcePreview extends LitElement {
             ? html`<p>Binary file. No text preview available.</p>`
             : html`${preview.truncated
                   ? html`<p role="status">
-                      Preview truncated. Copy includes only the displayed text.
+                      ${this.allows("copy")
+                        ? "Preview truncated. Copy includes only the displayed text."
+                        : "Preview truncated."}
                     </p>`
                   : nothing}
                 ${!preview.content ? html`<p>Empty text preview.</p>` : nothing}
@@ -184,9 +219,15 @@ export class CwSourcePreview extends LitElement {
       overflow-wrap: anywhere;
     }
     .actions {
+      min-width: 0;
+      overflow-wrap: anywhere;
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
+    }
+    .actions button {
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
     small {
       display: block;

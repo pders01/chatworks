@@ -7,7 +7,7 @@ import {
   type RepositoryScope,
 } from "@jpahd/chatworks/file-picker";
 import { CwRepositoryTree, type RepositoryTreeClient } from "@jpahd/chatworks/repository-tree";
-import { CwSourcePreview } from "@jpahd/chatworks/source-preview";
+import { CwSourcePreview, type SourcePreviewAction } from "@jpahd/chatworks/source-preview";
 import {
   SourcePreviewController,
   type FileIdentity,
@@ -65,6 +65,9 @@ tree.client = children;
 tree.scope = scope;
 const view = new CwSourcePreview();
 view.controller = controller;
+const actions: readonly SourcePreviewAction[] = ["close", "refresh", "copy"];
+view.actions = actions;
+view.closeLabel = "Return to changes";
 view.addEventListener("cw:source-preview-close", ({ detail }) => {
   const closed: FileIdentity = detail;
   void closed;

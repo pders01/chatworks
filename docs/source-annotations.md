@@ -156,13 +156,14 @@ positions are ignored and page bounds clamped. Do not manufacture its `scope`.
 
 ## Styling and trusted highlighting
 
-Set ancestor `color-scheme` to light, dark or light dark. Defaults use `light-dark()`
-and container queries; modern browser support is required. Public custom properties:
+Both elements inherit their surroundings. Use an ancestor's `color-scheme`
+for native controls and status colors. Set both accent and on-accent colors
+if supplying a custom fill for primary buttons. Public custom properties:
 
 - Surfaces: `--sa-background`, `--sa-surface`, `--sa-muted-surface`, `--sa-border`.
 - Text/status: `--sa-text`, `--sa-secondary`, `--sa-accent`, `--sa-on-accent`,
   `--sa-danger`, `--sa-warning`.
-- Metrics: `--sa-font`, `--sa-mono`, `--sa-code-size` (default `.8125rem`),
+- Metrics: `--sa-font`, `--sa-mono`, `--sa-code-size` (default `.875em`),
   `--sa-line-height` (default `1.5rem`, 24px at a 16px root).
 - Syntax: `--sa-syntax-keyword`, `--sa-syntax-string`, `--sa-syntax-number`.
 

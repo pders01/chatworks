@@ -4,6 +4,8 @@ import { html } from "lit";
 import { MessageRole } from "@jpahd/chatworks/chat-types";
 import "@jpahd/chatworks/chat-turn";
 import "@jpahd/chatworks/commit-list";
+import "@jpahd/chatworks/annotation-card";
+import { sampleNotes } from "../examples/source-annotations/memory-client.js";
 import "@jpahd/chatworks/message-input";
 import "@jpahd/chatworks/workbench-switcher";
 import "@jpahd/chatworks/layout-preferences";
@@ -56,6 +58,7 @@ const meta = {
           },
         ]}
       ></cw-commit-list>
+      <cw-annotation-card .item=${sampleNotes()[1]}></cw-annotation-card>
       <cw-message-input></cw-message-input>
       <cw-layout-preferences></cw-layout-preferences>
     </div>

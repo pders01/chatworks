@@ -351,8 +351,8 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
   const card = await browserModules("docs-example-annotation-card.ts");
   assert.deepEqual(
     [...card].filter((id) => id.startsWith(library + sep)).sort(),
-    ["annotation-card", "annotation-item"].map((id) =>
-      join(library, "dist/source-annotations", id + ".js"),
+    ["source-annotations/annotation-card", "source-annotations/annotation-item", "styles"].map(
+      (id) => join(library, "dist", id + ".js"),
     ),
   );
   for (const id of card)

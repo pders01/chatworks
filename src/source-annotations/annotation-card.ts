@@ -42,11 +42,6 @@ export class CwAnnotationCard extends LitElement {
       :host([hidden]) {
         display: none;
       }
-      *,
-      *::after,
-      *::before {
-        box-sizing: border-box;
-      }
       :focus-visible {
         outline: 2px solid var(--_sa-accent);
         outline-offset: 3px;

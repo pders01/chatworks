@@ -1,16 +1,11 @@
 import { css } from "lit";
 import { annotationStyles } from "./annotation-item.js";
 
-/** Self-contained presentation. Only --sa-* variables are part of the public API. */
+/** Panel layout extends the same text and placement styles as the standalone card. */
 export const panelStyles = css`
   ${annotationStyles}
   :host(:not([active])) {
     display: none;
-  }
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
   }
   .panel {
     display: flex;
@@ -37,8 +32,7 @@ export const panelStyles = css`
   .source-identity h2 {
     margin: 0;
     overflow-wrap: anywhere;
-    font: 500 0.8125rem/1.5 var(--_sa-mono);
-    letter-spacing: -0.015em;
+    font: 600 0.875em/1.5 var(--_sa-mono);
   }
   .source-identity {
     flex: 1 1 12rem;
@@ -49,7 +43,7 @@ export const panelStyles = css`
     align-items: center;
     gap: 0.75rem;
     color: var(--_sa-secondary);
-    font-size: 0.75rem;
+    font-size: 0.875em;
   }
   .source-context {
     max-inline-size: 100%;
@@ -72,56 +66,24 @@ export const panelStyles = css`
   .header-actions {
     margin-inline-start: auto;
   }
-  .filter {
-    font-size: 0.75rem;
-    color: var(--_sa-secondary);
-  }
   button,
   input,
   select,
   textarea {
-    color: inherit;
-    font: inherit;
-    background: var(--_sa-bg);
-    border: 1px solid var(--_sa-border);
-    border-radius: 6px;
+    color: var(--sa-text, revert);
+    background: var(--sa-background, revert);
+    border-color: var(--sa-border, revert);
   }
-  button,
-  input,
-  select {
-    min-block-size: 2rem;
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
+  button:hover:not(:disabled, .gutter, .primary) {
+    background: var(--sa-muted-surface, revert);
   }
-  button {
-    cursor: pointer;
-    font-weight: 500;
+  :focus-visible {
+    outline-color: var(--_sa-accent);
   }
-  button:hover:not(:disabled) {
-    background: var(--_sa-muted);
-    border-color: color-mix(in srgb, var(--_sa-secondary) 50%, var(--_sa-border));
-  }
-  button:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-  :is(button, input, select, textarea, summary, .source-scroll):focus-visible {
-    outline: 2px solid var(--_sa-accent);
-    outline-offset: 3px;
-  }
-  .primary {
-    color: var(--_sa-on-accent);
-    background: var(--_sa-accent);
-    border-color: var(--_sa-accent);
-  }
-  .primary:hover:not(:disabled) {
-    color: var(--_sa-on-accent);
-    background: var(--_sa-accent);
-    filter: brightness(0.94);
-  }
-  label {
-    color: var(--_sa-secondary);
-    font-size: 0.75rem;
+  .primary:not(:disabled) {
+    color: var(--sa-on-accent, revert);
+    background: var(--sa-accent, revert);
+    border-color: var(--sa-accent, revert);
   }
   textarea {
     display: block;
@@ -129,9 +91,6 @@ export const panelStyles = css`
     min-block-size: 6rem;
     padding: 0.75rem;
     resize: vertical;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    color: var(--_sa-text);
   }
   .scope {
     display: flex;
@@ -140,7 +99,7 @@ export const panelStyles = css`
     gap: 0.5rem 1rem;
     padding: 0.75rem 1.25rem;
     border-block-end: 1px solid var(--_sa-border);
-    font-size: 0.75rem;
+    font-size: 0.875em;
     overflow-wrap: anywhere;
   }
   .scope span,
@@ -150,7 +109,7 @@ export const panelStyles = css`
   }
   .notice {
     padding: 0.875rem 1.25rem;
-    font-size: 0.8125rem;
+    font-size: 0.875em;
     overflow-wrap: anywhere;
   }
   .error {
@@ -166,12 +125,16 @@ export const panelStyles = css`
   .create-note {
     margin: 0;
     padding: 1rem 1.25rem;
-    font-size: 0.8125rem;
+    font-size: 0.875em;
   }
   .items {
     display: grid;
     gap: 0.875rem;
     padding: 1.25rem;
+  }
+  .items > .item + .item {
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--_sa-border);
   }
   .actions .danger {
     color: var(--_sa-danger);
@@ -187,12 +150,11 @@ export const panelStyles = css`
   }
   .create h3,
   .source-create h3 {
-    font-size: 0.875rem;
     font-weight: 600;
   }
   .create p {
     color: var(--_sa-secondary);
-    font-size: 0.8125rem;
+    font-size: 0.875em;
   }
   .create label,
   .source-create label {
@@ -209,11 +171,10 @@ export const panelStyles = css`
   .preview {
     padding: 0.75rem;
     border: 1px solid var(--_sa-border);
-    border-radius: 6px;
   }
   .preview > span {
     color: var(--_sa-secondary);
-    font-size: 0.75rem;
+    font-size: 0.875em;
   }
   .selection-hint {
     display: flex;
@@ -225,9 +186,8 @@ export const panelStyles = css`
      move source lines away from the pointer midway through a native selection. */
   .selection-hint,
   .selection-tools {
-    min-block-size: calc(3.5rem + 1px);
+    min-block-size: calc(3.75rem + 1px);
     padding: 0.75rem 1.25rem;
-    font-size: 0.75rem;
   }
   .source-scroll {
     min-inline-size: 0;
@@ -245,7 +205,11 @@ export const panelStyles = css`
     align-items: start;
   }
   .source-row.selected {
-    background: color-mix(in srgb, var(--_sa-accent) 9%, var(--_sa-bg));
+    background: color-mix(in srgb, var(--_sa-accent) 10%, var(--_sa-bg));
+  }
+  .source-row.selected .gutter {
+    font-weight: 700;
+    color: var(--_sa-accent);
   }
   .gutter {
     inline-size: 100%;
@@ -256,7 +220,7 @@ export const panelStyles = css`
     border: 0;
     border-inline-end: 1px solid var(--_sa-border);
     border-radius: 0;
-    font: var(--sa-code-size, 0.8125rem)/var(--sa-line-height, 1.5rem) var(--_sa-mono);
+    font: var(--sa-code-size, 0.875em)/var(--sa-line-height, 1.5rem) var(--_sa-mono);
     text-align: end;
     user-select: none;
   }
@@ -267,7 +231,7 @@ export const panelStyles = css`
     display: block;
     min-block-size: var(--sa-line-height, 1.5rem);
     padding-inline: 1.25rem;
-    font: var(--sa-code-size, 0.8125rem)/var(--sa-line-height, 1.5rem) var(--_sa-mono);
+    font: var(--sa-code-size, 0.875em)/var(--sa-line-height, 1.5rem) var(--_sa-mono);
     white-space: pre;
     tab-size: 2;
   }
@@ -285,7 +249,7 @@ export const panelStyles = css`
     font-style: italic;
   }
   .syntax-identifier {
-    color: var(--_sa-text);
+    color: var(--sa-text, inherit);
   }
   .selection-tools,
   .annotation-jumps,
@@ -304,7 +268,6 @@ export const panelStyles = css`
   .annotation-jumps,
   .page-nav {
     padding: 0.75rem 1.25rem;
-    font-size: 0.75rem;
   }
   .page-nav {
     justify-content: center;
@@ -329,7 +292,7 @@ export const panelStyles = css`
     color: var(--_sa-accent);
     border-inline-end: 1px solid var(--_sa-border);
     text-align: end;
-    font: 0.8125rem/1.5 var(--_sa-mono);
+    font: 0.875em/1.5 var(--_sa-mono);
     user-select: none;
   }
   .virtual-content {
@@ -340,7 +303,6 @@ export const panelStyles = css`
   }
   .virtual-content .body {
     max-inline-size: 86ch;
-    font-size: 0.875rem;
   }
   .virtual-content textarea {
     min-block-size: 8rem;
@@ -358,7 +320,6 @@ export const panelStyles = css`
     margin: 0.75rem 1.25rem 1rem 3.75rem;
     padding: 1.25rem;
     border: 1px solid var(--_sa-accent);
-    border-radius: 8px;
     background: var(--_sa-bg);
   }
   .source-create h3 {
@@ -373,7 +334,6 @@ export const panelStyles = css`
   .stale-notes {
     margin: 1rem 1.25rem;
     border: 1px solid var(--_sa-border);
-    border-radius: 8px;
     background: var(--_sa-surface);
   }
   .stale-notes > summary {
@@ -384,7 +344,7 @@ export const panelStyles = css`
     margin: 0;
     padding: 0 1rem 0.5rem;
     color: var(--_sa-secondary);
-    font-size: 0.75rem;
+    font-size: 0.875em;
   }
   .stale-notes .items {
     padding: 0.5rem 1rem 1rem;
@@ -416,9 +376,6 @@ export const panelStyles = css`
     }
     .actions {
       gap: 0.5rem;
-    }
-    .actions button {
-      min-block-size: 2.25rem;
     }
   }
   @media (pointer: coarse) {

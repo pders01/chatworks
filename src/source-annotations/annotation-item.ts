@@ -1,3 +1,4 @@
+import { browserStyles } from "../styles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   SourceAnnotation,
@@ -109,15 +110,13 @@ export function formatDate(value: string): string {
 }
 
 export const annotationStyles = css`
+  ${browserStyles}
   :host {
-    --_sa-bg: var(--sa-background, light-dark(#ffffff, #141414));
-    --_sa-surface: var(--sa-surface, light-dark(#fafafa, #191919));
-    --_sa-muted: var(--sa-muted-surface, light-dark(#f5f5f5, #202020));
-    --_sa-border: var(--sa-border, light-dark(#e8e8e8, #303030));
-    --_sa-text: var(--sa-text, light-dark(#202020, #ededed));
-    --_sa-secondary: var(--sa-secondary, light-dark(#686868, #a4a4a4));
-    --_sa-accent: var(--sa-accent, light-dark(#245edb, #91b5ff));
-    --_sa-on-accent: var(--sa-on-accent, light-dark(#ffffff, #101d38));
+    --_sa-bg: var(--sa-background, transparent);
+    --_sa-surface: var(--sa-surface, transparent);
+    --_sa-border: var(--sa-border, var(--_cw-border));
+    --_sa-secondary: var(--sa-secondary, var(--_cw-muted));
+    --_sa-accent: var(--sa-accent, currentColor);
     --_sa-danger: var(--sa-danger, light-dark(#b62b32, #ff9a9f));
     --_sa-warning: var(--sa-warning, light-dark(#856019, #e1bd77));
     --_sa-mono: var(--sa-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
@@ -125,20 +124,16 @@ export const annotationStyles = css`
     container: source-annotations / inline-size;
     min-inline-size: 0;
     min-block-size: 0;
-    color: var(--_sa-text);
+    color: var(--sa-text, inherit);
     background: var(--_sa-bg);
-    font: 400 0.875rem/1.6 var(--sa-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    font-family: var(--sa-font, inherit);
     text-align: start;
-    -webkit-font-smoothing: antialiased;
   }
 
   .eyebrow,
   .category {
     color: var(--_sa-secondary);
-    font-size: 0.6875rem;
-    font-weight: 500;
-    letter-spacing: 0.065em;
-    text-transform: uppercase;
+    font-weight: 600;
   }
   .category {
     color: var(--_sa-accent);
@@ -149,11 +144,7 @@ export const annotationStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     overflow-wrap: anywhere;
-    gap: 0.875rem;
-    padding: 1.25rem;
-    border: 1px solid var(--_sa-border);
-    border-radius: 8px;
-    background: var(--_sa-bg);
+    gap: 0.75rem;
   }
   .item-head,
   .actions,
@@ -167,7 +158,7 @@ export const annotationStyles = css`
   .author,
   .placement-label {
     color: var(--_sa-secondary);
-    font-size: 0.75rem;
+    font-size: 0.875em;
   }
   .author {
     margin-inline-start: auto;
@@ -176,15 +167,14 @@ export const annotationStyles = css`
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    line-height: 1.65;
   }
   .placement {
     display: grid;
     gap: 0.125rem;
-    padding: 0.75rem;
+    padding-inline-start: 0.75rem;
     border-inline-start: 2px solid var(--_sa-accent);
     background: var(--_sa-surface);
-    font-size: 0.75rem;
+    font-size: 0.875em;
   }
   .placement.moved {
     border-color: var(--_sa-warning);
@@ -200,14 +190,14 @@ export const annotationStyles = css`
   .provenance {
     display: grid;
     gap: 0.125rem;
-    font: 0.6875rem/1.65 var(--_sa-mono);
+    font: 0.875em/1.65 var(--_sa-mono);
     overflow-wrap: anywhere;
   }
   summary {
     inline-size: fit-content;
     cursor: pointer;
     color: var(--_sa-secondary);
-    font-size: 0.75rem;
+    font-size: 0.875em;
     min-block-size: 1.5rem;
   }
   .original pre,
@@ -217,7 +207,7 @@ export const annotationStyles = css`
     overflow: auto;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font: 0.75rem/1.6 var(--_sa-mono);
+    font: 0.875em/1.6 var(--_sa-mono);
   }
   .actions {
     justify-content: flex-end;

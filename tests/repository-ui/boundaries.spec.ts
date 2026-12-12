@@ -330,6 +330,20 @@ test("preview cache eviction cannot be undone by an ignored abort and saved scro
   });
 });
 
+test("preview exposes the file identity and each action to document styles", async ({ page }) => {
+  const view = page.locator("cw-source-preview");
+  const parts = ["identity", "actions", "close", "refresh", "copy"];
+  await page.addStyleTag({
+    content: parts
+      .map((part) => `cw-source-preview::part(${part}) { outline-offset: 7px; }`)
+      .join("\n"),
+  });
+  for (const part of parts)
+    await expect(view.locator(`[part~="${part}"]`)).toHaveCSS("outline-offset", "7px");
+  await expect(view.locator('[part~="identity"]')).toContainText("src/index.ts");
+  await expect(view.locator('[part~="actions"] button')).toHaveText(["Back", "Refresh", "Copy"]);
+});
+
 test("preview action changes fence clicks before rendering and preserve the current file", async ({
   page,
 }) => {

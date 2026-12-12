@@ -106,10 +106,11 @@ export class CwSourcePreview extends LitElement {
       this.renderRoot.contains(event.currentTarget as Node) &&
       this.allows(action) &&
       this.current(state);
-    return html`<div class="actions" role="group" aria-label="Preview actions">
+    return html`<div class="actions" part="actions" role="group" aria-label="Preview actions">
       ${this.allows("close")
         ? html`<button
             type="button"
+            part="close"
             @click=${(event: Event) => {
               if (active(event, "close")) emit(this, "cw:source-preview-close", state.file);
             }}
@@ -120,6 +121,7 @@ export class CwSourcePreview extends LitElement {
       ${this.allows("refresh")
         ? html`<button
             type="button"
+            part="refresh"
             ?disabled=${state.status === "loading"}
             @click=${(event: Event) => {
               if (active(event, "refresh")) void this.controller?.refresh();
@@ -131,6 +133,7 @@ export class CwSourcePreview extends LitElement {
       ${this.allows("copy")
         ? html`<button
             type="button"
+            part="copy"
             aria-label=${state.preview?.truncated ? "Copy displayed preview" : "Copy file contents"}
             ?disabled=${state.status !== "ready" || state.preview?.binary || !state.preview}
             @click=${(event: Event) => {
@@ -149,7 +152,7 @@ export class CwSourcePreview extends LitElement {
     const preview = state.preview;
     return html`<section part="preview" aria-label="Source preview">
       <header part="header">
-        <div>
+        <div part="identity">
           <strong>${state.file.path}</strong>
           <small>${state.file.repositoryId} · <bdi>${state.file.ref}</bdi></small>
           ${preview

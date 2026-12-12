@@ -206,7 +206,8 @@ horizontal tab overflow and narrow wrapping form the baseline. Stable parts:
 
 - Tabs: `tablist`, `tab`, `active`, `grip`, `select`, `close`, `panel`.
 - Picker: `dialog`, `header`, `input`, `results`, `option`, `selected`, `status`, `error`.
-- Preview: `preview`, `header`, `scroll`, `source`, `facts`, `error`, `empty`, `copy-status`.
+- Preview: `preview`, `header`, `identity` (path, repository, revision and `facts`),
+  `actions`, `close`, `refresh`, `copy`, `scroll`, `source`, `error`, `empty`, `copy-status`.
 - Tree: `tree`, `file`, `directory`, `notice`.
 
 `--cw-source-preview-height` and `--cw-repository-tree-height` default to `30rem`;

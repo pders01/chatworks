@@ -42,6 +42,7 @@ Common groups include:
 - attachment: `attachment-chip`, `is-image`, `is-file`, `removable`,
   `attachment-thumb`, `attachment-glyph`, `attachment-meta`, `attachment-name`,
   `attachment-size`, and `attachment-remove`;
+- message input: `form`, `input`, `hint` and `send`;
 - composer: `composer`, `composer-inner`, `input`, `mention-picker`,
   `mention-list`, `mention-item`, `slash-list`, `slash-item`, `attachment`,
   `attachment-strip`, `send`, `stop`, and `command-help`;
@@ -71,6 +72,10 @@ message list, and composer. Lower-level components can also be imported and
 styled directly.
 
 ## Composition slots
+
+`cw-message-input` and `cw-composer` accept a `controls` slot above the
+textbox. Use `type="button"` for actions that should not submit an outer
+form. The host owns the labels, listeners and disabled state of these controls.
 
 `<cw-chat-turn>` accepts caller-owned controls in its `actions` slot and an
 optional replacement for the rendered message body in its `body` slot. The

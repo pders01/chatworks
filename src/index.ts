@@ -20,6 +20,7 @@ import "./components/primitives/toast.js";
 import "./components/primitives/loading-indicator.js";
 import "./components/chat/attachment.js";
 import "./components/chat/chat-turn.js";
+import "./components/chat/message-input.js";
 import "./components/chat/thinking-disclosure.js";
 import "./components/chat/tool-event.js";
 import "./components/primitives/combobox.js";

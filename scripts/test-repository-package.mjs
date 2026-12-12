@@ -144,6 +144,9 @@ customElements.define = (name, ...args) => {
   registrations.push(name);
   return define(name, ...args);
 };
+const { CwMessageInput } = await import('@jpahd/chatworks/message-input');
+assert.equal(customElements.get('cw-message-input'), CwMessageInput);
+assert.deepEqual(registrations.splice(0), ['cw-message-input']);
 await import('@jpahd/chatworks/attachments');
 await import('@jpahd/chatworks/clipboard');
 await import('@jpahd/chatworks/workbench');

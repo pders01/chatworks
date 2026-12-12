@@ -139,6 +139,10 @@ remain distinct.
 - `setClient(newClient)` invalidates all cached/pending reads.
 - `dispose()` permanently empties the cache and aborts outstanding work.
 
+The controller announces loading before calling the client. If a synchronous
+listener closes or replaces that request, the client never receives it.
+Switching to another surface alone does not cancel the original read.
+
 States, file identities and previews are frozen snapshots. Late reads cannot
 overwrite newer files, closed/evicted surfaces or replaced clients. An inactive
 surface completion is cached without notifying the active view. The cache holds

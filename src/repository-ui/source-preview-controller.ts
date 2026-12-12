@@ -58,9 +58,9 @@ export class SourcePreviewController extends EventTarget {
   /** Changing transport invalidates every cached snapshot and pending request. */
   setClient(client: SourcePreviewClient): void {
     if (client === this.client || this.disposed) return;
-    this.clear();
     this.client = client;
-    this.changed();
+    this.clear();
+    if (!this.disposed && client === this.client) this.changed();
   }
 
   /**
@@ -72,15 +72,14 @@ export class SourcePreviewController extends EventTarget {
    */
   async open(surfaceId: string, identity: FileIdentity, scrollTop = 0): Promise<void> {
     if (this.disposed || !surfaceId || !validScope(identity) || !identity.path) return;
-    this.requests.get(surfaceId)?.abort();
-    // Bounded insertion-ordered cache. Reopening an existing surface makes it newest.
-    this.files.delete(surfaceId);
-    if (this.files.size >= SOURCE_PREVIEW_MAX_SURFACES) {
-      const oldest = this.files.keys().next().value!;
-      this.files.delete(oldest);
-      this.requests.get(oldest)?.abort();
-      this.requests.delete(oldest);
-    }
+    // A replacement or a cache eviction displaces at most one surface.
+    const displaced =
+      !this.files.has(surfaceId) && this.files.size >= SOURCE_PREVIEW_MAX_SURFACES
+        ? this.files.keys().next().value!
+        : surfaceId;
+    const previous = this.requests.get(displaced);
+    this.files.delete(displaced);
+    this.requests.delete(displaced);
     const file = Object.freeze({ ...copyScope(identity), path: identity.path });
     const state: SourcePreviewState = Object.freeze({
       surfaceId,
@@ -95,7 +94,12 @@ export class SourcePreviewController extends EventTarget {
     this.requests.set(surfaceId, abort);
     this.files.set(surfaceId, state);
     this.selected = surfaceId;
+    // Both abort and change listeners can synchronously close, rebind or
+    // supersede this request. Publish ownership first, then recheck it.
+    previous?.abort();
+    if (!this.current(state, client)) return;
     this.changed();
+    if (!this.current(state, client)) return;
     try {
       const result = await client.preview(file, {
         maxBytes: SOURCE_PREVIEW_MAX_BYTES,
@@ -131,10 +135,11 @@ export class SourcePreviewController extends EventTarget {
   }
 
   close(surfaceId = this.selected): void {
-    this.requests.get(surfaceId)?.abort();
+    const request = this.requests.get(surfaceId);
     this.requests.delete(surfaceId);
     this.files.delete(surfaceId);
-    if (surfaceId === this.selected) this.changed();
+    request?.abort();
+    if (!this.disposed && surfaceId === this.selected && !this.files.has(surfaceId)) this.changed();
   }
 
   rememberScroll(top: number): void {
@@ -146,15 +151,17 @@ export class SourcePreviewController extends EventTarget {
   }
 
   dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     this.clear();
     this.changed();
   }
 
   private clear(): void {
-    for (const abort of this.requests.values()) abort.abort();
+    const pending = [...this.requests.values()];
     this.requests.clear();
     this.files.clear();
+    for (const request of pending) request.abort();
   }
 
   private current(state: SourcePreviewState, client: SourcePreviewClient): boolean {

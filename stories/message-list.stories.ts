@@ -83,6 +83,38 @@ type Story = StoryObj<{ turns: Turn[]; sending: boolean }>;
 
 export const Completed: Story = {};
 
+export const NamedTranscript: Story = {
+  render: () => html`<main class="story-frame constrained centered">
+    <div class="story-panel" style="max-width:38rem">
+      <cw-message-list
+        label="Garden plan discussion"
+        .turns=${[
+          { id: "question", role: MessageRole.USER, content: "Which bed needs water?" },
+          { id: "answer", role: MessageRole.ASSISTANT, content: "The north bed." },
+        ]}
+      ></cw-message-list>
+    </div>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector("cw-message-list")!;
+    await list.updateComplete;
+    const root = list.shadowRoot!;
+    const log = root.querySelector('[role="log"]')!;
+    expect(log).toHaveAccessibleName("Garden plan discussion");
+    await userEvent.click(
+      root.querySelector<HTMLButtonElement>('[aria-label="Edit message and resend"]')!,
+    );
+    const editor = root.querySelector("textarea")!;
+    editor.value = "Which beds need water?";
+    list.label = "Watering discussion";
+    await list.updateComplete;
+    expect(log).toHaveAccessibleName("Watering discussion");
+    expect(root.activeElement).toBe(editor);
+    expect(editor.value).toBe("Which beds need water?");
+    await userEvent.keyboard("{Escape}");
+  },
+};
+
 export const Archive: Story = {
   render: () => html`<main class="story-frame constrained centered">
     <div class="story-panel" style="max-width:38rem">

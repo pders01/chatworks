@@ -110,7 +110,10 @@ the `messageCount` function. Return the complete count phrase, such as
 
 Use [`cw-message-list`](/api/message-list/overview/) on its own for a saved
 conversation. Use stable, unique turn IDs and replace the array when content
-changes. This example only offers **copy**.
+changes. Set `label` to distinguish the transcript from other conversations
+on the page. It names the log for assistive technology without adding a
+visible heading. An omitted or blank label defaults to “Chat messages”.
+This example only offers **copy**.
 
 <div class="dark:sl-hidden">
 
@@ -129,6 +132,7 @@ import "@jpahd/chatworks/message-list";
 import { MessageRole, type Turn } from "@jpahd/chatworks/chat-types";
 
 const list = document.createElement("cw-message-list");
+list.label = "Garden discussion";
 list.actions = ["copy"];
 list.turns = [
   { id: "question", role: MessageRole.USER, content: "When should we plant the tomatoes?" },

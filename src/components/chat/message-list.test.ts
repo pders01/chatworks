@@ -20,6 +20,27 @@ afterEach(() => {
 });
 
 describe("cw-message-list chat-turn compatibility", () => {
+  test("names the log from the label attribute or property with a nonblank fallback", async () => {
+    const list = new GcMessageList();
+    document.body.append(list);
+    await list.updateComplete;
+    const log = list.shadowRoot!.querySelector('[role="log"]')!;
+    expect(log.getAttribute("aria-label")).toBe("Chat messages");
+    list.setAttribute("label", "File conversation");
+    await list.updateComplete;
+    expect(log.getAttribute("aria-label")).toBe("File conversation");
+    list.label = "  Passage 3 discussion  ";
+    await list.updateComplete;
+    expect(log.getAttribute("aria-label")).toBe("Passage 3 discussion");
+    list.label = "  ";
+    await list.updateComplete;
+    expect(log.getAttribute("aria-label")).toBe("Chat messages");
+    list.removeAttribute("label");
+    await list.updateComplete;
+    expect(log.getAttribute("aria-label")).toBe("Chat messages");
+    expect(list.shadowRoot!.querySelectorAll('[role="log"]')).toHaveLength(1);
+  });
+
   test("keeps action eligibility and editing state in the message list", async () => {
     const messages = new GcMessageList();
     messages.turns = completedPair;

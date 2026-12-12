@@ -13,6 +13,8 @@ import { browserStyles } from "../../styles.js";
 import { retryableReply } from "./turn-role.js";
 import "./chat-turn.js";
 
+const defaultLabel = "Chat messages";
+
 /** Built-in controls that the host can offer for eligible turns. */
 export type MessageAction = "copy" | "edit" | "retry" | "regenerate";
 
@@ -24,6 +26,8 @@ export type MessageAction = "copy" | "edit" | "retry" | "regenerate";
  */
 @customElement("cw-message-list")
 export class GcMessageList extends LitElement {
+  /** Accessible name of the transcript log. Omitted or blank labels use “Chat messages”. */
+  @property() label = defaultLabel;
   @property({ type: Array }) turns: Turn[] = [];
   @property({ type: Boolean }) sending = false;
 
@@ -79,7 +83,7 @@ export class GcMessageList extends LitElement {
         part="messages"
         role="log"
         aria-live="polite"
-        aria-label="Chat messages"
+        aria-label=${this.label?.trim() || defaultLabel}
         @scroll=${this.onScroll}
       >
         <div class="messages-inner" part="messages-inner">

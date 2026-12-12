@@ -1,16 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
-import { html, type LitElement } from "lit";
-import "@jpahd/chatworks";
+import { html } from "lit";
+import "@jpahd/chatworks/connection-wizard";
 import { createStoryLlmConfigHost } from "./support/story-host.js";
 import "./support/story-host.js";
-
-// The default entry registers this tag but does not export its class or tag map.
-// Stories need only the public Lit lifecycle, not a source-only class import.
-declare global {
-  interface HTMLElementTagNameMap {
-    "cw-connection-wizard": LitElement;
-  }
-}
 
 type ConnectionWizardArgs = {
   outcome: "success" | "failure";

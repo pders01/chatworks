@@ -150,6 +150,9 @@ await import('@jpahd/chatworks/workbench');
 assert.deepEqual(registrations, []);
 await import('@jpahd/chatworks/chat-turn');
 assert.deepEqual([...registrations].sort(), ['cw-attachment','cw-chat-turn','cw-thinking-disclosure','cw-tool-event']);
+const wizard = await import('@jpahd/chatworks/connection-wizard');
+assert.equal(customElements.get('cw-connection-wizard'), wizard.GcConnectionWizard);
+assert.deepEqual(registrations.slice(4).sort(), ['cw-combobox', 'cw-connection-wizard']);
 await import('@jpahd/chatworks');
 assert(customElements.get('cw-toast'));
 for (const tag of ['source-annotation-panel', 'portable-commits-reader', 'cw-file-tabs', 'cw-file-picker', 'cw-source-preview', 'cw-repository-tree']) {

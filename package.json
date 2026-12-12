@@ -108,6 +108,10 @@
       "types": "./dist/lib/commit-graph.d.ts",
       "import": "./dist/lib/commit-graph.js"
     },
+    "./connection-wizard": {
+      "types": "./dist/components/compositions/connection-wizard.d.ts",
+      "import": "./dist/components/compositions/connection-wizard.js"
+    },
     "./settings-panel": {
       "types": "./dist/components/compositions/settings-panel.d.ts",
       "import": "./dist/components/compositions/settings-panel.js"

@@ -146,6 +146,13 @@ Consumed by settings, connection wizard, composer model/profile completion and
 chat view model/route availability checks. The host decides where configuration
 lives and which discovery/network operations are authorized.
 
+For a single profile, import `@jpahd/chatworks/connection-wizard` and
+mount `cw-connection-wizard`. Provide `catalog`, `localEndpoints` and an
+optional existing `profile` as properties. On `gc-profile-save`, the host
+receives `{ profile, activate }` and decides whether to persist and activate
+it. This event can carry an API key: use a trusted container and don't log
+its detail. On `gc-profile-cancel`, dismiss the wizard without saving.
+
 - **Configuration.** `getConfig({})` returns effective values, defaults,
   descriptions and groups. Write overrides with `updateConfig({ key, value })`.
 - **Profiles.** `listProfiles({})` returns saved profiles and the active ID.

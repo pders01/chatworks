@@ -1,3 +1,8 @@
+/**
+ * Register `cw-connection-wizard` without loading the settings panel or a transport.
+ *
+ * @module connection-wizard
+ */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
@@ -18,14 +23,11 @@ import { browserStyles } from "../../styles.js";
 type Step = "provider" | "auth" | "model" | "save";
 
 /**
- * <cw-connection-wizard> — stepped form for creating/editing LLM profiles.
+ * Create or edit a provider profile. Supply an `LlmConfigHost` through Lit context
+ * for discovery. The caller handles persistence and activation.
  *
- * Flow: provider → auth → model → save
- * Also supports a "manual" mode that shows all fields at once.
- *
- * Events:
- *   gc-profile-save: { profile: {...} }   — user clicked save/save & activate
- *   gc-profile-cancel                     — user clicked cancel
+ * Listen for `gc-profile-save` with `{ profile, activate }` or `gc-profile-cancel`.
+ * The save event can carry an API key; keep it within a trusted host and out of logs.
  */
 @customElement("cw-connection-wizard")
 export class GcConnectionWizard extends LitElement {
@@ -901,4 +903,10 @@ export class GcConnectionWizard extends LitElement {
       margin-top: var(--space-2, 0.5rem);
     }
   `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "cw-connection-wizard": GcConnectionWizard;
+  }
 }

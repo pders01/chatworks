@@ -10,6 +10,7 @@ import { copyText } from "../../lib/clipboard.js";
 import { type Turn, MessageRole } from "../../lib/chat-types.js";
 import type { ToggleThinkingDetail, ToggleToolEventDetail } from "../../lib/events.js";
 import { browserStyles } from "../../styles.js";
+import { retryableReply } from "./turn-role.js";
 import "./chat-turn.js";
 
 /** Built-in controls that the host can offer for eligible turns. */
@@ -104,16 +105,7 @@ export class GcMessageList extends LitElement {
     const isEditable = this.canEdit(t);
     const isRegeneratable =
       this.allows("regenerate") && !!pair && this.turns[pair.assistantIdx] === t;
-    const lastIdx = this.turns.length - 1;
-    const isRetryable =
-      this.allows("retry") &&
-      !this.sending &&
-      t.role !== MessageRole.USER &&
-      !!t.error &&
-      !t.streaming &&
-      lastIdx > 0 &&
-      this.turns[lastIdx]?.id === t.id &&
-      this.turns[lastIdx - 1]?.role === MessageRole.USER;
+    const isRetryable = this.allows("retry") && !this.sending && retryableReply(turns) === t;
 
     return html`<cw-chat-turn
       data-turn-id=${t.id}

@@ -151,8 +151,10 @@ property for the standard controls, or name just the ones you support:
 - `"regenerate"` emits `gc:regenerate` for the latest completed pair.
   Edit and regenerate require a user turn followed by an assistant reply
   with persisted IDs (not prefixed with `local-`).
-- `"retry"` emits `gc:retry` for a failed final reply, including a failed
-  local attempt. Set `sending` during a request to suppress resend actions.
+- `"retry"` emits `gc:retry` only for a failed, non-streaming assistant reply
+  at the end of the list immediately after a user message. This includes
+  local attempts without permanent IDs. Set `sending` during a request to
+  suppress resend actions.
 
 These are requests to the parent. The list never sends a message itself.
 

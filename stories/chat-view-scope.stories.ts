@@ -3,6 +3,7 @@ import { expect, waitFor } from "storybook/test";
 import { html } from "lit";
 import { GcChatView } from "@jpahd/chatworks/chat-view";
 import { chunk } from "@jpahd/chatworks/chunk";
+import { MessageRole, type Turn } from "@jpahd/chatworks/chat-types";
 import type { ChatHost } from "@jpahd/chatworks/host";
 import { createStoryChatHost, storyMessages, storySessions } from "./support/story-host.js";
 
@@ -313,6 +314,51 @@ export const InitialSession: Story = {
       expect(root.querySelector("cw-message-list")?.turns).toHaveLength(storyMessages.length),
     );
     expect(sidebar.selected).toBe(storySessions[0].id);
+  },
+};
+
+export const SystemNotice: Story = {
+  play: async ({ canvasElement }) => {
+    const { host, root, choose, view } = await fixture(canvasElement);
+    host.chatHost.getSession = async () => ({
+      session: storySessions[0],
+      messages: [storyMessages[0]],
+    });
+    choose(0);
+    await waitFor(() => expect(root.querySelector("cw-message-list")?.turns.length).toBe(1));
+    const list = root.querySelector("cw-message-list")!;
+    list.dispatchEvent(
+      new CustomEvent("gc:update-turns", {
+        detail: {
+          updater: (turns: Turn[]) => [
+            ...turns,
+            {
+              id: "notice",
+              role: MessageRole.SYSTEM,
+              content: "Planting schedule unavailable.",
+              error: "Offline",
+            },
+          ],
+        },
+      }),
+    );
+    await view.updateComplete;
+    await list.updateComplete;
+    const get = host.llmConfigHost.getConfig;
+    let lookups = 0;
+    host.llmConfigHost.getConfig = (req) => {
+      lookups++;
+      return get(req);
+    };
+    // Even an intent delivered independently of the visible buttons must not start a send.
+    list.dispatchEvent(new CustomEvent("gc:retry", { detail: {} }));
+    expect(lookups).toBe(0);
+    expect(list.shadowRoot!.querySelector('[aria-label="Retry"]')).toBeNull();
+    const notice = list.shadowRoot!.querySelectorAll("cw-chat-turn")[1];
+    await notice.updateComplete;
+    expect(notice.shadowRoot!.querySelector('[part="turn-label"]')?.textContent?.trim()).toBe(
+      "system",
+    );
   },
 };
 

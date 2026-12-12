@@ -15,6 +15,7 @@ import {
   type Turn,
 } from "../../lib/chat-types.js";
 import { browserStyles } from "../../styles.js";
+import { speakerName } from "./turn-role.js";
 import "./attachment.js";
 import "./thinking-disclosure.js";
 import "./tool-event.js";
@@ -108,7 +109,7 @@ export class CwChatTurn extends LitElement {
         : turn.role === MessageRole.ASSISTANT
           ? "assistant"
           : "system";
-    const label = turn.role === MessageRole.USER ? "you" : "assistant";
+    const label = speakerName(turn.role).toLowerCase();
     const body = this.renderBody(turn);
 
     return html`<article

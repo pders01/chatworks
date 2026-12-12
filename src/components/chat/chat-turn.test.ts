@@ -29,6 +29,23 @@ describe("cw-chat-turn", () => {
     expect(element.shadowRoot?.childElementCount).toBe(0);
   });
 
+  test("system and unspecified roles never appear as assistant replies", async () => {
+    const element = new CwChatTurn();
+    document.body.append(element);
+    for (const [role, label] of [
+      [MessageRole.USER, "you"],
+      [MessageRole.ASSISTANT, "assistant"],
+      [MessageRole.SYSTEM, "system"],
+      [MessageRole.UNSPECIFIED, "unspecified"],
+    ] as const) {
+      element.turn = { id: "one", role, content: "Notice" };
+      await element.updateComplete;
+      expect(element.shadowRoot!.querySelector('[part="turn-label"]')?.textContent?.trim()).toBe(
+        label,
+      );
+    }
+  });
+
   test("renders assistant HTML, model, and token metadata with stable parts", async () => {
     const element = new CwChatTurn();
     element.turn = assistantTurn;

@@ -47,6 +47,7 @@ import "../primitives/loading-indicator.js";
 import "./chat-dashboard.js";
 import "../chat/session-sidebar.js";
 import "../chat/message-list.js";
+import { retryableReply, speakerName } from "../chat/turn-role.js";
 import "../chat/composer.js";
 import { ConversationDrafts } from "./conversation-drafts.js";
 import type { ComposerDraft, GcComposer } from "../chat/composer.js";
@@ -503,7 +504,8 @@ export class GcChatView extends LitElement {
     if (this.turns.length === 0) return;
     const lines: string[] = [];
     for (const t of this.turns) {
-      const role = t.role === MessageRole.USER ? "**You**" : `**Assistant** (${t.model || "?"})`;
+      const model = t.role === MessageRole.ASSISTANT ? ` (${t.model || "?"})` : "";
+      const role = `**${speakerName(t.role)}**${model}`;
       lines.push(`${role}\n\n${t.content}\n\n---\n`);
     }
     const md = lines.join("\n");
@@ -964,11 +966,9 @@ export class GcChatView extends LitElement {
 
   // Retry after a mid-stream failure.
   private retryLast() {
+    if (this.sending || !retryableReply(this.turns)) return;
     const last = this.turns.length - 1;
-    if (last < 1) return;
-    const assistant = this.turns[last];
     const user = this.turns[last - 1];
-    if (!assistant?.error || user?.role !== MessageRole.USER) return;
     const replaceId = user.id.startsWith("local-") ? "" : user.id;
     const attachments = user.attachments ?? [];
     void this.send({

@@ -204,6 +204,31 @@ describe("cw-message-list chat-turn compatibility", () => {
     expect(root.querySelector("textarea")).toBeNull();
   });
 
+  test("only a failed final assistant reply to a user is retryable, even with local IDs", async () => {
+    const list = new GcMessageList();
+    document.body.append(list);
+    const [user, assistant] = completedPair;
+    const failure = { ...assistant, id: "local-reply", error: "Disconnected" };
+    const retry = () => list.shadowRoot!.querySelector('[aria-label="Retry"]');
+    for (const turns of [
+      [user, { ...failure, role: MessageRole.SYSTEM }],
+      [user, { ...failure, role: MessageRole.UNSPECIFIED }],
+      [user, { ...failure, streaming: true }],
+      [assistant, failure],
+      [user, failure, { ...user, id: "next" }],
+    ]) {
+      list.turns = turns;
+      await list.updateComplete;
+      expect(retry()).toBeNull();
+    }
+    list.turns = [{ ...user, id: "local-question" }, failure];
+    await list.updateComplete;
+    expect(retry()).not.toBeNull();
+    list.sending = true;
+    await list.updateComplete;
+    expect(retry()).toBeNull();
+  });
+
   test("preserves retry and regeneration events", async () => {
     const messages = new GcMessageList();
     messages.turns = [completedPair[0]!, { ...completedPair[1]!, error: "Connection closed" }];

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   WorkbenchExtensionHost,
+  type WorkbenchExtensionContext,
   WorkbenchRegistry,
   WorkbenchStorage,
   extensionFromModule,
@@ -98,6 +99,114 @@ describe("WorkbenchExtensionHost", () => {
     expect(registry.views()).toHaveLength(0);
     expect(registry.commands()).toHaveLength(0);
     expect(registry.contributions("cards")).toHaveLength(0);
+  });
+
+  test("tracks commands and disposables added after activation in reverse order", async () => {
+    const registry = new WorkbenchRegistry();
+    const host = new WorkbenchExtensionHost(registry);
+    const order: string[] = [];
+    let saved!: WorkbenchExtensionContext;
+    await host.activate({
+      id: "late",
+      activate(ctx) {
+        saved = ctx;
+        ctx.subscriptions.push({
+          dispose() {
+            order.push("first");
+          },
+        });
+        return () => order.push("activation");
+      },
+      deactivate() {
+        order.push("deactivate");
+      },
+    });
+    saved.registerCommand({ id: "run", title: "Run", run() {} });
+    saved.subscriptions.push({
+      dispose() {
+        order.push("last");
+      },
+    });
+    await host.deactivate("late");
+    expect(registry.command("run")).toBeUndefined();
+    expect(order).toEqual(["last", "activation", "first", "deactivate"]);
+    expect(() => saved.openView("another")).toThrow("no longer active");
+    await expect(saved.executeCommand("run")).rejects.toThrow("no longer active");
+  });
+
+  test("deactivation during setup removes registrations before another activation takes the ID", async () => {
+    const registry = new WorkbenchRegistry();
+    const host = new WorkbenchExtensionHost(registry);
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    let old!: WorkbenchExtensionContext;
+    const view = { id: "main", title: "First", mount() {} };
+    const first = host.activate({
+      id: "same",
+      async activate(ctx) {
+        old = ctx;
+        ctx.registerView(view);
+        await pending;
+        throw new Error("old failure");
+      },
+    });
+    await host.deactivate("same");
+    expect(registry.views()).toHaveLength(0);
+    await host.activate({
+      id: "same",
+      activate(ctx) {
+        ctx.registerView({ ...view, title: "Second" });
+      },
+    });
+    expect(() => old.contribute("notes", { id: "stale", value: "stale" })).toThrow(
+      "no longer active",
+    );
+    release();
+    await expect(first).rejects.toThrow("old failure");
+    expect(host.ids()).toEqual(["same"]);
+    expect(registry.view("main")?.title).toBe("Second");
+    await host.deactivateAll();
+    expect(registry.views()).toHaveLength(0);
+  });
+
+  test("disposes a registration interrupted by its own change listener and late activation cleanup", async () => {
+    const registry = new WorkbenchRegistry();
+    const host = new WorkbenchExtensionHost(registry);
+    const calls: string[] = [];
+    let stop: Promise<void> | undefined;
+    const interrupt = () => {
+      registry.removeEventListener("cw:workbench-change", interrupt);
+      stop = host.deactivate("one");
+    };
+    registry.addEventListener("cw:workbench-change", interrupt);
+    await host.activate({
+      id: "one",
+      async activate(ctx) {
+        ctx.registerCommand({ id: "test", title: "Test", run() {} });
+        calls.push(String(registry.commands().length));
+        return () => calls.push("released");
+      },
+    });
+    await stop;
+    expect(calls).toEqual(["0", "released"]);
+    expect(host.ids()).toEqual([]);
+  });
+
+  test("deactivateAll ignores a replacement installed while another hook runs", async () => {
+    const host = new WorkbenchExtensionHost(new WorkbenchRegistry());
+    const first = { id: "first", activate() {} };
+    await host.activate(first);
+    await host.activate({
+      id: "last",
+      activate() {},
+      async deactivate() {
+        await host.deactivate("first");
+        await host.activate(first);
+      },
+    });
+    await host.deactivateAll();
+    expect(host.ids()).toEqual(["first"]);
+    await host.deactivateAll();
   });
 
   test("rolls registrations back when activation fails", async () => {

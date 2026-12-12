@@ -243,8 +243,18 @@ renders `registry.contributions(point)`.
 
 `context.storage` is JSON storage namespaced by extension ID. It persists through
 `localStorage` when available and falls back to memory when storage is blocked.
-Extension registrations and the activation return value are disposed in reverse
-order. `deactivate()` runs after those resources are released.
+Register through the context helpers, not directly on the shared registry,
+to tie registrations to this activation. Push other resources onto
+`context.subscriptions` while active. Cleanup runs in reverse order,
+including resources added after activation returned, then the host calls
+the extension's `deactivate()` hook.
+
+The host can deactivate an extension during async setup. That immediately
+retires the context and releases known resources, without waiting for
+setup or cancelling external work. A cleanup returned later runs as soon
+as setup finishes. A retired context's registration, navigation and command
+helpers throw or reject even if another activation now uses the same ID.
+This does not revoke direct access to shared services or the registry.
 
 ## Design rules
 

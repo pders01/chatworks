@@ -59,6 +59,7 @@ export interface WorkbenchExtension {
 
 export interface WorkbenchExtensionContext extends WorkbenchViewContext {
   readonly extension: Readonly<Pick<WorkbenchExtension, "id" | "name" | "version">>;
+  /** Append owned resources while active. Released in reverse order on deactivation. */
   readonly subscriptions: Disposable[];
   readonly storage: WorkbenchStorage;
   registerView(view: WorkbenchView): Disposable;
@@ -377,10 +378,7 @@ export class WorkbenchRegistry extends EventTarget {
 
 /** Owns extension lifetimes for one registry. Only activate trusted extension code. */
 export class WorkbenchExtensionHost {
-  private readonly active = new Map<
-    string,
-    { extension: WorkbenchExtension; disposables: DisposableStore }
-  >();
+  private readonly active = new Map<string, { extension: WorkbenchExtension; dispose(): void }>();
 
   constructor(
     readonly registry: WorkbenchRegistry,
@@ -396,44 +394,68 @@ export class WorkbenchExtensionHost {
    * @throws If the ID is invalid or active, or activation fails.
    */
   async activate(extension: WorkbenchExtension): Promise<void> {
-    requireId(extension.id, "extension");
-    if (this.active.has(extension.id))
-      throw new Error(`Workbench extension already active: ${extension.id}`);
+    const { id } = extension;
+    requireId(id, "extension");
+    if (this.active.has(id)) throw new Error(`Workbench extension already active: ${id}`);
 
-    const disposables = new DisposableStore();
     const subscriptions: Disposable[] = [];
-    const extensionInfo = Object.freeze({
-      id: extension.id,
-      ...(extension.name ? { name: extension.name } : {}),
-      ...(extension.version ? { version: extension.version } : {}),
-    });
+    const activation = {
+      extension,
+      dispose() {
+        // Drain before invoking cleanup: a disposer can reenter the host.
+        const resources = new DisposableStore();
+        for (const resource of subscriptions.splice(0)) resources.add(resource);
+        resources.dispose();
+      },
+    };
+    const current = () => this.active.get(id) === activation;
+    const requireActive = () => {
+      if (!current()) throw new Error(`Workbench extension is no longer active: ${id}`);
+    };
+    const register = (create: () => Disposable) => {
+      requireActive();
+      const resource = create();
+      // Registration itself notifies listeners before returning the handle.
+      if (current()) subscriptions.push(resource);
+      else resource.dispose();
+      return resource;
+    };
     const context: WorkbenchExtensionContext = {
-      extensionId: extension.id,
-      extension: extensionInfo,
+      extensionId: id,
+      extension: Object.freeze({
+        id,
+        ...(extension.name ? { name: extension.name } : {}),
+        ...(extension.version ? { version: extension.version } : {}),
+      }),
       registry: this.registry,
       services: this.registry.services,
       subscriptions,
-      storage: new WorkbenchStorage(extension.id, this.storageBackend),
-      registerView: (view) => track(subscriptions, this.registry.registerView(view, extension.id)),
-      registerCommand: (command) =>
-        track(subscriptions, this.registry.registerCommand(command, extension.id)),
+      storage: new WorkbenchStorage(id, this.storageBackend),
+      registerView: (view) => register(() => this.registry.registerView(view, id)),
+      registerCommand: (command) => register(() => this.registry.registerCommand(command, id)),
       contribute: (point, contribution) =>
-        track(subscriptions, this.registry.contribute(point, contribution, extension.id)),
-      executeCommand: async (id, ...args) => await this.registry.executeCommand(id, ...args),
-      openView: (id) => this.registry.openView(id),
+        register(() => this.registry.contribute(point, contribution, id)),
+      executeCommand: async (command, ...args) => {
+        requireActive();
+        return this.registry.executeCommand(command, ...args);
+      },
+      openView: (view) => {
+        requireActive();
+        this.registry.openView(view);
+      },
     };
 
-    this.active.set(extension.id, { extension, disposables });
+    this.active.set(id, activation);
     try {
-      const result = await extension.activate(context);
-      for (const subscription of subscriptions) disposables.add(subscription);
-      const activation = asDisposable(result);
-      if (activation) disposables.add(activation);
+      const result = asDisposable(await extension.activate(context));
+      // Preserve the activation result's position relative to later subscriptions.
+      if (result) subscriptions.push(result);
     } catch (error) {
-      for (const subscription of subscriptions) disposables.add(subscription);
-      disposables.dispose();
-      this.active.delete(extension.id);
+      if (current()) this.active.delete(id);
       throw error;
+    } finally {
+      // Deactivation may already have drained earlier registrations.
+      if (!current()) activation.dispose();
     }
   }
 
@@ -442,13 +464,15 @@ export class WorkbenchExtensionHost {
     const active = this.active.get(id);
     if (!active) return;
     this.active.delete(id);
-    active.disposables.dispose();
+    active.dispose();
     await active.extension.deactivate?.();
   }
 
-  /** Deactivate in reverse activation order. */
+  /** Deactivate the initial set in reverse order, never a later replacement with the same ID. */
   async deactivateAll(): Promise<void> {
-    for (const id of [...this.active.keys()].reverse()) await this.deactivate(id);
+    for (const [id, activation] of [...this.active].reverse()) {
+      if (this.active.get(id) === activation) await this.deactivate(id);
+    }
   }
 }
 
@@ -486,11 +510,6 @@ export function customElementView(
       return () => element.remove();
     },
   };
-}
-
-function track(subscriptions: Disposable[], disposable: Disposable): Disposable {
-  subscriptions.push(disposable);
-  return disposable;
 }
 
 function compareContribution(

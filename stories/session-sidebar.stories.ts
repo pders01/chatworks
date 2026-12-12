@@ -29,7 +29,7 @@ const meta = {
           <cw-session-sidebar
             .sessions=${args.empty ? [] : storySessions}
             .selected=${args.selected}
-            repo-id="storybook"
+            .repoId=${"storybook"}
             style="display:flex; flex:1; flex-direction:column; min-height:0"
           ></cw-session-sidebar>
         </div>
@@ -67,6 +67,37 @@ export const NavigationOnly: Story = {
     await userEvent.keyboard("{Control>}a{/Control}{Backspace}");
     await userEvent.click(root.querySelectorAll("button")[1]);
     expect(sidebar.selected).toBe(storySessions[1].id);
+  },
+};
+
+export const ThreadLabels: Story = {
+  render: () => html`<main class="story-frame constrained centered">
+    <div class="story-panel" style="width:min(280px,100%)">
+      <cw-session-sidebar
+        .sessions=${storySessions}
+        .actions=${[]}
+        .labels=${{
+          heading: "Threads",
+          filter: "Filter threads",
+          noMatches: "No matching threads",
+          empty: "No threads yet",
+        }}
+        @gc:select-session=${(event: CustomEvent<{ sessionId: string }>) => {
+          (event.currentTarget as GcSessionSidebar).selected = event.detail.sessionId;
+        }}
+      ></cw-session-sidebar>
+    </div>
+  </main>`,
+  play: async ({ canvasElement }) => {
+    const sidebar = canvasElement.querySelector("cw-session-sidebar")!;
+    await sidebar.updateComplete;
+    const root = sidebar.shadowRoot!;
+    expect(root.querySelector("ul")).toHaveAccessibleName("Threads");
+    const filter = root.querySelector("input")!;
+    expect(filter).toHaveAccessibleName("Filter threads");
+    await userEvent.type(filter, "not in the list");
+    expect(root.textContent).toContain("No matching threads");
+    await userEvent.keyboard("{Control>}a{/Control}{Backspace}");
   },
 };
 

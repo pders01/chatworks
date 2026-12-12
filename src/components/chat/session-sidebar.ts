@@ -20,6 +20,26 @@ export type SessionMutations = Partial<Pick<ChatHost, "renameSession" | "pinSess
 
 export type SessionAction = "new" | "rename" | "pin" | "delete";
 
+/** Optional sidebar wording. Omitted or blank values keep the built-in labels. */
+export interface SessionSidebarLabels {
+  /** Visible heading and accessible name of the list. */
+  heading?: string;
+  /** Search field name, without the trailing ellipsis added to the placeholder. */
+  filter?: string;
+  /** Shown when the supplied list is empty. */
+  empty?: string;
+  /** Shown when no supplied title matches the filter. */
+  noMatches?: string;
+  new?: string;
+  rename?: string;
+  pin?: string;
+  unpin?: string;
+  delete?: string;
+  confirmDelete?: string;
+  /** Full count phrase after the title in the accessible name. The visible count stays numeric. */
+  messageCount?: (count: number) => string;
+}
+
 /**
  * Render caller-supplied sessions. Handle `gc:select-session` and set
  * `selected` to acknowledge navigation. New and delete emit requests;
@@ -37,6 +57,9 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
 
   /** Omit to show all available actions. Use [] for just navigation and filtering. */
   @property({ attribute: false }) actions?: readonly SessionAction[];
+
+  /** Replace the object to change terminology without resetting the list or filter. */
+  @property({ attribute: false }) labels?: SessionSidebarLabels;
 
   @property({ type: Array }) sessions: S[] = [];
   @property({ type: String }) selected = "";
@@ -162,6 +185,8 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
       repoId === this.repoId &&
       scope === this.scope &&
       client === this.client;
+    const newLabel = this.labels?.new?.trim() || "New chat";
+    const filterLabel = this.labels?.filter?.trim() || "Filter sessions";
     const filter = this.sessionFilter.toLowerCase();
     const visible = this.sortedSessions().filter(
       (s) => !filter || s.title.toLowerCase().includes(filter),
@@ -175,23 +200,25 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
               if (current(event) && this.allows("new")) this.fire("gc:new-chat", {});
             }}
           >
-            <span class="plus" part="plus" aria-hidden="true">+</span> New chat
+            <span class="plus" part="plus" aria-hidden="true">+</span> ${newLabel}
           </button>`
         : nothing}
       <input
         class="session-filter"
         part="session-filter"
         type="search"
-        placeholder="Filter sessions…"
+        placeholder="${filterLabel}…"
         .value=${this.sessionFilter}
         @input=${(e: Event) => {
           if (!current(e)) return;
           this.resetInteraction();
           this.sessionFilter = (e.target as HTMLInputElement).value;
         }}
-        aria-label="Filter sessions"
+        aria-label=${filterLabel}
       />
-      <div class="sidebar-label" part="sidebar-label" id="sessions-label">Sessions</div>
+      <div class="sidebar-label" part="sidebar-label" id="sessions-label">
+        ${this.labels?.heading?.trim() || "Sessions"}
+      </div>
       <ul class="sessions" part="sessions" role="list" aria-labelledby="sessions-label">
         ${visible.length
           ? repeat(
@@ -207,7 +234,9 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
                 ),
             )
           : html`<li class="sidebar-empty" part="sidebar-empty">
-              ${sessions.length ? "No matching sessions" : "No sessions yet"}
+              ${sessions.length
+                ? this.labels?.noMatches?.trim() || "No matching sessions"
+                : this.labels?.empty?.trim() || "No sessions yet"}
             </li>`}
       </ul>
     `;
@@ -217,6 +246,12 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
     const { id, title, pinned, messageCount } = session;
     const selected = id === this.selected;
     const confirming = this.confirmingDeleteSession === id;
+    const { labels } = this;
+    const countLabel =
+      labels?.messageCount?.(messageCount)?.trim() ||
+      `${messageCount} ${messageCount === 1 ? "message" : "messages"}`;
+    const pinLabel = (pinned ? labels?.unpin : labels?.pin)?.trim();
+    const deleteLabel = (confirming ? labels?.confirmDelete : labels?.delete)?.trim();
     const canRename = this.allows("rename");
     const start = (event: Event) => {
       if (current(event) && this.allows("rename")) void this.startRename(id);
@@ -242,7 +277,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
               class="rename-input"
               part="rename-input"
               data-id=${id}
-              aria-label="Rename session"
+              aria-label=${labels?.rename?.trim() || "Rename session"}
               .value=${title}
               @keydown=${(e: KeyboardEvent) => {
                 if (e.isComposing || (e.key === "Enter" && e.keyCode === 229)) return;
@@ -267,7 +302,7 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
                 }
               }}
               title=${canRename ? "Double-click or F2 to rename" : nothing}
-              aria-label="${title} ${messageCount} ${messageCount === 1 ? "message" : "messages"}"
+              aria-label="${title} ${countLabel}"
               aria-current=${selected ? "true" : "false"}
             >
               <span class="sess-title" part="sess-title">${title}</span>
@@ -285,8 +320,8 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
                     client.pinSession!({ sessionId: id, pinned: !pinned }),
                   );
               }}
-              aria-label=${pinned ? "Unpin session" : "Pin session"}
-              title=${pinned ? "Unpin" : "Pin"}
+              aria-label=${pinLabel || (pinned ? "Unpin session" : "Pin session")}
+              title=${pinLabel || (pinned ? "Unpin" : "Pin")}
             >
               ${pinned ? "★" : "☆"}
             </button>`
@@ -299,8 +334,9 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
                 e.stopPropagation();
                 if (current(e) && this.allows("delete")) this.deleteSession(id);
               }}
-              aria-label=${confirming ? "Click again to confirm delete" : "Delete session"}
-              title=${confirming ? "Click again to confirm" : "Delete"}
+              aria-label=${deleteLabel ||
+              (confirming ? "Click again to confirm delete" : "Delete session")}
+              title=${deleteLabel || (confirming ? "Click again to confirm" : "Delete")}
             >
               ${confirming ? "?" : "×"}
             </button>`
@@ -322,6 +358,11 @@ export class GcSessionSidebar<S extends SessionSummary = ChatSession> extends Li
       flex-direction: column;
       min-height: 0;
       overflow: hidden;
+    }
+    .new,
+    .sidebar-label,
+    .sidebar-empty {
+      overflow-wrap: anywhere;
     }
     .new {
       margin: var(--space-4, 1rem) var(--space-4, 1rem) var(--space-3, 0.75rem);

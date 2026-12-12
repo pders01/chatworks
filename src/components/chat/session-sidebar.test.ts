@@ -38,6 +38,69 @@ test("New chat uses its own text and rows announce singular and plural message c
   ]);
 });
 
+test("partial labels update text and accessible names without resetting the search", async () => {
+  const box = sidebar();
+  box.labels = {
+    heading: "<Threads>",
+    filter: "Find a thread",
+    empty: "No threads",
+    noMatches: "Nothing matched",
+    new: "New thread",
+    messageCount: (n) => `${n} posts`,
+  };
+  await box.updateComplete;
+  const root = box.shadowRoot!;
+  const filter = root.querySelector<HTMLInputElement>(".session-filter")!;
+  expect(root.querySelector(".sidebar-label")?.textContent?.trim()).toBe("<Threads>");
+  expect(root.querySelector("threads")).toBeNull();
+  expect(root.querySelector(".new")?.textContent).toContain("New thread");
+  expect(root.querySelector(".sess")?.getAttribute("aria-label")).toBe("Two 2 posts");
+  expect(filter.placeholder).toBe("Find a thread…");
+  expect(filter.getAttribute("aria-label")).toBe("Find a thread");
+  filter.value = "xyz";
+  filter.dispatchEvent(new Event("input"));
+  await box.updateComplete;
+  expect(root.textContent).toContain("Nothing matched");
+  box.labels = { heading: " ", filter: "", empty: "No threads" };
+  await box.updateComplete;
+  expect(root.textContent).toContain("No matching sessions");
+  expect(root.querySelector(".sidebar-label")?.textContent?.trim()).toBe("Sessions");
+  expect(filter.value).toBe("xyz");
+  expect(filter.getAttribute("aria-label")).toBe("Filter sessions");
+  box.sessions = [];
+  await box.updateComplete;
+  expect(root.textContent).toContain("No threads");
+  box.labels = undefined;
+  await box.updateComplete;
+  expect(root.textContent).toContain("No sessions yet");
+});
+
+test("action labels follow the current pin, rename and confirmation states", async () => {
+  const box = sidebar();
+  box.mutations = { async pinSession() {}, async renameSession() {} };
+  box.labels = {
+    pin: "Keep thread",
+    unpin: "Release thread",
+    delete: "Remove thread",
+    confirmDelete: "Confirm removal",
+    rename: "Thread name",
+  };
+  await box.updateComplete;
+  const root = box.shadowRoot!;
+  const pins = root.querySelectorAll<HTMLButtonElement>(".sess-pin");
+  expect(pins[0].getAttribute("aria-label")).toBe("Release thread");
+  expect(pins[1].title).toBe("Keep thread");
+  const del = root.querySelector<HTMLButtonElement>(".sess-delete")!;
+  expect(del.getAttribute("aria-label")).toBe("Remove thread");
+  del.click();
+  await box.updateComplete;
+  expect(del.getAttribute("aria-label")).toBe("Confirm removal");
+  expect(del.title).toBe("Confirm removal");
+  root.querySelector(".sess")!.dispatchEvent(new KeyboardEvent("keydown", { key: "F2" }));
+  await box.updateComplete;
+  expect(root.querySelector(".rename-input")?.getAttribute("aria-label")).toBe("Thread name");
+});
+
 test("navigation needs only summaries and the host acknowledges selection", async () => {
   const box = sidebar();
   box.actions = [];

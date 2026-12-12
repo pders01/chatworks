@@ -294,7 +294,7 @@ test("total loaded tree rows are bounded across directories, not just per respon
     await expect(tree.locator('[part="file"]')).toHaveCount((i + 1) * 100);
   }
   await tree.locator("summary").nth(4).click();
-  await expect(tree).toContainText("Browser row limit reached. Use file search.");
+  await expect(tree).toContainText("Browser row limit reached. Additional entries are not shown.");
   expect(await page.evaluate(() => (window as any).fixture.calls.length)).toBe(5);
 });
 

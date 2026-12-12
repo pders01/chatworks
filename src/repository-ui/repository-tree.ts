@@ -227,7 +227,7 @@ export class CwRepositoryTree extends LitElement {
                 ${child.depth >= REPOSITORY_TREE_DEPTH_LIMIT
                   ? html`<p>Depth limit reached.</p>`
                   : child.status === "idle" && this.rows >= REPOSITORY_TREE_ROW_LIMIT
-                    ? html`<p>Browser row limit reached. Use file search.</p>`
+                    ? html`<p>Browser row limit reached. Additional entries are not shown.</p>`
                     : html` ${this.status(child, context)}${this.renderChildren(child, context)}`}
               </details>`}
         </li>`,

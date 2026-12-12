@@ -222,7 +222,8 @@ truncation nor incomplete enumeration undermines that fact.
 
 Limits: **100 children**, **500 loaded rows**, **12 levels**
 (`REPOSITORY_TREE_CHILD_LIMIT`, `REPOSITORY_TREE_ROW_LIMIT`,
-`REPOSITORY_TREE_DEPTH_LIMIT`). Limit notices direct users to file search.
+`REPOSITORY_TREE_DEPTH_LIMIT`). Limit notices explain what was omitted.
+If your application supports file search, offer it separately.
 No eager repository walk, ref resolver, blame or comparison orchestration is included.
 
 ## Styling and support

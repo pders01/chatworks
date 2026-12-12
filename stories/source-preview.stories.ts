@@ -9,13 +9,14 @@ import { previewClient, scope, type ReadState } from "./fixtures/repository-ui.j
 type PreviewState = ReadState | "binary";
 class StorySourcePreview extends LitElement {
   @property() state: PreviewState = "loaded";
+  @property() revision = scope.ref;
   private controller?: SourcePreviewController;
   protected override willUpdate(changed: Map<string, unknown>): void {
-    if (!changed.has("state")) return;
+    if (!changed.has("state") && !changed.has("revision")) return;
     this.controller?.dispose();
     this.controller = new SourcePreviewController(previewClient(this.state));
     if (this.state !== "unbound")
-      void this.controller.open("story", { ...scope, path: "src/plant.ts" });
+      void this.controller.open("story", { ...scope, ref: this.revision, path: "src/plant.ts" });
   }
   override disconnectedCallback(): void {
     this.controller?.dispose();
@@ -103,6 +104,32 @@ export const Loaded: Story = {
     );
   },
 };
+const longRef = "0123456789abcdef".repeat(4);
+export const LongRevision: Story = {
+  render: () => html`<div class="story-frame">
+    <div style="max-inline-size: 19rem">
+      <cw-story-source-preview .revision=${longRef}></cw-story-source-preview>
+    </div>
+  </div>`,
+  parameters: { controls: { disable: true } },
+  play: async ({ canvasElement }) => {
+    const root = previewIn(canvasElement).shadowRoot!;
+    await waitFor(() => expect(root.querySelector('[part="facts"]')).not.toBeNull());
+    const header = root.querySelector("header")!;
+    expect(header.textContent).toContain(longRef);
+    expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+    const facts = header.querySelector('[part="facts"]')!;
+    expect(parseFloat(getComputedStyle(facts).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(header).fontSize),
+    );
+    for (const button of header.querySelectorAll("button")) {
+      expect(button.offsetHeight).toBeGreaterThanOrEqual(
+        matchMedia("(pointer: coarse)").matches ? 44 : 36,
+      );
+    }
+  },
+};
+
 export const Unbound = stateStory("unbound", "Open a file to preview");
 export const Loading = stateStory("loading", "Loading source…");
 export const Empty = stateStory("empty", "Empty text preview.");

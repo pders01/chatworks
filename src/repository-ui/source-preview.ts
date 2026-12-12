@@ -91,8 +91,14 @@ export class CwSourcePreview extends LitElement {
     return html`<section part="preview" aria-label="Source preview">
       <header part="header">
         <div>
-          <strong>${state.file.path}</strong
-          ><small>${state.file.repositoryId} · ${state.file.ref}</small>
+          <strong>${state.file.path}</strong>
+          <small>${state.file.repositoryId} · <bdi>${state.file.ref}</bdi></small>
+          ${preview
+            ? html`<small part="facts">
+                ${preview.size === undefined ? "Size unavailable" : `${preview.size} bytes`} ·
+                Read-only snapshot
+              </small>`
+            : nothing}
         </div>
         <div class="actions" role="group" aria-label="Preview actions">
           <button
@@ -135,24 +141,20 @@ export class CwSourcePreview extends LitElement {
           ? html`<p role="alert" part="error">${state.error}</p>`
           : nothing}
         ${preview
-          ? html`<p part="facts">
-                ${preview.size === undefined ? "Size unavailable" : `${preview.size} bytes`} ·
-                Read-only snapshot
-              </p>
-              ${preview.binary
-                ? html`<p>Binary file. No text preview available.</p>`
-                : html` ${preview.truncated
-                      ? html`<p role="status">
-                          Preview truncated. Copy includes only the displayed text.
-                        </p>`
-                      : nothing}
-                    ${!preview.content ? html`<p>Empty text preview.</p>` : nothing}
-                    <pre
-                      tabindex="0"
-                      role="document"
-                      aria-label="File contents"
-                      part="source"
-                    ><code>${preview.content}</code></pre>`}`
+          ? preview.binary
+            ? html`<p>Binary file. No text preview available.</p>`
+            : html`${preview.truncated
+                  ? html`<p role="status">
+                      Preview truncated. Copy includes only the displayed text.
+                    </p>`
+                  : nothing}
+                ${!preview.content ? html`<p>Empty text preview.</p>` : nothing}
+                <pre
+                  tabindex="0"
+                  role="document"
+                  aria-label="File contents"
+                  part="source"
+                ><code>${preview.content}</code></pre>`
           : nothing}
       </div>
       <p role="status" part="copy-status">${this.copyStatus}</p>
@@ -173,7 +175,7 @@ export class CwSourcePreview extends LitElement {
       flex-wrap: wrap;
       gap: 0.5rem;
       align-items: center;
-      padding: 0.75rem;
+      padding: 0.5rem 0.75rem;
       border-bottom: 1px solid var(--_cw-border);
     }
     header > div:not(.actions) {
@@ -190,9 +192,16 @@ export class CwSourcePreview extends LitElement {
       display: block;
       color: var(--_cw-muted);
       font-size: 0.875em;
+      line-height: 1.4;
     }
-    button {
-      min-height: 2.75rem;
+    bdi {
+      word-break: break-all;
+    }
+    @media (pointer: coarse) {
+      button {
+        min-block-size: 2.75rem;
+        min-inline-size: 2.75rem;
+      }
     }
     .scroll {
       box-sizing: border-box;
@@ -213,7 +222,9 @@ export class CwSourcePreview extends LitElement {
     }
     [part="copy-status"] {
       padding-inline: 0.75rem;
-      min-height: 1.5em;
+    }
+    [part="copy-status"]:empty {
+      margin: 0;
     }
   `;
 }

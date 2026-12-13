@@ -73,7 +73,9 @@ Use the narrowest entry that fits. Every path below follows
   `/toast` explicitly and mount `cw-toast`, or handle the event yourself.
 - **Catalog:** `/catalog` formats the providers and models you supply for native
   selects or `/combobox`. Your application decides which are available.
-- **Services:** implement `/host` yourself or use `/adapters/connect-rpc`.
+- **Services:** provide chat and repository hosts via `/host` or use
+  `/adapters/connect-rpc`. The adapter also exposes configuration and
+  authentication services for applications, not component contexts.
   `/transport` provides direct same-origin clients. `/proto/auth`,
   `/proto/chat` and `/proto/repo` expose wire types and descriptors.
 
@@ -131,8 +133,8 @@ starts with a single message, then shows how to choose a component or
 connect a host. Screenshots from Storybook illustrate both color schemes. It includes these same guides and a searchable API reference for
 the compiled public entries. Storybook shows the components in use.
 
-- [Host contracts](docs/host-contract.md): injecting chat, repository and
-  configuration capabilities.
+- [Host contracts](docs/host-contract.md): injecting chat and repository
+  capabilities and using the optional Connect adapter.
 - [Workbench](docs/workbench.md): extension-owned views, commands and services.
 - [Styling](docs/styling.md): browser-default presentation, CSS parts and trusted
   syntax highlighting.

@@ -40,9 +40,10 @@ one revision and report refused or incomplete reads.
 serve these components. There are two separate ways to use its Connect API:
 
 - [`createConnectRpcHosts`](/api/adapters/connect-rpc/functions/createconnectrpchosts/) from `@jpahd/chatworks/adapters/connect-rpc`
-  supplies chat, repository, configuration and authentication hosts. Pass
-  the required ones through Lit context. This entry and `/transport` require
-  `@connectrpc/connect`, `@connectrpc/connect-web`, `@bufbuild/protobuf` and
+  returns `chatHost` and `repoHost` for the two component contexts. Call
+  `llmConfigHost` and `authHost` directly from your application if needed.
+  This entry and `/transport` require `@connectrpc/connect`,
+  `@connectrpc/connect-web`, `@bufbuild/protobuf` and
   `@jpahd/git-chat-protocol`. A `RepoHost` doesn't automatically supply a
   client to the optional file browser or history reader.
 - Repokit's `@jpahd/commits-adapters/git-chat` supplies the history

@@ -3,16 +3,11 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import {
   EntryType,
-  authHostContext,
   chatHostContext,
-  llmConfigHostContext,
   repoHostContext,
-  type AuthHost,
-  type CatalogProvider,
   type ChatHost,
   type ChatMessage,
   type ChatSession,
-  type LlmConfigHost,
   type RepoHost,
 } from "@jpahd/chatworks/host";
 import { MessageRole } from "@jpahd/chatworks/chat-types";
@@ -79,30 +74,6 @@ export const storyMessages: ChatMessage[] = [
         resultContent: "Loaded synthetic garden plan",
         isError: false,
         ordinal: 0,
-      },
-    ],
-  },
-];
-
-const catalog: CatalogProvider[] = [
-  {
-    id: "local",
-    name: "Local models",
-    type: "openai",
-    defaultBaseUrl: "http://127.0.0.1:11434/v1",
-    defaultModelId: "qwen3-coder",
-    models: [
-      {
-        id: "qwen3-coder",
-        name: "Qwen 3 Coder",
-        contextWindow: 131_072n,
-        costPer1mIn: 0,
-        costPer1mOut: 0,
-        canReason: true,
-        supportsImages: false,
-        defaultMaxTokens: 8_192n,
-        sources: ["local"],
-        quotes: [{ source: "local", costPer1mIn: 0, costPer1mOut: 0 }],
       },
     ],
   },
@@ -304,63 +275,6 @@ export const beds: PlantingBed[] = [
   };
 }
 
-export function createStoryLlmConfigHost(): LlmConfigHost {
-  return {
-    async getConfig() {
-      return {
-        entries: [
-          configEntry("LLM_BACKEND", "openai", "Provider protocol"),
-          configEntry("LLM_BASE_URL", "http://127.0.0.1:11434/v1", "Provider endpoint"),
-          configEntry("LLM_MODEL", "qwen3-coder", "Active model"),
-          { ...configEntry("LLM_API_KEY", "", "Optional API key"), secret: true },
-        ],
-      };
-    },
-    async updateConfig() {},
-    async listProfiles() {
-      return { profiles: [], activeProfileId: "" };
-    },
-    async saveProfile({ profile }) {
-      return { id: profile.id || "story-profile" };
-    },
-    async deleteProfile() {},
-    async activateProfile() {},
-    async getProviderCatalog() {
-      return { providers: catalog };
-    },
-    async refreshProviderCatalog() {
-      return { providers: catalog };
-    },
-    async discoverLocalEndpoints() {
-      return {
-        endpoints: [{ url: "http://127.0.0.1:11434/v1", name: "Local", models: ["qwen3-coder"] }],
-      };
-    },
-    async discoverModels() {
-      return { modelIds: ["qwen3-coder"], providerName: "Local", error: "" };
-    },
-  };
-}
-
-const storyAuthHost: AuthHost = {
-  async whoami() {
-    return { principal: "storybook", mode: 1 };
-  },
-  async logout() {},
-  async localClaim() {
-    return { principal: "storybook" };
-  },
-  async startPairing() {
-    return { sid: "story", code: "CW-1234", expiresAt: BigInt(Date.now() + 60_000) };
-  },
-  async *watchPairing() {
-    yield { kind: { case: "expired", value: { reason: "Story finished" } } };
-  },
-  async claim() {
-    return { principal: "storybook" };
-  },
-};
-
 @customElement("cw-story-host")
 export class CwStoryHost extends LitElement {
   @provide({ context: chatHostContext })
@@ -371,13 +285,16 @@ export class CwStoryHost extends LitElement {
   @property({ attribute: false })
   repoHost: RepoHost = createStoryRepoHost();
 
-  @provide({ context: llmConfigHostContext })
-  @property({ attribute: false })
-  llmConfigHost: LlmConfigHost = createStoryLlmConfigHost();
+  // Observe requests before the providers handle them, including any
+  // accidental requests for services the application doesn't supply.
+  readonly requestedContexts = new Set<unknown>();
 
-  @provide({ context: authHostContext })
-  @property({ attribute: false })
-  authHost: AuthHost = storyAuthHost;
+  constructor() {
+    super();
+    this.addEventListener("context-request", (event) => this.requestedContexts.add(event.context), {
+      capture: true,
+    });
+  }
 
   override render() {
     return html`<slot></slot>`;
@@ -388,10 +305,6 @@ export class CwStoryHost extends LitElement {
       display: contents;
     }
   `;
-}
-
-function configEntry(key: string, value: string, description: string) {
-  return { key, value, defaultValue: value, description, group: "story", secret: false };
 }
 
 async function pause(milliseconds: number, signal?: AbortSignal): Promise<void> {

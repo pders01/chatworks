@@ -4,6 +4,13 @@
 
 ### Removed
 
+- Removed `llmConfigHostContext` and `authHostContext`. Only chat and
+  repository contexts are used by components. Import `LlmConfigHost`,
+  `AuthHost` and their supporting types from
+  `@jpahd/chatworks/adapters/connect-rpc` instead of the root or `/host`.
+  The adapter still returns both services. Call them directly or define
+  your own contexts if your application needs them.
+
 - Removed `/connection-wizard`, `cw-connection-wizard` and its
   `gc-profile-save` and `gc-profile-cancel` events. Handle credentials,
   endpoint discovery and profile changes in your application. For model

@@ -1,5 +1,6 @@
 /**
- * Provide chat, configuration and optional repository capabilities through Lit context. Host interfaces do not depend on generated messages.
+ * Provide chat and optional repository capabilities through Lit context.
+ * Host interfaces do not depend on generated messages.
  *
  * @module host
  */
@@ -187,61 +188,6 @@ export interface ToolResult {
   isError: boolean;
 }
 
-export interface ConfigEntry {
-  key: string;
-  value: string;
-  defaultValue: string;
-  description: string;
-  group: string;
-  secret: boolean;
-}
-
-export interface LLMProfile {
-  id: string;
-  name: string;
-  backend: string;
-  baseUrl: string;
-  model: string;
-  apiKey: string;
-  temperature: string;
-  maxTokens: string;
-  systemPrompt: string;
-}
-
-export interface CatalogModel {
-  id: string;
-  name: string;
-  contextWindow: bigint;
-  costPer1mIn: number;
-  costPer1mOut: number;
-  canReason: boolean;
-  supportsImages: boolean;
-  defaultMaxTokens: bigint;
-  sources: string[];
-  quotes: PricingQuote[];
-}
-
-export interface PricingQuote {
-  source: string;
-  costPer1mIn: number;
-  costPer1mOut: number;
-}
-
-export interface CatalogProvider {
-  id: string;
-  name: string;
-  type: string;
-  defaultBaseUrl: string;
-  defaultModelId: string;
-  models: CatalogModel[];
-}
-
-export interface LocalEndpoint {
-  url: string;
-  name: string;
-  models: string[];
-}
-
 // ── RepoHost ─────────────────────────────────────────────────────
 
 /** Repository reads for chat. The file browser and history reader use separate clients. */
@@ -315,67 +261,6 @@ export interface ChatHost {
   summarizeActivity?(req: { repoId: string }): Promise<{ summary: string; suggestions: string[] }>;
 }
 
-// ── LlmConfigHost ────────────────────────────────────────────────
-
-/** Application-only configuration, profiles and model discovery. No component consumes this host. */
-export interface LlmConfigHost {
-  getConfig(req: Record<string, never>): Promise<{ entries: ConfigEntry[] }>;
-  updateConfig(req: { key: string; value: string }): Promise<unknown>;
-  listProfiles(req: Record<string, never>): Promise<{
-    profiles: LLMProfile[];
-    activeProfileId: string;
-  }>;
-  saveProfile(req: { profile: LLMProfile }): Promise<{ id: string }>;
-  deleteProfile(req: { id: string }): Promise<unknown>;
-  activateProfile(req: { id: string }): Promise<unknown>;
-  getProviderCatalog(req: Record<string, never>): Promise<{ providers: CatalogProvider[] }>;
-  refreshProviderCatalog(req: Record<string, never>): Promise<{ providers: CatalogProvider[] }>;
-  discoverLocalEndpoints(req: Record<string, never>): Promise<{ endpoints: LocalEndpoint[] }>;
-  discoverModels(req: { baseUrl: string; apiKey: string }): Promise<{
-    modelIds: string[];
-    providerName: string;
-    error: string;
-  }>;
-}
-
-// ── AuthHost ─────────────────────────────────────────────────────
-//
-// chatworks components do not currently consume AuthHost — it exists
-// so app shells (e.g. pairing / login views shipped by consumers) can
-// route auth through the same context plumbing as the rest of the
-// host surface. Keeping it in the same context module means a
-// consumer wires all four hosts at one point in the tree.
-
-export interface PairedEvent {
-  claimToken: string;
-  principal: string;
-}
-
-export interface ExpiredEvent {
-  reason: string;
-}
-
-export interface WatchPairingResponse {
-  kind:
-    | { case: "paired"; value: PairedEvent }
-    | { case: "expired"; value: ExpiredEvent }
-    | { case: undefined; value?: undefined };
-}
-
-/** Authentication operations for host-owned sign-in and pairing views. */
-export interface AuthHost {
-  whoami(req: Record<string, never>): Promise<{ principal: string; mode: number }>;
-  logout(req: Record<string, never>): Promise<unknown>;
-  localClaim(req: { token: string }): Promise<{ principal: string }>;
-  startPairing(req: Record<string, never>): Promise<{
-    sid: string;
-    code: string;
-    expiresAt: bigint;
-  }>;
-  watchPairing(req: { sid: string }): AsyncIterable<WatchPairingResponse>;
-  claim(req: { sid: string; claimToken: string }): Promise<{ principal: string }>;
-}
-
 // ── Lit context tokens ───────────────────────────────────────────
 //
 // Components @consume these via @lit/context; the app shell @provide's
@@ -385,5 +270,3 @@ export interface AuthHost {
 
 export const repoHostContext = createContext<RepoHost>(Symbol("chatworks.repoHost"));
 export const chatHostContext = createContext<ChatHost>(Symbol("chatworks.chatHost"));
-export const llmConfigHostContext = createContext<LlmConfigHost>(Symbol("chatworks.llmConfigHost"));
-export const authHostContext = createContext<AuthHost>(Symbol("chatworks.authHost"));

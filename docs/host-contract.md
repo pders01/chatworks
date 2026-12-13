@@ -38,11 +38,17 @@ export class MyApp extends LitElement {
 base URL; `{ transport }` accepts a custom Connect transport. This entry needs
 the protocol/Connect peers; a custom host need not use it.
 
-Provide `RepoHost` for file previews and completion in the composer.
-`LlmConfigHost` and `AuthHost` are optional services for your own application;
-no Chatworks component consumes either. Hosts must enforce authorization,
-bind requests to their original scope and avoid silently changing authority
-behind stable provided objects. UI availability/read-only flags are not security controls.
+The two Lit contexts are `chatHostContext` for sessions and streaming and
+`repoHostContext` for optional file mentions and previews. Provide only
+the hosts your components need. Hosts must enforce authorization, bind
+requests to their original scope and avoid silently changing authority
+behind stable provided objects. UI availability/read-only flags are not
+security controls.
+
+The Connect adapter also returns `llmConfigHost` and `authHost` for your
+application to call directly. Import their types, `LlmConfigHost` and
+`AuthHost`, from `@jpahd/chatworks/adapters/connect-rpc`. Chatworks does
+not provide or request Lit contexts for these services.
 
 ## RepoHost: optional read-only Git access
 
@@ -229,9 +235,9 @@ DOM attributes and events.
 
 ## AuthHost: host-owned authentication views
 
-No Chatworks component consumes this context directly. Supply it for your own
-login/pairing shell if useful. The interface covers the Connect adapter's local
-claim and SSH-pairing flows, not an authentication UI implemented by the library.
+Use the adapter's `authHost` for your own sign-in or pairing UI.
+It covers git-chat's local claim and SSH-pairing flows. Chatworks
+components need neither the service nor the credentials it handles.
 
 | Method                       | Semantics                                               |
 | ---------------------------- | ------------------------------------------------------- |

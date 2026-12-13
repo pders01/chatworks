@@ -4,13 +4,8 @@ import { html } from "lit";
 import { GcChatView } from "@jpahd/chatworks/chat-view";
 import { chunk } from "@jpahd/chatworks/chunk";
 import { MessageRole, type Turn } from "@jpahd/chatworks/chat-types";
-import type { ChatHost } from "@jpahd/chatworks/host";
-import {
-  createStoryChatHost,
-  createStoryLlmConfigHost,
-  storyMessages,
-  storySessions,
-} from "./support/story-host.js";
+import { chatHostContext, repoHostContext, type ChatHost } from "@jpahd/chatworks/host";
+import { createStoryChatHost, storyMessages, storySessions } from "./support/story-host.js";
 
 void GcChatView;
 
@@ -165,25 +160,15 @@ export const RetryInterruptedReply: Story = {
 };
 
 export const CallerControls: Story = {
-  render: () => {
-    const config = createStoryLlmConfigHost();
-    config.getConfig = fn(config.getConfig);
-    config.listProfiles = fn(config.listProfiles);
-    config.getProviderCatalog = fn(config.getProviderCatalog);
-    config.discoverLocalEndpoints = fn(config.discoverLocalEndpoints);
-    config.updateConfig = fn(config.updateConfig);
-    config.activateProfile = fn(config.activateProfile);
-    return html`<cw-story-host .llmConfigHost=${config}>
-      <div style="height:760px;display:flex">
-        <cw-chat-view repoId="storybook">
-          <span slot="controls">Model: Garden</span>
-        </cw-chat-view>
-      </div>
-    </cw-story-host>`;
-  },
+  render: () => html`<cw-story-host>
+    <div style="height:760px;display:flex">
+      <cw-chat-view repoId="storybook">
+        <span slot="controls">Model: Garden</span>
+      </cw-chat-view>
+    </div>
+  </cw-story-host>`,
   play: async ({ canvasElement }) => {
     const { host, view, composer, submit } = await fixture(canvasElement);
-    const config = host.llmConfigHost;
     const actions: unknown[] = [];
     host.addEventListener("gc:slash-action", (event) => actions.push(event.detail));
     host.chatHost.sendMessage = fn(host.chatHost.sendMessage);
@@ -202,12 +187,7 @@ export const CallerControls: Story = {
     await submit("/plan herbs");
     expect(actions).toEqual([{ command: "plan", args: ["herbs"] }]);
     expect(host.chatHost.sendMessage).not.toHaveBeenCalled();
-    expect(config.getConfig).not.toHaveBeenCalled();
-    expect(config.listProfiles).not.toHaveBeenCalled();
-    expect(config.getProviderCatalog).not.toHaveBeenCalled();
-    expect(config.discoverLocalEndpoints).not.toHaveBeenCalled();
-    expect(config.updateConfig).not.toHaveBeenCalled();
-    expect(config.activateProfile).not.toHaveBeenCalled();
+    expect(host.requestedContexts).toEqual(new Set([chatHostContext, repoHostContext]));
     const label = view.querySelector('[slot="controls"]')!;
     const slot = composer.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="controls"]')!;
     expect(slot.assignedElements({ flatten: true })).toEqual([label]);

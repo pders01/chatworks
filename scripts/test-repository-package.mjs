@@ -133,6 +133,10 @@ import type { AnnotationClient } from '@jpahd/source-annotations/contracts';
 import { RepoService as legacy } from '@jpahd/chatworks/proto/repo';
 import { RepoService } from '@jpahd/git-chat-protocol/repo';
 import { createConnectRpcHosts, type ConnectRpcHosts } from '@jpahd/chatworks/adapters/connect-rpc';
+export type {
+  AuthHost, PairedEvent, ExpiredEvent, WatchPairingResponse, LlmConfigHost,
+  ConfigEntry, LLMProfile, CatalogProvider, CatalogModel, PricingQuote, LocalEndpoint
+} from '@jpahd/chatworks/adapters/connect-rpc';
 const adapter: ConnectRpcHosts = createConnectRpcHosts();
 void (() => adapter.chatHost.summarizeActivity({repoId:'packed'}));
 async function inspect(host: RepoHost) {
@@ -230,6 +234,14 @@ assert.equal(customElements.get('cw-combobox'), GcCombobox);
 assert.deepEqual(registrations.slice(4), ['cw-combobox']);
 const root = await import('@jpahd/chatworks');
 assert(!('createConnectRpcHosts' in root));
+const host = await import('@jpahd/chatworks/host');
+for (const name of ['chatHostContext', 'repoHostContext']) {
+  assert(name in host);
+  assert.equal(root[name], host[name]);
+}
+for (const name of ['llmConfigHostContext', 'authHostContext']) {
+  assert(!(name in root) && !(name in host), name);
+}
 const adapter = await import('@jpahd/chatworks/adapters/connect-rpc');
 assert.equal(typeof adapter.createConnectRpcHosts, 'function');
 assert.equal(customElements.get('cw-connection-wizard'), undefined);
@@ -470,6 +482,10 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     `
 import { ContextProvider } from "@lit/context";
 import { chatHostContext, type ChatHost } from "@jpahd/chatworks";
+// @ts-expect-error Authentication belongs to the explicit adapter.
+type RemovedAuth = import("@jpahd/chatworks/host").AuthHost;
+// @ts-expect-error Configuration must not leak through the root either.
+type RemovedConfig = import("@jpahd/chatworks").LlmConfigHost;
 export function mount(host: ChatHost) {
   const parent = document.createElement("main");
   new ContextProvider(parent, { context: chatHostContext, initialValue: host });

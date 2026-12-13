@@ -3,7 +3,7 @@ import { expect, fn, waitFor } from "storybook/test";
 import { html } from "lit";
 import { gardenCommands } from "./support/garden-commands.js";
 import { GcComposer } from "@jpahd/chatworks/composer";
-import { EntryType, type FilePreview, type RepoHost } from "@jpahd/chatworks/host";
+import { EntryType, repoHostContext, type FilePreview, type RepoHost } from "@jpahd/chatworks/host";
 import { CwStoryHost, createStoryRepoHost } from "./support/story-host.js";
 
 void GcComposer;
@@ -79,11 +79,7 @@ async function fixture(canvas: HTMLElement) {
 export const ApplicationActions: Story = {
   play: async ({ canvasElement }) => {
     const { composer, root, type } = await fixture(canvasElement);
-    const config = canvasElement.querySelector<CwStoryHost>("cw-story-host")!.llmConfigHost;
-    config.discoverLocalEndpoints = fn(config.discoverLocalEndpoints);
-    config.getProviderCatalog = fn(config.getProviderCatalog);
-    config.getConfig = fn(config.getConfig);
-    config.listProfiles = fn(config.listProfiles);
+    const host = canvasElement.querySelector<CwStoryHost>("cw-story-host")!;
     const actions: unknown[] = [];
     const send = fn();
     composer.addEventListener("gc:send", send);
@@ -106,10 +102,7 @@ export const ApplicationActions: Story = {
       { command: "profile", args: ["Local Garden"] },
     ]);
     expect(send).not.toHaveBeenCalled();
-    expect(config.discoverLocalEndpoints).not.toHaveBeenCalled();
-    expect(config.getProviderCatalog).not.toHaveBeenCalled();
-    expect(config.getConfig).not.toHaveBeenCalled();
-    expect(config.listProfiles).not.toHaveBeenCalled();
+    expect(host.requestedContexts).toEqual(new Set([repoHostContext]));
   },
 };
 

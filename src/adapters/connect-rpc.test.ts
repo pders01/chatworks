@@ -1,9 +1,43 @@
 import { describe, expect, test } from "bun:test";
 import { createRouterTransport } from "@connectrpc/connect";
+import { AuthService } from "../gen/gitchat/v1/auth_pb.js";
 import { RepoService } from "../gen/gitchat/v1/repo_pb.js";
 import { createConnectRpcHosts } from "./connect-rpc.js";
 
 describe("Connect-RPC host adapter", () => {
+  test("exposes configuration and authentication only on explicit application calls", async () => {
+    const calls: string[] = [];
+    const transport = createRouterTransport((router) => {
+      router.service(RepoService, {
+        getConfig() {
+          calls.push("getConfig");
+          return { entries: [{ key: "model", value: "garden" }] };
+        },
+      });
+      router.service(AuthService, {
+        whoami() {
+          calls.push("whoami");
+          return { principal: "gardener" };
+        },
+        async *watchPairing({ sid }) {
+          calls.push("watchPairing:" + sid);
+          yield { kind: { case: "expired", value: { reason: "timeout" } } };
+        },
+      });
+    });
+    const { llmConfigHost, authHost } = createConnectRpcHosts({ transport });
+    expect(calls).toEqual([]);
+    const { entries } = await llmConfigHost.getConfig({});
+    expect(entries[0]?.value).toBe("garden");
+    expect((await authHost.whoami({})).principal).toBe("gardener");
+    const reasons: string[] = [];
+    for await (const { kind } of authHost.watchPairing({ sid: "demo" })) {
+      if (kind.case === "expired") reasons.push(kind.value.reason);
+    }
+    expect(reasons).toEqual(["timeout"]);
+    expect(calls).toEqual(["getConfig", "whoami", "watchPairing:demo"]);
+  });
+
   test("keeps qualified selectors separate from branch and tag labels", async () => {
     const transport = createRouterTransport((router) => {
       router.service(RepoService, {

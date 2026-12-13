@@ -3,8 +3,7 @@
  *
  * @module adapters/connect-rpc
  */
-// Connect-RPC adapter — the default backend for chatworks's host
-// interfaces. Builds a transport (or reuses one) and returns a
+// Optional Connect-RPC adapter for git-chat. Builds a transport (or reuses one) and returns a
 // `{ repoHost, chatHost, llmConfigHost, authHost }` bundle that the
 // app shell provides via @lit/context.
 //

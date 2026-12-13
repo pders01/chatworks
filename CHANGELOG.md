@@ -22,6 +22,12 @@
 
 ### Changed
 
+- Import `createConnectRpcHosts` and the `ConnectRpcHosts` type from
+  `@jpahd/chatworks/adapters/connect-rpc` instead of `@jpahd/chatworks`.
+  The root no longer loads git-chat. Connect and Protobuf are optional
+  peers; install them explicitly alongside `@jpahd/git-chat-protocol`
+  when using the adapter or `/transport`.
+
 - `WorkbenchExtensionHost` now keeps state in memory per activation by default.
   Pass a `Storage` backend as the second argument to persist state. Passing
   `window.localStorage` reuses existing keys; omitting it leaves them untouched.

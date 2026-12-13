@@ -286,6 +286,15 @@
     "lit": "^3.2.1"
   },
   "peerDependenciesMeta": {
+    "@bufbuild/protobuf": {
+      "optional": true
+    },
+    "@connectrpc/connect": {
+      "optional": true
+    },
+    "@connectrpc/connect-web": {
+      "optional": true
+    },
     "@jpahd/git-chat-protocol": {
       "optional": true
     },

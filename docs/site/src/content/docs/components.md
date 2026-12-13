@@ -7,9 +7,9 @@ Start with what your application already does. If you have messages and a
 send function, you can build a conversation without adopting Chatworks'
 session management or workbench.
 
-Each import below starts with `@jpahd/chatworks`. Import the component
-you render, not the entire package. The default import also loads the
-Connect adapter and registers components you may not need.
+Each import below starts with `@jpahd/chatworks`. The default import registers
+the chat and workbench components without loading a transport. Import an
+individual entry to register just that component and its children.
 
 ## Show a message or a transcript
 

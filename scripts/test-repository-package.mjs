@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join, resolve, sep } from "node:path";
@@ -132,7 +132,8 @@ import * as repositoryUI from '@jpahd/chatworks/repository-ui';
 import type { AnnotationClient } from '@jpahd/source-annotations/contracts';
 import { RepoService as legacy } from '@jpahd/chatworks/proto/repo';
 import { RepoService } from '@jpahd/git-chat-protocol/repo';
-declare const adapter: import('@jpahd/chatworks').ConnectRpcHosts;
+import { createConnectRpcHosts, type ConnectRpcHosts } from '@jpahd/chatworks/adapters/connect-rpc';
+const adapter: ConnectRpcHosts = createConnectRpcHosts();
 void (() => adapter.chatHost.summarizeActivity({repoId:'packed'}));
 async function inspect(host: RepoHost) {
  const page = await host.listCommits({repoId:'packed',path:'source.ts',limit:25,offset:0});
@@ -228,6 +229,9 @@ const { GcCombobox } = await import('@jpahd/chatworks/combobox');
 assert.equal(customElements.get('cw-combobox'), GcCombobox);
 assert.deepEqual(registrations.slice(4), ['cw-combobox']);
 const root = await import('@jpahd/chatworks');
+assert(!('createConnectRpcHosts' in root));
+const adapter = await import('@jpahd/chatworks/adapters/connect-rpc');
+assert.equal(typeof adapter.createConnectRpcHosts, 'function');
 assert.equal(customElements.get('cw-connection-wizard'), undefined);
 await assert.rejects(import('@jpahd/chatworks/connection-wizard'), {code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
 assert(!('settings' in root));
@@ -276,17 +280,17 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
   );
   console.log(consumer.run(process.execPath, ["runtime.mjs"]).trim());
   const { build } = await import("vite");
-  async function browserModules(entry) {
+  async function browserModules(entry, directory = consumer.directory) {
     const modules = new Set();
     await build({
       configFile: false,
       envDir: false,
-      root: consumer.directory,
+      root: directory,
       logLevel: "error",
       build: {
         write: false,
         minify: false,
-        rollupOptions: { input: join(consumer.directory, entry) },
+        rollupOptions: { input: join(directory, entry) },
       },
       plugins: [
         {
@@ -445,6 +449,51 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     );
   }
   console.log("Packed public exports/declarations/browser graph and Lit deduplication passed");
+
+  // A sibling consumer cannot resolve the full fixture's optional peers. Copy
+  // the packed library: a symlink would resolve imports back in that fixture.
+  const minimal = join(consumer.owned, "minimal");
+  const deps = join(minimal, "node_modules");
+  await cp(library, join(deps, "@jpahd/chatworks"), { recursive: true });
+  await mkdir(join(deps, "@lit"));
+  // Lit installs lit-html transitively; the emitted render types reference it directly.
+  for (const name of ["lit", "lit-html", "@lit/context", "marked", "dompurify"]) {
+    await symlink(
+      realpathSync(join(consumer.directory, "node_modules", name)),
+      join(deps, name),
+      "dir",
+    );
+  }
+  await cp(join(consumer.directory, "tsconfig.json"), join(minimal, "tsconfig.json"));
+  await writeFile(
+    join(minimal, "main.ts"),
+    `
+import { ContextProvider } from "@lit/context";
+import { chatHostContext, type ChatHost } from "@jpahd/chatworks";
+export function mount(host: ChatHost) {
+  const parent = document.createElement("main");
+  new ContextProvider(parent, { context: chatHostContext, initialValue: host });
+  const view = document.createElement("cw-chat-view");
+  view.repoId = "garden";
+  parent.append(view);
+  document.body.append(parent);
+}
+`,
+  );
+  consumer.run(process.execPath, [
+    join(root, "node_modules/typescript/bin/tsc"),
+    "-p",
+    join(minimal, "tsconfig.json"),
+  ]);
+  const graph = await browserModules("main.ts", minimal);
+  assert(graph.has(join(deps, "@jpahd/chatworks/dist/index.js")));
+  for (const id of graph) {
+    assert(
+      !/node_modules\/(?:@connectrpc\/|@bufbuild\/|@jpahd\/(?!chatworks\/))/.test(id),
+      `Unexpected optional dependency in default entry: ${id}`,
+    );
+  }
+  console.log("Packed root types and browser graph passed without optional peers");
 } finally {
   await consumer.dispose();
 }

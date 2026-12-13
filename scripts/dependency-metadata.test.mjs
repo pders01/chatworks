@@ -70,12 +70,32 @@ test("package metadata has versioned peers, not filesystem dependencies or layou
   }
 });
 
+test("only Lit and context are required peers for the default entry", async () => {
+  const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
+  const required = Object.keys(pkg.peerDependencies).filter(
+    (name) => !pkg.peerDependenciesMeta[name]?.optional,
+  );
+  assert.deepEqual(required.sort(), ["@lit/context", "lit"]);
+  for (const name of ["@bufbuild/protobuf", "@connectrpc/connect", "@connectrpc/connect-web"]) {
+    assert(pkg.peerDependencies[name], name);
+    assert(pkg.devDependencies[name], name);
+    assert(!pkg.dependencies[name], name);
+  }
+});
+
 test("third-party lockfile contains no private artifact resolutions or filesystem locators", async () => {
   const bytes = await readFile(new URL("bun.lock", root), "utf8");
   // This project's text lockfile is JSON with trailing commas, not arbitrary JSON5.
   const lock = JSON.parse(bytes.replace(/,\s*([}\]])/g, "$1"));
   assert.doesNotMatch(bytes, /\b(?:file|link|workspace|portal|patch):/i);
   assert.equal(lock.workspaces[""].name, "@jpahd/chatworks");
+  const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
+  assert.deepEqual(
+    lock.workspaces[""].optionalPeers,
+    Object.keys(pkg.peerDependencies)
+      .filter((name) => pkg.peerDependenciesMeta[name]?.optional)
+      .sort(),
+  );
   for (const name of Object.keys(expectedArtifacts)) {
     assert.equal(lock.packages[name], undefined);
     assert.equal(lock.workspaces[""].devDependencies[name], undefined);

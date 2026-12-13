@@ -11,10 +11,10 @@ const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter(
 
 // Check every edge, including type imports, re-exports and lazy imports. An
 // indirect dependency through a helper must not bypass the host boundary.
-test("only integrations and the compatibility barrel may pull in RPC code", () => {
+test("only explicit integrations and protocol entries may pull in RPC code", () => {
   const violations: string[] = [];
   for (const file of files) {
-    if (/^(?:adapters\/|gen\/|index\.ts$)/.test(file)) continue;
+    if (/^(?:adapters|gen)\//.test(file)) continue;
     const source = readFileSync(join(root, file), "utf8");
     for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
       const target = fileName.startsWith(".")

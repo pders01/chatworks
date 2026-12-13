@@ -10,10 +10,13 @@ application; Chatworks does not own your backend, repository access, or routing.
 npm install @jpahd/chatworks
 ```
 
-Lit 3 and `@lit/context` are peers. The default, transport and protocol entries
-also need Protobuf, Connect, and `@jpahd/git-chat-protocol`. The experimental source-reading entries
-use additional peers listed below. A peer marked optional for installation is
-still required by an entry that imports it.
+The default entry needs only Lit 3 and `@lit/context` as peers. You can
+supply your own chat host without installing git-chat or Repokit packages.
+
+- For `/adapters/connect-rpc` or `/transport`, install `@connectrpc/connect`,
+  `@connectrpc/connect-web`, `@bufbuild/protobuf` and `@jpahd/git-chat-protocol`.
+- For `/proto/*` alone, you need only the protocol package and Protobuf.
+- The experimental source-reading entries use additional peers listed below.
 
 **This checkout contains unreleased source-reading features.** Building it
 currently requires a matching bundle of unpublished Repokit packages; see
@@ -75,8 +78,9 @@ Use the narrowest entry that fits. Every path below follows
   `/proto/chat` and `/proto/repo` expose wire types and descriptors.
 
 The default import registers the nonexperimental components and re-exports
-host contracts, the Connect adapter and common helpers. Prefer individual
-entries if you don't use git-chat.
+host contracts and common helpers. Use individual entries for fewer registrations.
+Import `createConnectRpcHosts` and the `ConnectRpcHosts` type from
+`@jpahd/chatworks/adapters/connect-rpc` when connecting to git-chat.
 
 The `/proto/*` entries forward canonical `@jpahd/git-chat-protocol` descriptors
 without copying/wrapping them; git-chat owns the Go wire schema.

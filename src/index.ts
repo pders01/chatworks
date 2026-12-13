@@ -1,19 +1,9 @@
 /**
- * Register the chat and workbench elements and import common helpers. Import each experimental repository entry separately.
+ * Register chat and workbench elements and import host contracts and helpers.
+ * Import the Connect adapter and experimental repository entries separately.
  *
  * @module chatworks
  */
-// Public entry. Side-effect imports register the custom elements; named
-// re-exports surface the host contracts and shared helpers a consumer
-// typically wires up at boot.
-//
-// The primary integration path is host injection: build hosts with
-// `createConnectRpcHosts()` (or your own implementation of the host
-// interfaces) and `@provide` them on a root element via @lit/context.
-// The components @consume them automatically. Importing transport
-// clients directly is still possible via the "/transport" subpath
-// export, but it bypasses the seam the components are built around
-// and is no longer the recommended path.
 
 // ── Custom-element registrations ─────────────────────────────────
 import "./components/primitives/toast.js";
@@ -34,9 +24,8 @@ import "./components/workbench/command-palette.js";
 // ── Event-map augmentations ──────────────────────────────────────
 import "./lib/events.js";
 
-// ── Host contract + default adapter ──────────────────────────────
+// ── Host contracts ──────────────────────────────────────────────
 export * from "./host.js";
-export { createConnectRpcHosts, type ConnectRpcHosts } from "./adapters/connect-rpc.js";
 
 // ── Runtime helpers ──────────────────────────────────────────────
 export {

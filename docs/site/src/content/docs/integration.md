@@ -19,9 +19,8 @@ window without using the same service. Start with the data each view needs.
   [views and commands](/guides/workbench/) and manage their lifetime.
 
 The file browser, history reader and annotation panel each have their own
-entry point. Importing `@jpahd/chatworks` alone doesn't register them.
-A peer marked optional for installation is still required if the entry you
-import uses it.
+entry point. Importing `@jpahd/chatworks` alone doesn't register them or
+load the Connect adapter. The only required peers are Lit 3 and `@lit/context`.
 
 ## When your application has a local checkout
 
@@ -42,8 +41,10 @@ serve these components. There are two separate ways to use its Connect API:
 
 - [`createConnectRpcHosts`](/api/adapters/connect-rpc/functions/createconnectrpchosts/) from `@jpahd/chatworks/adapters/connect-rpc`
   supplies chat, repository, configuration and authentication hosts. Pass
-  the required ones through Lit context. A `RepoHost` doesn't automatically
-  supply a client to the optional file browser or history reader.
+  the required ones through Lit context. This entry and `/transport` require
+  `@connectrpc/connect`, `@connectrpc/connect-web`, `@bufbuild/protobuf` and
+  `@jpahd/git-chat-protocol`. A `RepoHost` doesn't automatically supply a
+  client to the optional file browser or history reader.
 - Repokit's `@jpahd/commits-adapters/git-chat` supplies the history
   provider for [`portable-commits-reader`](/api/commits-reader/classes/portablecommitsreader/).
   It uses only `ListBranches`, `ListCommits` and `GetDiff`.

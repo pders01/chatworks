@@ -5,7 +5,7 @@
  */
 // Host interfaces — the contract chatworks components consume.
 //
-// Components live behind these interfaces. The default Connect-RPC
+// Components live behind these interfaces. An optional Connect-RPC
 // implementation lives in src/adapters/connect-rpc.ts; consumers can
 // supply any object that satisfies the shape (in-memory mocks, GraphQL
 // fronts, WebSocket transports, etc.).

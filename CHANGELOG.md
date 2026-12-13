@@ -22,6 +22,10 @@
 
 ### Changed
 
+- `WorkbenchExtensionHost` now keeps state in memory per activation by default.
+  Pass a `Storage` backend as the second argument to persist state. Passing
+  `window.localStorage` reuses existing keys; omitting it leaves them untouched.
+
 - Replace `cw-chat-dashboard` and its `gc:prefill-example` event with your own
   markup in the existing `cw-chat-view` `empty-state` slot. The view no longer
   registers a dashboard or loads activity for empty conversations.

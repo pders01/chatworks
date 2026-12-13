@@ -53,7 +53,8 @@ Use the narrowest entry that fits. Every path below follows
   changing your document or saving anything. The host chooses how to apply edits.
 - **Workbench.** Pass choices to `/workbench-switcher` and `/command-palette`
   or register views and commands with `/workbench`. Use `/workbench-view`
-  when content needs a mount and cleanup lifecycle.
+  when content needs a mount and cleanup lifecycle. Extension state stays
+  in memory per activation unless you supply a `Storage` backend.
 - **Chat view.** Use `/chat-view` to coordinate sessions and streaming with
   [injected hosts](docs/host-contract.md). Supply your own model picker in
   the `controls` slot. Your application handles credentials and discovery.

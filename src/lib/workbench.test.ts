@@ -73,20 +73,80 @@ describe("WorkbenchRegistry", () => {
 });
 
 describe("WorkbenchExtensionHost", () => {
-  test("null keeps extension state in memory for one activation only", async () => {
-    const host = new WorkbenchExtensionHost(new WorkbenchRegistry(), null);
-    const extension = {
-      id: "garden.volatile",
-      activate({ storage }: WorkbenchExtensionContext) {
-        expect(storage.get("page", 0)).toBe(0);
-        storage.set("page", 9);
-        expect(storage.get("page", 0)).toBe(9);
+  test("default storage is fresh per activation without looking up browser storage", async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    let lookups = 0;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        lookups++;
+        throw new Error("Browser storage is blocked");
       },
+    });
+    try {
+      const registry = new WorkbenchRegistry();
+      for (const host of [
+        new WorkbenchExtensionHost(registry),
+        new WorkbenchExtensionHost(registry, undefined),
+        new WorkbenchExtensionHost(registry, null),
+      ]) {
+        for (let i = 0; i < 2; i++) {
+          await host.activate({
+            id: "garden",
+            activate({ storage }) {
+              expect(storage.get("page", 0)).toBe(0);
+              storage.set("page", 9);
+              expect(storage.get("page", 0)).toBe(9);
+            },
+          });
+          await host.deactivateAll();
+        }
+      }
+      expect(lookups).toBe(0);
+    } finally {
+      if (original) Object.defineProperty(globalThis, "localStorage", original);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
+
+  test("an explicit backend reuses existing keys across activations and hosts", async () => {
+    const key = "chatworks.workbench.garden.page";
+    const entries = new Map([[key, "3"]]);
+    const backend: Storage = {
+      get length() {
+        return entries.size;
+      },
+      key: (i) => [...entries.keys()][i] ?? null,
+      getItem: (k) => entries.get(k) ?? null,
+      setItem: (k, value) => {
+        entries.set(k, value);
+      },
+      removeItem: (k) => {
+        entries.delete(k);
+      },
+      clear: () => entries.clear(),
     };
-    await host.activate(extension);
+    const host = new WorkbenchExtensionHost(new WorkbenchRegistry(), backend);
+    await host.activate({
+      id: "garden",
+      activate({ storage }) {
+        expect(storage.get("page", 0)).toBe(3);
+        storage.set("page", 4);
+      },
+    });
     await host.deactivateAll();
-    await host.activate(extension);
-    await host.deactivateAll();
+    expect(entries.get(key)).toBe("4");
+
+    const next = new WorkbenchExtensionHost(new WorkbenchRegistry(), backend);
+    await next.activate({
+      id: "garden",
+      activate({ storage }) {
+        expect(storage.get("page", 0)).toBe(4);
+        storage.delete("page");
+      },
+    });
+    await next.deactivateAll();
+    expect(entries.has(key)).toBe(false);
   });
 
   test("owns and cleans up all extension registrations", async () => {

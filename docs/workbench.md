@@ -116,8 +116,8 @@ A registry helps when several controls can open the same view. Here the
 switcher and a command both change the active view. The host listens for
 registry changes so the content follows either route.
 
-The extension groups the two views and command for cleanup. Pass `null`
-for in-memory storage. If you don't need an extension lifetime, call
+The extension groups the two views and command for cleanup. Its state stays
+in memory by default. If you don't need an extension lifetime, call
 `registry.registerView()` and `registry.registerCommand()` directly and
 dispose the returned handles yourself.
 
@@ -128,7 +128,7 @@ import "@jpahd/chatworks/workbench-switcher";
 import "@jpahd/chatworks/command-palette";
 
 const registry = new WorkbenchRegistry();
-const extensions = new WorkbenchExtensionHost(registry, null);
+const extensions = new WorkbenchExtensionHost(registry);
 await extensions.activate({
   id: "garden",
   activate(context) {
@@ -265,12 +265,19 @@ renders `registry.contributions(point)`.
 
 ### State and lifecycle
 
-`context.storage` is JSON storage namespaced by extension ID. By default it uses
-`localStorage` when available and falls back to memory when blocked.
-The second argument to `WorkbenchExtensionHost` can instead be your own
-`Storage` backend or `null` for fresh memory on each activation. This
-choice only affects the provided storage, not what trusted extension code
-can do on the page.
+`context.storage` stores JSON values under the extension ID. Each activation
+starts with fresh in-memory storage by default. In the board example, columns
+survive switching views but reset when the extension is reactivated.
+Omitting the backend, passing `undefined` or passing `null` never accesses
+browser storage or changes previously saved values.
+
+To keep state across activations, pass a `Storage` backend as the second
+argument. For example, `new WorkbenchExtensionHost(registry, window.localStorage)`
+opts into the previous behavior and reuses existing keys. If the browser
+might block access, read `window.localStorage` inside a `try` block and
+pass `null` if that lookup throws. Keep sensitive data out of browser
+storage. This choice controls only `context.storage`; it does not restrict
+what trusted extensions can do on the page.
 
 Register through the context helpers, not directly on the shared registry,
 to tie registrations to this activation. Push other resources onto

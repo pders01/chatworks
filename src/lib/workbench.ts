@@ -382,13 +382,12 @@ export class WorkbenchExtensionHost {
 
   /**
    * @param registry - Shared commands, views and host services.
-   * @param storageBackend - Omit for browser localStorage when available.
-   * Pass null to keep extension storage in memory for each activation,
-   * without even looking up browser storage. This is not a sandbox.
+   * @param storageBackend - Pass a Storage backend to persist extension state.
+   * Omit it or pass null for fresh in-memory storage on every activation.
    */
   constructor(
     readonly registry: WorkbenchRegistry,
-    private readonly storageBackend: Storage | null | undefined = defaultStorage(),
+    private readonly storageBackend?: Storage | null,
   ) {}
 
   ids(): string[] {
@@ -544,12 +543,4 @@ function validateCommand(command: WorkbenchCommand): void {
   if (!command.title?.trim()) throw new Error(`Workbench command ${command.id} needs a title`);
   if (typeof command.run !== "function")
     throw new Error(`Workbench command ${command.id} needs run()`);
-}
-
-function defaultStorage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
 }

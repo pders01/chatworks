@@ -365,7 +365,10 @@ export const LiteralDiffMarkers: Story = {
     };
     const rendered = (index: number) => root.querySelector("cw-message-list")?.turns[index]?.html;
     choose(0);
-    await waitFor(() => expect(rendered(1)).toContain("<strong>Example</strong>"));
+    // The first reply also loads the lazy Markdown renderer.
+    await waitFor(() => expect(rendered(1)).toContain("<strong>Example</strong>"), {
+      timeout: 5000,
+    });
     expect(host.repoHost.getDiff).not.toHaveBeenCalled();
     expect(rendered(1)).toContain("[[diff]]");
     await submit("How do I specify a path?");

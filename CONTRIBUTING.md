@@ -21,10 +21,10 @@ checkout location. To produce the bundle yourself, run this **inside a Repokit
 checkout you choose**:
 
 ```sh
-npm ci
-npm run build
+npm ci --ignore-scripts
+npm run verify
 mkdir -p "$ARTIFACTS"
-npm pack --workspaces --ignore-scripts --pack-destination "$ARTIFACTS"
+npm pack --workspaces --ignore-scripts --offline --pack-destination "$ARTIFACTS"
 ```
 
 Use a clean bundle directory: one tarball per package, all from the same build.

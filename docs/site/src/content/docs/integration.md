@@ -53,6 +53,10 @@ serve these components. There are two separate ways to use its Connect API:
   Give it the authorized server repository ID. The local scope key helps
   reject stale results; it doesn't grant access.
 
+For chat, [check the signed-in session and select a repository](/guides/host-contract/#wiring-at-the-application-root)
+before mounting `cw-chat-view`. Set its `repoId` property to the selected
+server ID. An empty ID does not select a default git-chat repository.
+
 A branch and a tag can both be called `main`. Use the
 [qualified ref](/protocol/proto/repo/type-aliases/branch/#fullref)
 (`refs/heads/main` or `refs/tags/main`) for selection. Resolve it to a
@@ -65,6 +69,21 @@ contains the generated TypeScript descriptors. The Chatworks `/proto/auth`,
 of the protocol package, Protobuf and Connect. See the [API reference](/api/overview/)
 for component exports and the [protocol reference](/protocol/overview/)
 for wire types.
+
+## What a chat request can read
+
+Chatworks doesn't fetch a patch when displaying a reply. This does **not**
+mean that sending a message is a text-only operation. When git-chat builds
+a model request it can include a repository listing, an overview file,
+recent commits, matching `@path` contents and previous tool results.
+Disabling the composer's mention picker doesn't disable server-side
+resolution of references in submitted text.
+
+With tools enabled, git-chat can read files and request patches through
+`get_diff`. Current git-chat leaves old `[[diff …]]` markers as text;
+older versions could expand them when replaying history. Check the
+server's configuration and access policy before forwarding a message.
+Neither the view nor the Connect adapter enforces spending limits.
 
 ## Where private notes go
 

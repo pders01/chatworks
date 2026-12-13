@@ -11,28 +11,63 @@ contracts. They are not automatically bridged to `RepoHost`.
 
 ## Wiring at the application root
 
-The optional Connect adapter targets a host-selected server:
+For git-chat, sign in through your application first. New chats need a
+registered repository ID, even when the server has only one checkout.
+This example checks the session, lists repositories and waits for a choice
+before mounting the chat view. It uses the same-origin Connect adapter.
 
 ```ts
-import { LitElement, html } from "lit";
-import { provide } from "@lit/context";
-import { customElement } from "lit/decorators.js";
-import { chatHostContext, type ChatHost } from "@jpahd/chatworks/host";
+import { ContextProvider } from "@lit/context";
+import { chatHostContext } from "@jpahd/chatworks/host";
 import { createConnectRpcHosts } from "@jpahd/chatworks/adapters/connect-rpc";
 import "@jpahd/chatworks/chat-view";
 
-@customElement("my-app")
-export class MyApp extends LitElement {
-  private hosts = createConnectRpcHosts(); // Same-origin; cookies included.
+const root = document.createElement("main");
+document.body.append(root);
 
-  @provide({ context: chatHostContext })
-  private chatHost: ChatHost = this.hosts.chatHost;
-
-  override render() {
-    return html`<cw-chat-view></cw-chat-view>`;
+async function startChat() {
+  const { authHost, repoHost, chatHost } = createConnectRpcHosts();
+  const { principal } = await authHost.whoami({});
+  if (!principal) {
+    root.textContent = "Sign in to choose a repository.";
+    return;
   }
+  const { repos } = await repoHost.listRepos({});
+  if (!repos.length) {
+    root.textContent = "No repositories available.";
+    return;
+  }
+
+  const label = document.createElement("label");
+  const picker = document.createElement("select");
+  picker.id = "chat-repository";
+  label.htmlFor = picker.id;
+  label.textContent = "Repository ";
+  picker.add(new Option("Choose a repository", ""));
+  for (const repo of repos) picker.add(new Option(repo.label, repo.id));
+  root.append(label, picker);
+
+  new ContextProvider(root, { context: chatHostContext, initialValue: chatHost });
+  const view = document.createElement("cw-chat-view");
+  picker.addEventListener("change", () => {
+    if (!picker.value) {
+      view.remove();
+      return;
+    }
+    view.repoId = picker.value;
+    if (!view.isConnected) root.append(view);
+  });
 }
+
+startChat().catch(() => { root.textContent = "Cannot load repositories."; });
 ```
+
+The option value is the server ID, not the label, path or branch. Use the
+JavaScript property `view.repoId` (in Lit, `.repoId=${selectedRepositoryId}`).
+Switching repositories discards drafts; ask before switching if necessary.
+On sign-out or account changes, unmount the view and discard the old hosts.
+For applications that require send approval, wrap `chatHost.sendMessage`
+**before** providing the host. This example forwards sends directly.
 
 `createConnectRpcHosts({ baseUrl: "https://api.example.com" })` selects another
 base URL; `{ transport }` accepts a custom Connect transport. This entry needs
@@ -177,7 +212,9 @@ view, drops all drafts. Use the standalone composer for other storage policies.
 
 `sendMessage` accepts sessionId, repoId, text, optional attachments and optional
 `replaceFromMessageId`. An empty repoId is valid for hosts without a repository
-concept; repository-routing hosts must define its default meaning explicitly.
+concept. git-chat scopes session lists and new conversations to `repoId`.
+An existing session uses its stored repository; changing the ID on a send
+doesn't move the session.
 
 A plain mock needs no generated message classes:
 

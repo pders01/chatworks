@@ -209,7 +209,8 @@ const { CwLayoutPreferences } = await import('@jpahd/chatworks/layout-preference
 assert.equal(customElements.get('cw-layout-preferences'), CwLayoutPreferences);
 assert.deepEqual(registrations.splice(0), ['cw-layout-preferences']);
 const catalog = await import('@jpahd/chatworks/catalog');
-for (const name of ['findModelPricing', 'estimateTokensFromChars', 'estimateCostUsd'])
+for (const name of ['findModelPricing', 'estimateTokensFromChars', 'estimateCostUsd',
+                    'buildAvailabilityContext', 'isProviderAvailable', 'isLocalhostURL'])
   assert(!(name in catalog), name);
 const chatTypes = await import('@jpahd/chatworks/chat-types');
 assert(!('estimateCost' in chatTypes));

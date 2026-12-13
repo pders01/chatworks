@@ -9,6 +9,10 @@
   endpoint discovery and profile changes in your application. For model
   selection, pass your own options to `cw-combobox` in the `controls` slot.
   The Connect adapter still exposes `llmConfigHost` for explicit calls.
+- Removed `AvailabilityContext`, `buildAvailabilityContext`,
+  `isProviderAvailable` and `isLocalhostURL` from `/catalog`. Decide which
+  providers to offer before calling `providerOptions`; an endpoint URL or
+  a saved profile is not proof that a provider can be used.
 - Removed `/settings-panel`, the `cw-settings-panel` registration and its
   `gc:close` event. Use `cw-layout-preferences` for layout edits. Your
   application owns the surrounding UI, persistence and reset behavior.

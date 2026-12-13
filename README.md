@@ -67,8 +67,8 @@ Use the narrowest entry that fits. Every path below follows
 - **Presentation:** `/markdown`, `/highlight`, `/diff` and `/commit-graph`.
   `/clipboard` reports the result through `gc:toast`. To display it, import
   `/toast` explicitly and mount `cw-toast`, or handle the event yourself.
-- **Configuration:** `/catalog` formats provider and model options for native
-  selects or `/combobox` and describes model availability.
+- **Catalog:** `/catalog` formats the providers and models you supply for native
+  selects or `/combobox`. Your application decides which are available.
 - **Services:** implement `/host` yourself or use `/adapters/connect-rpc`.
   `/transport` provides direct same-origin clients. `/proto/auth`,
   `/proto/chat` and `/proto/repo` expose wire types and descriptors.

@@ -14,7 +14,7 @@ env:
   BUN_VERSION: "1.4.4"
   # Update this full revision deliberately when adopting new Repokit artifacts.
   REPOKIT_REPOSITORY: pders01/repokit
-  REPOKIT_REVISION: 111f2919f6beaa6cf58c5af71b9d3fea2f39d7eb
+  REPOKIT_REVISION: 376c90db2629cc93e3bd3f8c6e541ea2c571b48d
 
 jobs:
   repokit:

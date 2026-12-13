@@ -55,7 +55,7 @@ try {
       await writeFile(join(consumer.directory, `docs-example-${exampleCount++}.ts`), code);
     }
   }
-  assert.equal(exampleCount, 7, "Missing complete consumer API examples");
+  assert.equal(exampleCount, 8, "Missing complete consumer API examples");
   const workbench = await readFile(join(library, "docs/workbench.md"), "utf8");
   const workbenchExamples = [...workbench.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map(
     (match) => match[1],
@@ -132,17 +132,19 @@ import * as repositoryUI from '@jpahd/chatworks/repository-ui';
 import type { AnnotationClient } from '@jpahd/source-annotations/contracts';
 import { RepoService as legacy } from '@jpahd/chatworks/proto/repo';
 import { RepoService } from '@jpahd/git-chat-protocol/repo';
-import { createConnectRpcHosts, type ConnectRpcHosts } from '@jpahd/chatworks/adapters/connect-rpc';
+import { createConnectRpcHosts, type ConnectRpcHosts, type ConnectRepoHost } from '@jpahd/chatworks/adapters/connect-rpc';
 export type {
+  Repo, Branch, CommitEntry, BlameLine, ChangedFile,
   AuthHost, PairedEvent, ExpiredEvent, WatchPairingResponse, LlmConfigHost,
   ConfigEntry, LLMProfile, CatalogProvider, CatalogModel, PricingQuote, LocalEndpoint
 } from '@jpahd/chatworks/adapters/connect-rpc';
 const adapter: ConnectRpcHosts = createConnectRpcHosts();
 void (() => adapter.chatHost.summarizeActivity({repoId:'packed'}));
-async function inspect(host: RepoHost) {
+const files: RepoHost = adapter.repoHost;
+async function inspect(host: ConnectRepoHost = adapter.repoHost) {
  const page = await host.listCommits({repoId:'packed',path:'source.ts',limit:25,offset:0});
- if (!host.getBlame) return page.hasMore;
- return (await host.getBlame({repoId:'packed',path:'source.ts'})).lines.every(line=>line.lineNumber>0 && !!line.shortSha);
+ const { lines } = await host.getBlame({repoId:'packed',path:'source.ts'});
+ return { hasMore: page.hasMore, attributed: lines.every(line=>line.lineNumber>0 && !!line.shortSha) };
 }
 const graph: GraphLayout=layoutGraph([{sha:'child',parentShas:['parent']},{sha:'parent'}]);
 const turn: Turn={id:'packed',role:MessageRole.ASSISTANT,content:'Packed consumer'};
@@ -177,7 +179,7 @@ void (undefined as ChatHost|undefined); void (undefined as AnnotationClient|unde
     "tsconfig.json",
   ]);
   console.log(
-    "Packed guide allowlist, seven guide examples, chat turn, message input and composer tutorials passed",
+    "Packed guide allowlist, eight guide examples, chat turn, message input and composer tutorials passed",
   );
   const fixtureRequire = createRequire(join(consumer.directory, "package.json"));
   const libraryRequire = createRequire(
@@ -481,7 +483,13 @@ console.log('Packed registrations and legacy descriptor identity passed (DOM shi
     join(minimal, "main.ts"),
     `
 import { ContextProvider } from "@lit/context";
-import { chatHostContext, type ChatHost } from "@jpahd/chatworks";
+import { chatHostContext, repoHostContext, type ChatHost, type RepoHost } from "@jpahd/chatworks";
+import type { ComposerRepository } from "@jpahd/chatworks/composer";
+const files: RepoHost = {listTree: async () => ({entries: [], refResolved: "garden"})};
+const direct: ComposerRepository = files;
+document.createElement("cw-composer").repository = direct;
+// @ts-expect-error The composer host does not expose Git history operations.
+type HistoryRead = RepoHost["listCommits"];
 // @ts-expect-error Authentication belongs to the explicit adapter.
 type RemovedAuth = import("@jpahd/chatworks/host").AuthHost;
 // @ts-expect-error Configuration must not leak through the root either.
@@ -489,6 +497,7 @@ type RemovedConfig = import("@jpahd/chatworks").LlmConfigHost;
 export function mount(host: ChatHost) {
   const parent = document.createElement("main");
   new ContextProvider(parent, { context: chatHostContext, initialValue: host });
+  new ContextProvider(parent, { context: repoHostContext, initialValue: files });
   const view = document.createElement("cw-chat-view");
   view.repoId = "garden";
   parent.append(view);

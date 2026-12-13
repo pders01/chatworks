@@ -35,8 +35,8 @@ import {
 } from "./message-field.js";
 import "./attachment.js";
 
-/** Only directory listings are required for path mentions. Previews are optional. */
-export type ComposerRepository = Pick<RepoHost, "listTree" | "getFilePreview">;
+/** The same file-mention client is accepted directly and through repoHostContext. */
+export type ComposerRepository = RepoHost;
 
 /** Untransformed input and completed files. Treat the shared attachment bytes as immutable. */
 export interface ComposerDraft {

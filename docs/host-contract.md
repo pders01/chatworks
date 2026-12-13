@@ -50,10 +50,38 @@ application to call directly. Import their types, `LlmConfigHost` and
 `AuthHost`, from `@jpahd/chatworks/adapters/connect-rpc`. Chatworks does
 not provide or request Lit contexts for these services.
 
-## RepoHost: optional read-only Git access
+## RepoHost: file mentions and previews
 
-The composer uses this host for `@` file suggestions and previews. Slash
-commands do not trigger repository reads or rewrite messages into diff markers.
+For `@` suggestions, the only required method is `listTree({ repoId, ref?, path })`.
+Return directory entries and the resolved ref. Add `getFilePreview({ repoId, ref?, path })`
+for bounded previews, preserving the binary and truncation flags.
+No Git history or repository discovery methods are required.
+
+For example, provide a synthetic directory to all composers under one parent:
+
+```ts
+import { ContextProvider } from "@lit/context";
+import { EntryType, repoHostContext, type RepoHost } from "@jpahd/chatworks/host";
+import "@jpahd/chatworks/composer";
+
+const files: RepoHost = {
+  async listTree({ path }) {
+    const file = { name: "garden.txt", type: EntryType.FILE, size: 12n, blobSha: "example" };
+    return { entries: path ? [] : [file], refResolved: "example-snapshot" };
+  },
+};
+const parent = document.createElement("section");
+new ContextProvider(parent, { context: repoHostContext, initialValue: files });
+const editor = document.createElement("cw-composer");
+editor.repoId = "garden";
+parent.append(editor);
+document.body.append(parent);
+```
+
+For just one composer, assign the same object to `editor.repository` instead.
+It replaces the context host entirely, even when it omits previews. Use
+`null` to opt out or `undefined` to inherit context. The smaller
+`cw-message-input` consumes no host at all.
 
 `cw-chat-view` leaves diff markers in assistant replies and saved history
 as text. It never calls `getDiff` to display a message. For a custom
@@ -62,26 +90,6 @@ can expand markers. The resolver runs before Markdown parsing, even for
 markers inside code examples. Authorize each read, including the repository,
 refs and path, before fetching a patch.
 
-| Method                                                | Semantics                                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `listRepos({})`                                       | Repositories the host exposes                                                              |
-| `listBranches({ repoId })`                            | Separate branches and tags arrays                                                          |
-| `listCommits({ repoId, ref?, path?, limit, offset })` | Newest-first commits, optional exact-path filter, `hasMore` for paging                     |
-| `listTree({ repoId, ref?, path })`                    | Directory entries plus resolved ref                                                        |
-| `getFilePreview?({ repoId, ref?, path })`             | Host-bounded composer preview, preserving binary/truncated facts                           |
-| `getBlame?({ repoId, ref?, path })`                   | Optional 1-based attribution, short SHA and full SHA when available                        |
-| `getDiff({ repoId, fromRef, toRef, path, … })`        | Unified diff and resolved endpoints; supports explicit rename/full-range/file-list options |
-
-If your application offers ref selection, prefer `fullRef` over the display
-name: a branch and a tag can share a name. Resolve the selector before
-paging through immutable history.
-
-For a standalone `cw-composer`, set its `repository` property to an
-object implementing only `listTree`. Add `getFilePreview` if needed.
-This replaces the context host for that editor, not just the
-supplied methods. Set `repository` to `null` to opt out or `undefined`
-to inherit context. The smaller `cw-message-input` consumes no host at all.
-
 Set `cw-composer.fileMentionsDisabled=true` while a draft lacks an allocated
 workspace. It suppresses repository-backed file suggestions and previews.
 Supply the allocated `repoId` and clear the flag to resume on input.
@@ -89,6 +97,25 @@ Changing repoId, RepoHost or the flag clears scoped completion/preview caches an
 fences pending responses **without resetting draft, attachments or focus**.
 Use distinct draft repoIds for distinct workspace placements; their format is
 host-owned.
+
+### Additional Git reads in the Connect adapter
+
+`createConnectRpcHosts().repoHost` also implements `ConnectRepoHost` from
+`@jpahd/chatworks/adapters/connect-rpc`. Pass it directly to the composer or
+provide it through `repoHostContext`. The adapter supplies directory listings
+but not file previews. Keep the adapter reference for application-level reads:
+
+| Method | Result |
+| --- | --- |
+| `listRepos({})` | Repositories the host exposes |
+| `listBranches({ repoId })` | Separate branch and tag lists |
+| `listCommits({ repoId, ref?, path?, limit, offset })` | Newest-first commits, optional exact-path filter, `hasMore` for paging |
+| `getBlame({ repoId, ref?, path })` | 1-based attribution, short SHA and full SHA when available |
+| `getDiff({ repoId, fromRef, toRef, path, … })` | Unified diff and resolved endpoints; supports rename, full-range and files-only options |
+
+For ref selection, prefer `fullRef` over the display name: a branch and
+a tag can share a name. Resolve the selector before paging through
+immutable history.
 
 ## ChatHost: sessions and streaming
 

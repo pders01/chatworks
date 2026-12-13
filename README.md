@@ -73,9 +73,10 @@ Use the narrowest entry that fits. Every path below follows
   `/toast` explicitly and mount `cw-toast`, or handle the event yourself.
 - **Catalog:** `/catalog` formats the providers and models you supply for native
   selects or `/combobox`. Your application decides which are available.
-- **Services:** provide chat and repository hosts via `/host` or use
-  `/adapters/connect-rpc`. The adapter also exposes configuration and
-  authentication services for applications, not component contexts.
+- **Services:** supply a chat host and optional file mentions through `/host`.
+  A `RepoHost` needs only `listTree`; previews are optional. The
+  `/adapters/connect-rpc` entry also exposes Git history, configuration
+  and authentication operations for applications.
   `/transport` provides direct same-origin clients. `/proto/auth`,
   `/proto/chat` and `/proto/repo` expose wire types and descriptors.
 

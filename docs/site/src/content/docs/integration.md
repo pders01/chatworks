@@ -44,8 +44,9 @@ serve these components. There are two separate ways to use its Connect API:
   `llmConfigHost` and `authHost` directly from your application if needed.
   This entry and `/transport` require `@connectrpc/connect`,
   `@connectrpc/connect-web`, `@bufbuild/protobuf` and
-  `@jpahd/git-chat-protocol`. A `RepoHost` doesn't automatically supply a
-  client to the optional file browser or history reader.
+  `@jpahd/git-chat-protocol`. The composer's `RepoHost` needs only `listTree`.
+  The adapter's `ConnectRepoHost` also offers Git reads to your application.
+  Neither replaces a file browser client or history provider.
 - Repokit's `@jpahd/commits-adapters/git-chat` supplies the history
   provider for [`portable-commits-reader`](/api/commits-reader/classes/portablecommitsreader/).
   It uses only `ListBranches`, `ListCommits` and `GetDiff`.

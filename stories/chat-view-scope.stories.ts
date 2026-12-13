@@ -343,7 +343,8 @@ export const InitialSession: Story = {
 export const LiteralDiffMarkers: Story = {
   play: async ({ canvasElement }) => {
     const { host, root, choose, submit } = await fixture(canvasElement);
-    host.repoHost.getDiff = fn(host.repoHost.getDiff);
+    const getDiff = fn();
+    Object.assign(host.repoHost, { getDiff });
     host.chatHost.getSession = async () => ({
       session: storySessions[0],
       messages: [
@@ -369,11 +370,11 @@ export const LiteralDiffMarkers: Story = {
     await waitFor(() => expect(rendered(1)).toContain("<strong>Example</strong>"), {
       timeout: 5000,
     });
-    expect(host.repoHost.getDiff).not.toHaveBeenCalled();
+    expect(getDiff).not.toHaveBeenCalled();
     expect(rendered(1)).toContain("[[diff]]");
     await submit("How do I specify a path?");
     await waitFor(() => expect(rendered(3)).toContain("<code>[[diff path=README.md]]</code>"));
-    expect(host.repoHost.getDiff).not.toHaveBeenCalled();
+    expect(getDiff).not.toHaveBeenCalled();
   },
 };
 

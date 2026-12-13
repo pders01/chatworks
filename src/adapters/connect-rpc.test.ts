@@ -38,6 +38,41 @@ describe("Connect-RPC host adapter", () => {
     expect(calls).toEqual(["getConfig", "whoami", "watchPairing:demo"]);
   });
 
+  test("keeps repository discovery and diff metadata on the adapter's file client", async () => {
+    const transport = createRouterTransport((router) => {
+      router.service(RepoService, {
+        listRepos: () => ({ repos: [{ id: "demo", label: "Garden" }] }),
+        listTree: ({ ref, path }) => ({
+          refResolved: ref,
+          entries: [{ name: path + "/notes.md" }],
+        }),
+        getDiff: ({ fromRef, toRef, path, filesOnly }) => ({
+          fromCommit: fromRef,
+          toCommit: toRef,
+          unifiedDiff: filesOnly ? "" : "patch",
+          files: [{ path, status: "M" }],
+        }),
+      });
+    });
+    const { repoHost } = createConnectRpcHosts({ transport });
+    const { repos } = await repoHost.listRepos({});
+    expect(repos[0]?.id).toBe("demo");
+    const tree = await repoHost.listTree({ repoId: "demo", ref: "snapshot", path: "garden" });
+    expect(tree.refResolved).toBe("snapshot");
+    expect(tree.entries[0]?.name).toBe("garden/notes.md");
+    const diff = await repoHost.getDiff({
+      repoId: "demo",
+      fromRef: "base",
+      toRef: "head",
+      path: "notes.md",
+      filesOnly: true,
+    });
+    expect(diff.unifiedDiff).toBe("");
+    expect(diff.fromCommit).toBe("base");
+    expect(diff.toCommit).toBe("head");
+    expect(diff.files[0]?.path).toBe("notes.md");
+  });
+
   test("keeps qualified selectors separate from branch and tag labels", async () => {
     const transport = createRouterTransport((router) => {
       router.service(RepoService, {
@@ -119,7 +154,7 @@ describe("Connect-RPC host adapter", () => {
     });
     const { repoHost } = createConnectRpcHosts({ transport });
 
-    const response = await repoHost.getBlame!({
+    const response = await repoHost.getBlame({
       repoId: "chatworks",
       ref: "main",
       path: "src/host.ts",

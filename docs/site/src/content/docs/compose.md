@@ -127,9 +127,9 @@ and display `rejections`. The server must check its own limits.
 
 ## Suggest paths without reading files
 
-You don't need a full [repository host](/guides/host-contract/) for file
-names. Give the composer a listing function. This standalone example
-uses a synthetic directory: type `@ga` and select `garden.txt`.
+A [repository host](/guides/host-contract/) needs only a listing function.
+Pass the same object directly or through `repoHostContext`. This standalone
+example uses a synthetic directory: type `@ga` and select `garden.txt`.
 
 ```ts
 import "@jpahd/chatworks/composer";

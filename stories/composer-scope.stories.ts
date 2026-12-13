@@ -4,7 +4,7 @@ import { html } from "lit";
 import { gardenCommands } from "./support/garden-commands.js";
 import { GcComposer } from "@jpahd/chatworks/composer";
 import { EntryType, repoHostContext, type FilePreview, type RepoHost } from "@jpahd/chatworks/host";
-import { CwStoryHost, createStoryRepoHost } from "./support/story-host.js";
+import { CwStoryHost } from "./support/story-host.js";
 
 void GcComposer;
 void CwStoryHost;
@@ -37,7 +37,6 @@ function preview(content: string): FilePreview {
 
 function repo(content = "current contents") {
   return {
-    ...createStoryRepoHost(),
     listTree: fn(async () => tree("shared.txt")),
     listBranches: fn(async () => ({ branches: [], tags: [] })),
     getFilePreview: fn(async () => preview(content)),
@@ -112,7 +111,8 @@ export const FileNamesOnly: Story = {
     const inherited = repo();
     await setRepo(inherited);
     composer.attachmentsDisabled = true;
-    composer.repository = { listTree: async () => tree("notes.txt") };
+    const files = { listTree: fn(async () => tree("notes.txt")) };
+    composer.repository = files;
     await composer.updateComplete;
     await type("@notes");
     await waitFor(() =>
@@ -128,6 +128,17 @@ export const FileNamesOnly: Story = {
     await composer.updateComplete;
     expect(textarea.value).toBe("@notes");
     expect(root.querySelector(".mention-picker")).toBeNull();
+
+    await setRepo(files);
+    composer.repository = undefined;
+    await composer.updateComplete;
+    await type("@notes");
+    await waitFor(() => expect(root.querySelector(".mention-item")).toHaveTextContent("notes.txt"));
+    expect(files.listTree).toHaveBeenCalledTimes(2);
+    expect(root.querySelector(".mention-preview")).toBeNull();
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", cancelable: true }));
+    await composer.updateComplete;
+    expect(textarea.value).toBe("@notes.txt ");
     await type("/diff main");
     const sent = fn();
     composer.addEventListener("gc:send", sent);

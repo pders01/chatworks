@@ -173,41 +173,6 @@ export function createStoryChatHost(options: { sessions?: ChatSession[] } = {}):
 
 export function createStoryRepoHost(): RepoHost {
   return {
-    async listRepos() {
-      return {
-        repos: [
-          {
-            id: "storybook",
-            label: "community-garden",
-            defaultBranch: "main",
-            headCommit: "ddab30b",
-          },
-        ],
-      };
-    },
-    async listBranches() {
-      return { branches: [], tags: [] };
-    },
-    async listCommits() {
-      return {
-        commits: [
-          {
-            sha: "ddab30ba81d8",
-            shortSha: "ddab30b",
-            message: "Add a seasonal planting plan",
-            authorName: "Example Volunteer",
-            authorEmail: "story@example.test",
-            authorTime: 1_725_000_000n,
-            filesChanged: 11,
-            additions: 1_522,
-            deletions: 11,
-            body: "",
-            parentShas: ["323321e"],
-          },
-        ],
-        hasMore: false,
-      };
-    },
     async listTree({ path }) {
       const entries = path
         ? [
@@ -245,31 +210,6 @@ export const beds: PlantingBed[] = [
         binary: false,
         truncated: false,
         language: "typescript",
-      };
-    },
-    async getBlame() {
-      return {
-        lines: [
-          {
-            lineNumber: 1,
-            text: "export interface PlantingBed {",
-            authorName: "Example Volunteer",
-            authorEmail: "story@example.test",
-            authorTime: 1_725_000_000n,
-            sha: "ddab30ba81d8cafe000000000000000000000000",
-            shortSha: "ddab30b",
-            message: "Add a seasonal planting plan",
-          },
-        ],
-      };
-    },
-    async getDiff() {
-      return {
-        unifiedDiff: "",
-        fromCommit: "323321e",
-        toCommit: "ddab30b",
-        empty: true,
-        files: [],
       };
     },
   };

@@ -59,8 +59,9 @@ Hosts can implement `CommitsProvider` around native reads from
 in the adapter package. Browser hosts must bridge Node reads through a trusted
 transport, not bundle filesystem/Git services. git-chat support is deliberately
 conservative: it uses only `ListBranches`, `ListCommits` and `GetDiff`.
-The chat adapter's `RepoHost` is a different interface. A branch and a tag can
-share a display name; use the provider's qualified selector and resolve it
+Neither the composer's `RepoHost` nor the Connect adapter's `ConnectRepoHost`
+is a `CommitsProvider`. A branch and a tag can share a display name;
+use the provider's qualified selector and resolve it
 before paging. A tag object ID is not necessarily a commit ID.
 
 The git-chat transport caps response bodies at 8 MiB before JSON decoding.

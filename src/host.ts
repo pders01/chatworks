@@ -21,25 +21,6 @@ import { createContext } from "@lit/context";
 
 // ── Common data shapes ───────────────────────────────────────────
 
-export interface Repo {
-  id: string;
-  label: string;
-  defaultBranch: string;
-  headCommit: string;
-}
-
-/** A branch or tag returned by a repository host. */
-export interface Branch {
-  /** Display label. A branch and a tag can have the same name. */
-  name: string;
-  /** Exact selector, e.g. `refs/heads/main`. Older servers may omit it or send an empty string. */
-  fullRef?: string;
-  /** Object ID. For an annotated tag this may identify the tag rather than a commit. */
-  commit: string;
-  committerTime: bigint;
-  subject: string;
-}
-
 export const EntryType = {
   UNSPECIFIED: 0,
   FILE: 1,
@@ -63,41 +44,6 @@ export interface FilePreview {
   binary: boolean;
   truncated: boolean;
   language?: string;
-}
-
-export interface CommitEntry {
-  sha: string;
-  shortSha: string;
-  message: string;
-  authorName: string;
-  authorEmail: string;
-  authorTime: bigint;
-  filesChanged: number;
-  additions: number;
-  deletions: number;
-  body: string;
-  parentShas: string[];
-}
-
-export interface ChangedFile {
-  path: string;
-  status: string;
-  additions: number;
-  deletions: number;
-  fromPath: string;
-}
-
-export interface BlameLine {
-  lineNumber: number;
-  text: string;
-  authorName: string;
-  authorEmail: string;
-  authorTime: bigint;
-  /** Full commit object ID when the host can provide it. */
-  sha?: string;
-  /** Abbreviated commit object ID, suitable for display and ref lookup. */
-  shortSha: string;
-  message: string;
 }
 
 export interface ChatSession {
@@ -190,20 +136,8 @@ export interface ToolResult {
 
 // ── RepoHost ─────────────────────────────────────────────────────
 
-/** Repository reads for chat. The file browser and history reader use separate clients. */
+/** Directory listings and optional previews for composer file mentions. */
 export interface RepoHost {
-  listRepos(req: Record<string, never>): Promise<{ repos: Repo[] }>;
-  /** Return branches and tags separately. Use fullRef, when available, for exact selection. */
-  listBranches(req: { repoId: string }): Promise<{ branches: Branch[]; tags: Branch[] }>;
-  /** Use the same resolved commit in `ref` across pages. The Connect adapter ignores `branch`. */
-  listCommits(req: {
-    repoId: string;
-    ref?: string;
-    limit: number;
-    offset: number;
-    path?: string;
-    branch?: string;
-  }): Promise<{ commits: CommitEntry[]; hasMore: boolean }>;
   listTree(req: {
     repoId: string;
     ref?: string;
@@ -211,24 +145,6 @@ export interface RepoHost {
   }): Promise<{ entries: TreeEntry[]; refResolved: string }>;
   /** Optional bounded preview for mentions. The built-in Connect adapter does not supply it. */
   getFilePreview?(req: { repoId: string; ref?: string; path: string }): Promise<FilePreview>;
-  getBlame?(req: { repoId: string; ref?: string; path: string }): Promise<{ lines: BlameLine[] }>;
-  /** An empty patch string alone is not evidence that no files changed. Check the metadata. */
-  getDiff(req: {
-    repoId: string;
-    fromRef: string;
-    toRef: string;
-    path: string;
-    detectRenames?: boolean;
-    fromPath?: string;
-    fullRange?: boolean;
-    filesOnly?: boolean;
-  }): Promise<{
-    unifiedDiff: string;
-    fromCommit: string;
-    toCommit: string;
-    empty: boolean;
-    files: ChangedFile[];
-  }>;
 }
 
 // ── ChatHost ─────────────────────────────────────────────────────

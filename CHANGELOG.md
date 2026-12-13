@@ -29,6 +29,13 @@
 
 ### Changed
 
+- `RepoHost` now requires only `listTree` and accepts optional `getFilePreview`,
+  both directly on the composer and through `repoHostContext`. For repository
+  discovery, branches, history, blame and diffs, use the adapter's
+  `ConnectRepoHost`. Import it and `Repo`, `Branch`, `CommitEntry`, `BlameLine`
+  and `ChangedFile` from `@jpahd/chatworks/adapters/connect-rpc` instead of
+  the root or `/host`.
+
 - Import `createConnectRpcHosts` and the `ConnectRpcHosts` type from
   `@jpahd/chatworks/adapters/connect-rpc` instead of `@jpahd/chatworks`.
   The root no longer loads git-chat. Connect and Protobuf are optional

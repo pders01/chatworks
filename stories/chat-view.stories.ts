@@ -50,10 +50,12 @@ export const Interactive: Story = {};
 export const CallerEmptyState: Story = {
   render: () => {
     const chat = createStoryChatHost();
-    const repo = createStoryRepoHost();
     chat.summarizeActivity = fn(async () => ({ summary: "", suggestions: [] }));
-    repo.listCommits = fn(repo.listCommits);
-    repo.listRepos = fn(repo.listRepos);
+    // A richer client may also expose Git reads. The empty state needs none of them.
+    const read = fn(async () => {
+      throw new Error("Unexpected repository read");
+    });
+    const repo = { listTree: read, getFilePreview: read, listCommits: read, listRepos: read };
     return html`<cw-story-host .chatHost=${chat} .repoHost=${repo}>
       <div style="height:680px;display:flex">
         <cw-chat-view .repoId=${"storybook"}>
@@ -75,8 +77,7 @@ export const CallerEmptyState: Story = {
     expect(message.checkVisibility()).toBe(false);
     sidebar.shadowRoot!.querySelector<HTMLButtonElement>(".new")!.click();
     await waitFor(() => expect(message.checkVisibility()).toBe(true));
-    expect(repoHost.listCommits).not.toHaveBeenCalled();
-    expect(repoHost.listRepos).not.toHaveBeenCalled();
+    expect(repoHost.listTree).not.toHaveBeenCalled();
     expect(chatHost.summarizeActivity).not.toHaveBeenCalled();
     message.remove();
     expect(root.querySelector('slot[name="empty-state"]')!.textContent).toBe("");

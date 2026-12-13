@@ -10,9 +10,8 @@
 //
 //   - "transform" commands rewrite the message text at submit time
 //     (e.g. /diff → [[diff ...]]). They still flow to the LLM.
-//   - "action" commands trigger a side effect (switch model, show help)
-//     and don't submit to the LLM. The composer fires a gc:slash-action
-//     event; the parent (chat-view) handles the RPC + user feedback.
+//   - "action" commands emit gc:slash-action for the application instead
+//     of submitting a message. The composer handles /help locally.
 //   - "passthrough" commands appear in completion but are submitted
 //     unchanged so an embedding host can interpret them.
 export type SlashCommandKind = "transform" | "action" | "passthrough";
@@ -58,7 +57,7 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   {
     trigger: "model",
     label: "/model",
-    hint: "switch the model for this chat",
+    hint: "request a model change",
     example: "/model claude-opus-4-7",
     kind: "action",
     argCompletion: "word",
@@ -66,7 +65,7 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   {
     trigger: "profile",
     label: "/profile",
-    hint: "activate a saved LLM profile",
+    hint: "request a profile change",
     example: "/profile Local Gemma",
     kind: "action",
     argCompletion: "whole",

@@ -2,11 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import { expect, fn, waitFor } from "storybook/test";
 import { GcChatView } from "@jpahd/chatworks/chat-view";
-import {
-  createStoryChatHost,
-  createStoryLlmConfigHost,
-  createStoryRepoHost,
-} from "./support/story-host.js";
+import { createStoryChatHost, createStoryRepoHost } from "./support/story-host.js";
 import "./support/story-host.js";
 
 void GcChatView;
@@ -35,7 +31,6 @@ const meta = {
     <cw-story-host
       .chatHost=${createStoryChatHost(args.repoId ? {} : { sessions: [] })}
       .repoHost=${createStoryRepoHost()}
-      .llmConfigHost=${createStoryLlmConfigHost()}
     >
       <div style="height: 820px; display: flex; overflow: hidden">
         <cw-chat-view

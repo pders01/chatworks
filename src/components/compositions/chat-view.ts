@@ -1,18 +1,13 @@
 /**
- * Use `cw-chat-view` for sessions and streaming replies. Provide a chat host through Lit context and an optional configuration host for model display and commands.
+ * Use `cw-chat-view` for sessions and streaming replies. Provide a chat host through Lit context.
  *
  * @module chat-view
  */
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
-import {
-  chatHostContext,
-  llmConfigHostContext,
-  type ChatHost,
-  type LlmConfigHost,
-} from "../../host.js";
-import { isProviderAvailable } from "../../lib/catalog.js";
+import { chatHostContext, type ChatHost } from "../../host.js";
+import { SLASH_COMMANDS, type SlashCommand } from "../../lib/slash.js";
 import {
   type Turn,
   type ClientAttachment,
@@ -32,7 +27,6 @@ import { ConversationDrafts } from "./conversation-drafts.js";
 import type { ComposerDraft, GcComposer } from "../chat/composer.js";
 import type { GcMessageList } from "../chat/message-list.js";
 import type { GcSessionSidebar } from "../chat/session-sidebar.js";
-import { toast } from "../../lib/notify.js";
 import { browserStyles } from "../../styles.js";
 
 // The markdown renderer pulls in `marked` and the host-configurable code
@@ -56,17 +50,15 @@ interface Submission {
   sliceAt?: number;
 }
 
-/** The `empty-state` slot displays caller content when a loaded conversation has no turns. */
+/**
+ * The `empty-state` slot displays caller content when a loaded conversation has no turns.
+ * The `controls` slot forwards application controls to the composer above its input.
+ */
 @customElement("cw-chat-view")
 export class GcChatView extends LitElement {
   @consume({ context: chatHostContext, subscribe: true })
   @state()
   private chatHost?: ChatHost;
-  @consume({ context: llmConfigHostContext, subscribe: true })
-  @state()
-  private llmConfigHost?: LlmConfigHost;
-  private modelRequest = 0;
-  private commandRequest = 0;
 
   @property({ type: String }) repoId = "";
   @property({ type: String }) branch = "";
@@ -79,6 +71,8 @@ export class GcChatView extends LitElement {
   // product-appropriate prompt without forking the composer.
   @property({ type: String, attribute: "composer-placeholder" })
   composerPlaceholder = "";
+  /** Commands passed to the composer. Listen for gc:slash-action to handle actions. */
+  @property({ attribute: false }) slashCommands: readonly SlashCommand[] = SLASH_COMMANDS;
 
   @state() private state: ViewState = { phase: "loading" };
   @state() private turns: Turn[] = [];
@@ -97,20 +91,12 @@ export class GcChatView extends LitElement {
   private drawerObserver?: ResizeObserver;
   @state() private sessionTokensIn = 0;
   @state() private sessionTokensOut = 0;
-  @state() private activeModel = "";
-  @state() private activeProfileName = "";
 
   private _lastPrefillNonce = 0;
   private _lastFileMentionNonce = 0;
   private _lastNewChatNonce = 0;
 
   override willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("llmConfigHost") || changed.has("connection")) {
-      this.commandRequest++;
-      this.activeProfileName = "";
-      this.activeModel = "";
-      if (this.isConnected) void this.loadActiveModel();
-    }
     if (
       this.isConnected &&
       (changed.has("connection") || changed.has("repoId") || changed.has("chatHost"))
@@ -164,33 +150,10 @@ export class GcChatView extends LitElement {
     this.addEventListener("keydown", this.onKeydownLocal);
   }
 
-  private async loadActiveModel() {
-    const host = this.llmConfigHost;
-    if (!host) return;
-    const request = ++this.modelRequest;
-    const current = () =>
-      this.isConnected && host === this.llmConfigHost && request === this.modelRequest;
-    try {
-      const [config, profiles] = await Promise.all([host.getConfig({}), host.listProfiles({})]);
-      if (!current()) return;
-      const active = profiles.profiles.find((p) => p.id === profiles.activeProfileId);
-      const model = config.entries.find((entry) => entry.key === "LLM_MODEL");
-      this.activeProfileName = active?.name ?? "";
-      this.activeModel = active?.model || model?.value || model?.defaultValue || "";
-    } catch {
-      if (!current()) return;
-      this.activeProfileName = "";
-      this.activeModel = "";
-    }
-  }
-
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.owner = undefined;
     this.chatHost = undefined;
-    this.llmConfigHost = undefined;
-    this.commandRequest++;
-    this.modelRequest++;
     this.clearDrafts();
     this.resetConversation();
     this.removeEventListener("keydown", this.onKeydownLocal);
@@ -624,132 +587,6 @@ export class GcChatView extends LitElement {
     if (e.detail.attachmentBytes) this.draftWarning = "";
   };
 
-  // Slash-action dispatch. Composer parses /model, /profile etc. and
-  // fires this event; we handle the RPC and surface success/failure
-  // through the toast system. Keeping the RPC out of the composer
-  // means new actions can be added by editing chat-view alone.
-  private onComposerSlashAction = async (e: CustomEvent<{ command: string; args: string[] }>) => {
-    const { command, args } = e.detail;
-    const host = this.llmConfigHost;
-    if (!host || !this.owns()) return;
-    const request = ++this.commandRequest;
-    const active = this.conversationGuard();
-    const current = () =>
-      active() && request === this.commandRequest && host === this.llmConfigHost;
-    try {
-      if (command === "model") {
-        const modelId = args[0] ?? "";
-        if (!modelId) {
-          toast(this, "usage: /model <model-id>", "warn");
-          return;
-        }
-        // Validate before committing. Setting LLM_MODEL to an ID that
-        // isn't callable on the current backend leaves the config in
-        // a broken state where every subsequent turn 404s — or worse,
-        // accidentally sends a request under a misconfigured route.
-        // `/profile` already validates (line below) via listProfiles;
-        // `/model` needs to check catalog + local + routing context.
-        const availability = await this.checkModelAvailability(modelId);
-        if (!current()) return;
-        if (!availability.ok) {
-          toast(this, availability.reason, "warn");
-          return;
-        }
-        await host.updateConfig({ key: "LLM_MODEL", value: modelId });
-        if (!current()) return;
-        toast(this, `model set to ${modelId}`, "success");
-      } else if (command === "profile") {
-        const name = args[0] ?? "";
-        if (!name) {
-          toast(this, "usage: /profile <name>", "warn");
-          return;
-        }
-        const resp = await host.listProfiles({});
-        if (!current()) return;
-        const match = resp.profiles?.find((p) => p.name === name);
-        if (!match) {
-          toast(this, `no profile named "${name}" — check spelling`, "warn");
-          return;
-        }
-        await host.activateProfile({ id: match.id });
-        if (!current()) return;
-        toast(this, `profile "${name}" activated`, "success");
-      } else {
-        toast(this, `unknown slash command: /${command}`, "warn");
-      }
-      // Refresh the persistent model indicator so the chip under the
-      // composer reflects the change the user just made.
-      void this.loadActiveModel();
-    } catch (err) {
-      if (current()) toast(this, err instanceof Error ? err.message : String(err), "error");
-    }
-  };
-
-  /** Verify that a model ID is callable under the current config.
-   * Returns {ok:true} if the ID matches either a local endpoint's
-   * advertised model list or a model on a catalog provider whose
-   * route (base URL or anthropic backend) is actually configured.
-   * The message on failure is actionable — tells the user what's
-   * wrong and how to fix it, not just "invalid". */
-  private async checkModelAvailability(
-    modelId: string,
-  ): Promise<{ ok: true } | { ok: false; reason: string }> {
-    try {
-      if (!this.llmConfigHost) return { ok: false, reason: "No configuration host" };
-      const [catResp, localResp, profilesResp, configResp] = await Promise.all([
-        this.llmConfigHost.getProviderCatalog({}).catch(() => null),
-        this.llmConfigHost.discoverLocalEndpoints({}).catch(() => null),
-        this.llmConfigHost.listProfiles({}).catch(() => null),
-        this.llmConfigHost.getConfig({}).catch(() => null),
-      ]);
-
-      // Any local endpoint advertising this model id → always ok
-      // (local providers need no auth).
-      for (const ep of localResp?.endpoints ?? []) {
-        if ((ep.models ?? []).includes(modelId)) return { ok: true };
-      }
-
-      const readConfig = (key: string) =>
-        (configResp?.entries ?? []).find((e) => e.key === key)?.value ?? "";
-      const ctx = {
-        localUrls: (localResp?.endpoints ?? []).map((ep) => ep.url ?? "").filter(Boolean),
-        profileBaseUrls: (profilesResp?.profiles ?? []).map((p) => p.baseUrl ?? "").filter(Boolean),
-        profileBackends: (profilesResp?.profiles ?? []).map((p) => p.backend ?? "").filter(Boolean),
-        configBaseUrl: readConfig("LLM_BASE_URL"),
-        configBackend: readConfig("LLM_BACKEND") || "openai",
-        configHasKey: !!readConfig("LLM_API_KEY"),
-      };
-
-      // Find the catalog provider(s) advertising this model id.
-      const providers = (catResp?.providers ?? []).filter((prov) =>
-        (prov.models ?? []).some((m) => m.id === modelId),
-      );
-      if (providers.length === 0) {
-        return {
-          ok: false,
-          reason: `"${modelId}" isn't in the catalog. Check the model ID.`,
-        };
-      }
-      const reachable = providers.filter((p) => isProviderAvailable(p, ctx));
-      if (reachable.length === 0) {
-        const names = providers.map((p) => p.name).join(", ");
-        return {
-          ok: false,
-          reason: `"${modelId}" needs a configured route for ${names}.`,
-        };
-      }
-      return { ok: true };
-    } catch (err) {
-      // On lookup failure, fail closed: better to reject and let the
-      // user retry than to commit a config the validator can't vouch
-      // for. The error message surfaces the cause.
-      return {
-        ok: false,
-        reason: `could not verify model availability: ${messageOf(err)}`,
-      };
-    }
-  }
-
   private onMessageRetry = () => this.retryLast();
   private onMessageRegenerate = () => this.regenerateLast();
   private onMessageEdit = (
@@ -874,25 +711,6 @@ export class GcChatView extends LitElement {
                     @gc:edit-turn=${this.onMessageEdit}
                     @gc:update-turns=${this.onUpdateTurns}
                   ></cw-message-list>`}
-          ${this.activeModel
-            ? html`<div
-                class="model-indicator"
-                part="model-indicator"
-                role="status"
-                aria-live="polite"
-              >
-                <span class="model-indicator-label" part="model-indicator-label">Model</span>
-                <span class="model-indicator-value" part="model-indicator-value"
-                  >${this.activeModel}</span
-                >
-                ${this.activeProfileName
-                  ? html`<span class="model-indicator-sep" part="model-indicator-sep">·</span>
-                      <span class="model-indicator-profile" part="model-indicator-profile"
-                        >${this.activeProfileName}</span
-                      >`
-                  : nothing}
-              </div>`
-            : nothing}
           <cw-composer
             ?inert=${this.history !== "ready"}
             part="composer"
@@ -901,13 +719,15 @@ export class GcChatView extends LitElement {
             .sending=${this.sending}
             .errorMsg=${this.history === "ready" ? this.error || this.draftWarning : ""}
             .placeholder=${this.composerPlaceholder}
+            .slashCommands=${this.slashCommands}
             @gc:send=${this.onComposerSend}
             @gc:stop=${this.onComposerStop}
             @gc:error=${this.onComposerError}
             @gc:announce=${this.onComposerAnnounce}
-            @gc:slash-action=${this.onComposerSlashAction}
             @gc:input-changed=${this.onComposerInputChanged}
-          ></cw-composer>
+          >
+            <slot name="controls" slot="controls"></slot>
+          </cw-composer>
         </section>
         <div class="sr-only" part="sr-only" role="status" aria-live="assertive">
           ${this.announcement}
@@ -959,24 +779,6 @@ export class GcChatView extends LitElement {
     .session-tokens {
       padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
       border-block-end: 1px solid var(--_cw-border);
-    }
-    /* Persistent active-model indicator, pinned directly above the
-       composer. Kept small and subdued — it's a reminder, not UI chrome.
-       Sits inside the same vertical stack as the composer so it doesn't
-       overlap messages when scrolled. */
-    .model-indicator {
-      display: flex;
-      align-items: center;
-      gap: var(--space-1, 0.25rem);
-      color: var(--_cw-muted);
-      font-size: 0.875em;
-      margin: 0 auto var(--space-1, 0.25rem);
-      padding: 0 var(--space-7, 2rem);
-      min-inline-size: 0;
-      max-inline-size: min(100%, var(--content-max-width, 52rem));
-      box-sizing: border-box;
-      flex-wrap: wrap;
-      overflow-wrap: anywhere;
     }
     slot[name="empty-state"] {
       display: block;

@@ -7,7 +7,7 @@ A chat transcript, a file picker and a commit history can appear in the same
 window without using the same service. Start with the data each view needs.
 
 - **Display a message.** Give `/chat-turn` a turn object. To manage sessions
-  and stream replies, use `/chat-view` with [chat and configuration hosts](/guides/host-contract/).
+  and stream replies, use `/chat-view` with a [chat host](/guides/host-contract/).
 - **Browse files.** Pass [scoped clients](/guides/repository-ui/) to
   `/repository-ui`. It needs no Repokit runtime.
 - **Read history.** Give `/commits-reader` a [CommitsProvider](/guides/commits-reader/).

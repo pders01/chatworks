@@ -17,12 +17,7 @@ The optional Connect adapter targets a host-selected server:
 import { LitElement, html } from "lit";
 import { provide } from "@lit/context";
 import { customElement } from "lit/decorators.js";
-import {
-  chatHostContext,
-  llmConfigHostContext,
-  type ChatHost,
-  type LlmConfigHost,
-} from "@jpahd/chatworks/host";
+import { chatHostContext, type ChatHost } from "@jpahd/chatworks/host";
 import { createConnectRpcHosts } from "@jpahd/chatworks/adapters/connect-rpc";
 import "@jpahd/chatworks/chat-view";
 
@@ -32,9 +27,6 @@ export class MyApp extends LitElement {
 
   @provide({ context: chatHostContext })
   private chatHost: ChatHost = this.hosts.chatHost;
-
-  @provide({ context: llmConfigHostContext })
-  private llmConfigHost: LlmConfigHost = this.hosts.llmConfigHost;
 
   override render() {
     return html`<cw-chat-view></cw-chat-view>`;
@@ -193,16 +185,30 @@ const mockChat: ChatHost = {
 };
 ```
 
+### Composer controls and actions
+
+The chat view shows the model reported on each reply and the session's
+reported token counts. To show a selection for the next message, supply
+a label or picker in the composer's `controls` slot:
+
+```html
+<cw-chat-view>
+  <span slot="controls">Model: Garden</span>
+</cw-chat-view>
+```
+
+With the default commands, `/model garden` and `/profile Shared Garden`
+emit `gc:slash-action` on the composer. Listen on the chat view for
+`event.detail.command` and `event.detail.args`. A profile name with spaces
+is one argument. Only the application can act on the request and update
+the label. Neither command sends a message or changes configuration by itself.
+Set `view.slashCommands` to choose which commands to recognize. With
+`[]`, slash-prefixed input is ordinary message text.
+
 ## LlmConfigHost: configuration and discovery
 
-The connection wizard and chat view
-use configuration and discovery capabilities. The host decides where
-configuration lives and which network operations are authorized.
-
-The chat view shows the configured model and active profile when available.
-These labels don't determine where a message goes. Sending doesn't wait for
-configuration or catalog lookups. The session header shows token counts
-reported by the chat host.
+The connection wizard uses this host for model discovery unless you provide
+a separate discovery client. The chat view and composer don't consume it.
 
 For a single profile, import `@jpahd/chatworks/connection-wizard` and
 mount `cw-connection-wizard`. Provide `catalog`, `localEndpoints` and an

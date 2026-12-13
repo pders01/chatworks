@@ -24,7 +24,6 @@ import "./components/chat/message-input.js";
 import "./components/chat/thinking-disclosure.js";
 import "./components/chat/tool-event.js";
 import "./components/primitives/combobox.js";
-import "./components/compositions/connection-wizard.js";
 import "./components/compositions/chat-view.js";
 import "./components/repository/diff-view.js";
 import "./components/settings/layout-preferences.js";

@@ -317,7 +317,7 @@ export interface ChatHost {
 
 // ── LlmConfigHost ────────────────────────────────────────────────
 
-/** Configuration, profiles and model discovery. The Connect adapter uses RepoService. */
+/** Application-only configuration, profiles and model discovery. No component consumes this host. */
 export interface LlmConfigHost {
   getConfig(req: Record<string, never>): Promise<{ entries: ConfigEntry[] }>;
   updateConfig(req: { key: string; value: string }): Promise<unknown>;

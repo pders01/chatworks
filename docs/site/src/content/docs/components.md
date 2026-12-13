@@ -5,7 +5,7 @@ description: Choose between individual controls, chat and repository components,
 
 Start with what your application already does. If you have messages and a
 send function, you can build a conversation without adopting Chatworks'
-session management, provider settings or workbench.
+session management or workbench.
 
 Each import below starts with `@jpahd/chatworks`. Import the component
 you render, not the entire package. The default import also loads the
@@ -65,7 +65,7 @@ The **steer** button below is an application control, not a built-in action.
 See [Compose a message](/compose/) for standalone examples, including a
 file-name picker that doesn't read file contents.
 
-## Add sessions and provider setup
+## Add sessions
 
 If you want the library to coordinate sessions and streamed responses,
 use [`/chat-view`](/api/chat-view/overview/) with [injected hosts](/guides/host-contract/).
@@ -73,46 +73,12 @@ For an existing chat UI, [`/session-sidebar`](/api/session-sidebar/overview/)
 can handle just the session list. [Browse conversations](/conversations/)
 shows how to filter and select sessions without a host, then add renaming.
 
-Use [`/connection-wizard`](/api/connection-wizard/overview/) to configure
-one profile. Your application handles saving and activation.
-To try the wizard with no server, supply just the connection test. This
-example returns a fixed list for a synthetic endpoint.
-
-```ts
-import "@jpahd/chatworks/connection-wizard";
-
-const wizard = document.createElement("cw-connection-wizard");
-wizard.discovery = {
-  async discoverModels({ baseUrl }) {
-    return baseUrl === "https://garden.example/v1"
-      ? { providerName: "Garden", modelIds: ["orchard"], error: "" }
-      : { providerName: "", modelIds: [], error: "Use https://garden.example/v1" };
-  },
-};
-document.body.append(wizard);
-```
-
-Paste `https://garden.example/v1`, choose **next**, then **test connection**.
-Set `wizard.discovery = null` to skip discovery entirely, or leave it
-`undefined` to use an inherited host. Handle `gc-profile-save` to
-persist the profile and `gc-profile-cancel` to dismiss the wizard. Don't log
-the save event: it can contain a key.
-
-<div class="dark:sl-hidden">
-
-![The connection wizard at the model selection step after successful discovery.](../../assets/screenshots/connection-wizard-light.png)
-
-</div>
-
-<div class="light:sl-hidden">
-
-![The connection wizard at the model selection step after successful discovery.](../../assets/screenshots/connection-wizard-dark.png)
-
-</div>
-
 ## Choose a provider and model
 
-If you already have a list, you don't need a wizard or a configuration host.
+Your application decides which providers and models to offer. Handle
+credentials, endpoint discovery and profile changes outside Chatworks.
+For a picker inside `cw-chat-view` or `cw-composer`, use the `controls` slot.
+
 [`providerOptions`](/api/catalog/functions/provideroptions/) sorts a copy by
 display name. [`modelOptions`](/api/catalog/functions/modeloptions/) keeps
 the order you supply. Neither helper loads data or registers any components.

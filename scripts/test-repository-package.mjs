@@ -108,7 +108,6 @@ try {
   for (const entry of [
     "catalog",
     "layout-preferences",
-    "connection-wizard",
     "commit-list",
     "annotation-card",
     "annotation-provenance",
@@ -224,10 +223,12 @@ for(const control of ${JSON.stringify(workbenchControls)}) {
 }
 await import('@jpahd/chatworks/chat-turn');
 assert.deepEqual([...registrations].sort(), ['cw-attachment','cw-chat-turn','cw-thinking-disclosure','cw-tool-event']);
-const wizard = await import('@jpahd/chatworks/connection-wizard');
-assert.equal(customElements.get('cw-connection-wizard'), wizard.GcConnectionWizard);
-assert.deepEqual(registrations.slice(4).sort(), ['cw-combobox', 'cw-connection-wizard']);
+const { GcCombobox } = await import('@jpahd/chatworks/combobox');
+assert.equal(customElements.get('cw-combobox'), GcCombobox);
+assert.deepEqual(registrations.slice(4), ['cw-combobox']);
 const root = await import('@jpahd/chatworks');
+assert.equal(customElements.get('cw-connection-wizard'), undefined);
+await assert.rejects(import('@jpahd/chatworks/connection-wizard'), {code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
 assert(!('settings' in root));
 for (const name of ['readFocus', 'writeFocus', 'cycleFocus', 'focusButtonLabel', 'focusGlyph', 'focusNextLabel'])
   assert(!(name in root), name);

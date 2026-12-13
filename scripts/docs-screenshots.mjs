@@ -44,12 +44,6 @@ const shots = [
   ["catalog", "settings-catalog--provider-and-model", ".story-panel", "cw-combobox input"],
   ["host-contract", "compositions-chat-view--interactive", "cw-chat-view", "cw-session-sidebar"],
   [
-    "connection-wizard",
-    "compositions-connection-wizard--models-discovered",
-    "cw-connection-wizard",
-    'p:text-is("Choose a model")',
-  ],
-  [
     "repository-ui",
     reading + "source-preview--loaded",
     "cw-source-preview",

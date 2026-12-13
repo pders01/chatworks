@@ -148,10 +148,6 @@
       "types": "./dist/lib/commit-graph.d.ts",
       "import": "./dist/lib/commit-graph.js"
     },
-    "./connection-wizard": {
-      "types": "./dist/components/compositions/connection-wizard.d.ts",
-      "import": "./dist/components/compositions/connection-wizard.js"
-    },
     "./layout-preferences": {
       "types": "./dist/components/settings/layout-preferences.d.ts",
       "import": "./dist/components/settings/layout-preferences.js"

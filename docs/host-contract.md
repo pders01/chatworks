@@ -38,10 +38,11 @@ export class MyApp extends LitElement {
 base URL; `{ transport }` accepts a custom Connect transport. This entry needs
 the protocol/Connect peers; a custom host need not use it.
 
-Provide `RepoHost` for file previews and completion in the composer. `AuthHost` is
-optional and no component consumes it directly. Hosts must enforce authorization,
-bind requests to their original scope and avoid silently changing authority behind
-stable provided objects. UI availability/read-only flags are not security controls.
+Provide `RepoHost` for file previews and completion in the composer.
+`LlmConfigHost` and `AuthHost` are optional services for your own application;
+no Chatworks component consumes either. Hosts must enforce authorization,
+bind requests to their original scope and avoid silently changing authority
+behind stable provided objects. UI availability/read-only flags are not security controls.
 
 ## RepoHost: optional read-only Git access
 
@@ -202,26 +203,13 @@ Submitting `/plan North Bed` then emits `gc:slash-action` with
 `{ command: "plan", args: ["North Bed"] }` instead of sending a message.
 Listen on the view or composer and handle the request in your application.
 
-## LlmConfigHost: configuration and discovery
+## LlmConfigHost: application-owned configuration and discovery
 
-The connection wizard uses this host for model discovery unless you provide
-a separate discovery client. The chat view and composer don't consume it.
-
-For a single profile, import `@jpahd/chatworks/connection-wizard` and
-mount `cw-connection-wizard`. Provide `catalog`, `localEndpoints` and an
-optional existing `profile` as properties. On `gc-profile-save`, the host
-receives `{ profile, activate }` and decides whether to persist and activate
-it. This event can carry an API key: use a trusted container and don't log
-its detail. On `gc-profile-cancel`, dismiss the wizard without saving.
-
-For just the connection test, set `wizard.discovery` to an object with a
-`discoverModels` method. Leave it `undefined` to inherit the configuration
-host, or use `null` to disable discovery even inside a host. Without a
-client, users can pick catalog models or enter an ID without testing it.
-Replacing the profile starts a fresh draft. Changing the endpoint or backend
-clears the entered key; the wizard only falls back to the profile's key for
-the original endpoint and backend. The host must enforce that same boundary
-when deciding how to interpret an empty or masked key.
+The Connect adapter exposes `llmConfigHost` for applications that use
+git-chat. Creating the adapter does not read settings or probe endpoints.
+Decide which providers to offer in your application and pass only display
+data to `/catalog` or `cw-combobox`. Keep credentials out of option labels,
+DOM attributes and events.
 
 - **Configuration.** `getConfig({})` returns effective values, defaults,
   descriptions and groups. Write overrides with `updateConfig({ key, value })`.
@@ -234,10 +222,10 @@ when deciding how to interpret an empty or masked key.
   Use `refreshProviderCatalog({})` to request an upstream refresh.
 - **Discovery.** `discoverLocalEndpoints({})` checks loopback endpoints.
   `discoverModels({ baseUrl, apiKey })` asks the selected endpoint for
-  model IDs and the provider name, or returns an error string. The wizard
-  can request automatic discovery for HTTP loopback addresses with an
-  empty key. Remote model discovery requires an explicit action.
-  The host must still authorize the endpoint and any redirects.
+  model IDs and the provider name, or returns an error string. Only call
+  these methods when your application intends to perform discovery.
+  The host must authorize the endpoint and any redirects and ensure that
+  credentials are used only for the intended provider.
 
 ## AuthHost: host-owned authentication views
 

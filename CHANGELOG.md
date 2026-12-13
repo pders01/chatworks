@@ -4,10 +4,14 @@
 
 ### Removed
 
+- Removed `/connection-wizard`, `cw-connection-wizard` and its
+  `gc-profile-save` and `gc-profile-cancel` events. Handle credentials,
+  endpoint discovery and profile changes in your application. For model
+  selection, pass your own options to `cw-combobox` in the `controls` slot.
+  The Connect adapter still exposes `llmConfigHost` for explicit calls.
 - Removed `/settings-panel`, the `cw-settings-panel` registration and its
-  `gc:close` event. Use `cw-layout-preferences` for layout edits or
-  `cw-connection-wizard` for a profile. Your application owns the surrounding
-  UI, persistence and reset behavior.
+  `gc:close` event. Use `cw-layout-preferences` for layout edits. Your
+  application owns the surrounding UI, persistence and reset behavior.
 - Removed `/settings` and the root `settings` namespace. Import the
   `SettingKey` type from `/layout-preferences` and handle `cw:layout-change`
   to apply or store edits. Existing browser preferences are left untouched.

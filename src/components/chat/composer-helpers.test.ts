@@ -1,22 +1,5 @@
 import { expect, test } from "bun:test";
 import { readAttachmentBatch } from "../../lib/attachments.js";
-import { diffSuggestions } from "./composer-suggestions.js";
-
-test("only unambiguous diff selections can be inserted as ranges", () => {
-  const branch = { name: "main", commit: "a".repeat(40), committerTime: 0n, subject: "" };
-  const options = diffSuggestions(
-    [branch, { ...branch, name: "topic/one" }, { ...branch, fullRef: "refs/tags/main" }],
-    [
-      { ...branch, fullRef: "refs/tags/main" },
-      { ...branch, fullRef: "refs/tags/a..b" },
-    ],
-  );
-  expect(options.map(({ value }) => value).filter((value) => value.endsWith("..HEAD"))).toEqual([
-    "topic/one..HEAD",
-    "refs/tags/main..HEAD",
-  ]);
-});
-
 test("rejecting a file leaves room for later attachments in the batch", async () => {
   const files = [new File(["no"], "bad.bin"), new File(["ok"], "good.txt", { type: "text/plain" })];
   const { additions, rejections } = await readAttachmentBatch([], files);

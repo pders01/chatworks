@@ -45,9 +45,8 @@ stable provided objects. UI availability/read-only flags are not security contro
 
 ## RepoHost: optional read-only Git access
 
-The composer uses this host for file and ref suggestions and file previews.
-It can turn `/diff README.md` into `[[diff path=README.md]]` in the outgoing
-message. This is text, not a request for a patch.
+The composer uses this host for `@` file suggestions and previews. Slash
+commands do not trigger repository reads or rewrite messages into diff markers.
 
 `cw-chat-view` leaves diff markers in assistant replies and saved history
 as text. It never calls `getDiff` to display a message. For a custom
@@ -66,22 +65,19 @@ refs and path, before fetching a patch.
 | `getBlame?({ repoId, ref?, path })`                   | Optional 1-based attribution, short SHA and full SHA when available                        |
 | `getDiff({ repoId, fromRef, toRef, path, … })`        | Unified diff and resolved endpoints; supports explicit rename/full-range/file-list options |
 
-For branch and tag suggestions, provide `fullRef` (for example,
-`refs/heads/main` or `refs/tags/main`) alongside the display `name`. The
-composer inserts an explicit range such as `refs/tags/main..HEAD` because
-a single argument with a slash looks like a path to `/diff`. It omits
-ambiguous legacy names. A ref can move, and a tag's `commit` may identify
-a tag object. Resolve the selector before paging through immutable history.
+If your application offers ref selection, prefer `fullRef` over the display
+name: a branch and a tag can share a name. Resolve the selector before
+paging through immutable history.
 
 For a standalone `cw-composer`, set its `repository` property to an
-object implementing only `listTree`. Add `getFilePreview` or `listBranches`
-if needed. This replaces the context host for that editor, not just the
+object implementing only `listTree`. Add `getFilePreview` if needed.
+This replaces the context host for that editor, not just the
 supplied methods. Set `repository` to `null` to opt out or `undefined`
 to inherit context. The smaller `cw-message-input` consumes no host at all.
 
 Set `cw-composer.fileMentionsDisabled=true` while a draft lacks an allocated
-workspace. It suppresses repository-backed file suggestions/previews and `/diff`
-completion. Supply its allocated `repoId` and clear the flag to resume on input.
+workspace. It suppresses repository-backed file suggestions and previews.
+Supply the allocated `repoId` and clear the flag to resume on input.
 Changing repoId, RepoHost or the flag clears scoped completion/preview caches and
 fences pending responses **without resetting draft, attachments or focus**.
 Use distinct draft repoIds for distinct workspace placements; their format is
@@ -197,13 +193,14 @@ a label or picker in the composer's `controls` slot:
 </cw-chat-view>
 ```
 
-With the default commands, `/model garden` and `/profile Shared Garden`
-emit `gc:slash-action` on the composer. Listen on the chat view for
-`event.detail.command` and `event.detail.args`. A profile name with spaces
-is one argument. Only the application can act on the request and update
-the label. Neither command sends a message or changes configuration by itself.
-Set `view.slashCommands` to choose which commands to recognize. With
-`[]`, slash-prefixed input is ordinary message text.
+Both `cw-chat-view` and `cw-composer` default to **no slash commands**.
+A line like `/model garden` is ordinary message text unless you register
+an action for it. To handle a command locally, set `slashCommands` on
+the view or standalone composer. For example, register
+`{ trigger: "plan", kind: "action", label: "/plan", hint: "Open a plan", example: "/plan North Bed" }`.
+Submitting `/plan North Bed` then emits `gc:slash-action` with
+`{ command: "plan", args: ["North Bed"] }` instead of sending a message.
+Listen on the view or composer and handle the request in your application.
 
 ## LlmConfigHost: configuration and discovery
 

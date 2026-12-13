@@ -7,7 +7,7 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
 import { chatHostContext, type ChatHost } from "../../host.js";
-import { SLASH_COMMANDS, type SlashCommand } from "../../lib/slash.js";
+import type { SlashCommand } from "../../lib/slash.js";
 import {
   type Turn,
   type ClientAttachment,
@@ -71,8 +71,8 @@ export class GcChatView extends LitElement {
   // product-appropriate prompt without forking the composer.
   @property({ type: String, attribute: "composer-placeholder" })
   composerPlaceholder = "";
-  /** Commands passed to the composer. Listen for gc:slash-action to handle actions. */
-  @property({ attribute: false }) slashCommands: readonly SlashCommand[] = SLASH_COMMANDS;
+  /** No commands by default. Listen for gc:slash-action to handle configured actions. */
+  @property({ attribute: false }) slashCommands: readonly SlashCommand[] = [];
 
   @state() private state: ViewState = { phase: "loading" };
   @state() private turns: Turn[] = [];

@@ -72,10 +72,11 @@ try {
   await writeFile(join(consumer.directory, "docs-example-turn.ts"), snippets.join("\n"));
   const compose = await readFile(join(root, "docs/site/src/content/docs/compose.md"), "utf8");
   const steps = [...compose.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map((match) => match[1]);
-  assert.equal(steps.length, 4, "Missing message input or composer examples");
+  assert.equal(steps.length, 5, "Missing message input or composer examples");
   await writeFile(join(consumer.directory, "docs-example-input.ts"), steps.slice(0, 2).join("\n"));
   await writeFile(join(consumer.directory, "docs-example-composer.ts"), steps[2]);
   await writeFile(join(consumer.directory, "docs-example-paths.ts"), steps[3]);
+  await writeFile(join(consumer.directory, "docs-example-commands.ts"), steps[4]);
   const conversations = await readFile(
     join(root, "docs/site/src/content/docs/conversations.md"),
     "utf8",

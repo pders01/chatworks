@@ -95,7 +95,6 @@ import type { SendDetail } from "@jpahd/chatworks/events";
 
 const composer = document.createElement("cw-composer");
 composer.fileMentionsDisabled = true;
-composer.slashCommands = [];
 composer.placeholder = "Write a message";
 const drafts: SendDetail[] = [];
 composer.addEventListener("gc:send", (event) => {
@@ -111,8 +110,8 @@ set `errorMsg` so the person writing it can recover.
 
 To switch between drafts, keep a reference to `composer.draft` before
 calling `composer.restoreDraft(next)`. Pass no argument to start empty.
-The snapshot holds the original text (before slash command expansion)
-and files that finished loading. Restoring it dismisses completions and
+The snapshot holds the original text and files that finished loading.
+Restoring it dismisses completions and
 ignores late file reads. With `attachmentsDisabled`, only text is restored.
 
 Keep snapshots in memory and treat their file data as immutable. Only
@@ -138,7 +137,6 @@ import { EntryType } from "@jpahd/chatworks/host";
 
 const editor = document.createElement("cw-composer");
 editor.repoId = "garden";
-editor.slashCommands = [];
 editor.attachmentsDisabled = true;
 editor.repository = {
   async listTree() {
@@ -155,12 +153,6 @@ document.body.append(editor);
 
 - **Previews:** add `getFilePreview` to the same object for bounded file
   previews. No preview method means no preview request.
-- **Commands:** omit the `slashCommands` assignment for the default set,
-  or supply a subset from [`/slash`](/api/slash/overview/). Add
-  `listBranches` for branch and tag suggestions. The composer emits
-  `gc:slash-action` for `/model` and `/profile` without looking up models,
-  profiles or endpoints. Handle `event.detail.command` and
-  `event.detail.args` in your application.
 - **Repository scope:** replace `repository` when switching clients and
   update `repoId` when switching scopes. Use `null` for no client or
   `undefined` to inherit one from context. An explicit client never
@@ -168,3 +160,60 @@ document.body.append(editor);
 - **Files:** `attachmentsDisabled` removes the picker and excludes paste
   and drop. Turning it on clears pending files, not the text. It doesn't
   affect path mentions.
+
+## Add slash commands
+
+By default, the composer sends slash-prefixed messages as text. Register
+only the commands your application handles. This example adds a local
+action, a normal message with completion, and a searchable command list:
+
+```ts
+import "@jpahd/chatworks/composer";
+import type { SlashCommand } from "@jpahd/chatworks/slash";
+import type {} from "@jpahd/chatworks/events";
+
+const commands: SlashCommand[] = [
+  {
+    trigger: "plan", kind: "action", label: "/plan",
+    hint: "Open a planting plan", example: "/plan North Bed",
+    suggest: () => ["North Bed", "South Bed"].map(value => ({ value, label: value })),
+  },
+  {
+    trigger: "ask", kind: "passthrough", label: "/ask",
+    hint: "Send a question", example: "/ask when to sow?",
+  },
+  {
+    trigger: "commands", kind: "help", label: "/commands",
+    hint: "List garden commands", example: "/commands",
+  },
+];
+
+const editor = document.createElement("cw-composer");
+const result = document.createElement("output");
+editor.slashCommands = commands;
+editor.addEventListener("gc:slash-action", ({ detail }) => {
+  if (detail.command === "plan") result.textContent = detail.args[0] ?? "Choose a bed";
+});
+document.body.append(editor, result);
+```
+
+- **Action:** submit `/plan North Bed` to receive one argument, `"North Bed"`.
+  Actions match a single line only. Unknown commands and multiline drafts
+  are normal messages.
+- **Passthrough:** `/ask when to sow?` goes through `gc:send` with the prefix
+  intact. Handle it like any other draft.
+- **Help:** submit `/commands` to open the list. Choosing an entry inserts
+  it for editing. No trigger name, including `help`, is reserved.
+
+A [command](/api/slash/interfaces/slashcommand/) can supply `suggest`
+for argument completion. Return an array or a promise of suggestions.
+While completing that argument, even `@` goes to your provider instead
+of the file picker. The composer filters by label or value, shows up to 20 matches and
+discards stale results. Use the arrow keys to select and Tab or Enter
+to insert. Insertion never submits a command.
+
+By default, completion replaces the whole argument. Set `argCompletion: "word"`
+to replace just the last word. For `/plan spring no`, the callback receives
+`{ priorArgs: ["spring"], currentToken: "no" }`. Replace the command array
+when changing providers or switching application scopes. Your callback
+receives draft text as you type; only pass it to trusted services.

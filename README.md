@@ -61,7 +61,9 @@ Use the narrowest entry that fits. Every path below follows
 ### Helpers and integrations
 
 - **Chat data:** `/chat-types`, `/events`, `/chunk`, `/attachments` and
-  `/slash`. The plural `/attachments` reads files; `/attachment` displays one.
+  `/slash`. Slash commands are opt-in: `cw-composer` and `cw-chat-view`
+  treat slash-prefixed text as messages unless you supply `slashCommands`.
+  The plural `/attachments` reads files; `/attachment` displays one.
 - **Presentation:** `/markdown`, `/highlight`, `/diff` and `/commit-graph`.
   `/clipboard` reports the result through `gc:toast`. To display it, import
   `/toast` explicitly and mount `cw-toast`, or handle the event yourself.

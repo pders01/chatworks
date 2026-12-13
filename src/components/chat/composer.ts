@@ -19,15 +19,13 @@ import {
   readAttachmentBatch,
 } from "../../lib/attachments.js";
 import {
-  SLASH_COMMANDS,
-  transformSlashCommands,
+  type ArgSuggestion,
   parseSlashAction,
   matchActionArgContext,
   splitArgPartial,
   type SlashCommand,
   type ActionArgContext,
 } from "../../lib/slash.js";
-import { type ArgSuggestion, diffSuggestions } from "./composer-suggestions.js";
 import { browserStyles } from "../../styles.js";
 import {
   messageField,
@@ -37,9 +35,8 @@ import {
 } from "./message-field.js";
 import "./attachment.js";
 
-/** Only directory listings are required for path mentions. Add previews or refs independently. */
-export type ComposerRepository = Pick<RepoHost, "listTree" | "getFilePreview"> &
-  Partial<Pick<RepoHost, "listBranches">>;
+/** Only directory listings are required for path mentions. Previews are optional. */
+export type ComposerRepository = Pick<RepoHost, "listTree" | "getFilePreview">;
 
 /** Untransformed input and completed files. Treat the shared attachment bytes as immutable. */
 export interface ComposerDraft {
@@ -65,7 +62,7 @@ export class GcComposer extends LitElement {
   }
 
   @property({ type: String }) repoId = "";
-  /** Suppress repository-backed mentions, previews, and path/ref completion reads. */
+  /** Suppress repository-backed mentions and previews. */
   @property({ type: Boolean }) fileMentionsDisabled = false;
   /** Disable file picking, paste and drop. Enabling this discards queued and in-flight files, not text. */
   @property({ type: Boolean, attribute: "attachments-disabled" }) attachmentsDisabled = false;
@@ -77,8 +74,8 @@ export class GcComposer extends LitElement {
   // shells) can pass a product-appropriate prompt.
   @property({ type: String }) placeholder = "";
   @property({ type: Boolean, reflect: true }) compact = false;
-  /** Commands shown and interpreted by slash completion. Use [] for literal text. */
-  @property({ attribute: false }) slashCommands: readonly SlashCommand[] = SLASH_COMMANDS;
+  /** No commands by default: even slash-prefixed messages are ordinary text. */
+  @property({ attribute: false }) slashCommands: readonly SlashCommand[] = [];
 
   @state() private currentDraft: ComposerDraft = { text: "", attachments: [] };
 
@@ -91,6 +88,7 @@ export class GcComposer extends LitElement {
     return this.currentDraft.text;
   }
   private set input(text: string) {
+    this.dismissCommands();
     this.currentDraft = { ...this.currentDraft, text };
   }
   private get pendingAttachments() {
@@ -121,23 +119,17 @@ export class GcComposer extends LitElement {
   @state() private slashIdx = 0;
   @state() private commandHelpQuery = "";
 
-  // Repository suggestions belong to the current editor scope.
   @state() private argCtx: ActionArgContext | null = null;
   @state() private argResults: ArgSuggestion[] = [];
   @state() private showArgs = false;
   @state() private argIdx = 0;
   private argFetchSeq = 0;
-  private refSuggestionCache: ArgSuggestion[] | null = null;
 
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("attachmentsDisabled") && this.attachmentsDisabled) {
       this.clearFiles();
       this.dragDepth = 0;
       this.dragActive = false;
-    }
-    if (changed.has("slashCommands")) {
-      this.showSlash = false;
-      this.slashResults = [];
     }
     const repoChanged =
       changed.has("repoId") ||
@@ -147,20 +139,28 @@ export class GcComposer extends LitElement {
     if (repoChanged) {
       this.repoScopeSeq++;
       this.dirCache.clear();
-      this.refSuggestionCache = null;
       this.checkMentionSeq++;
       this.mentionResults = [];
       this.mentionIdx = -1;
       this.showMentions = false;
       this.clearMentionPreview();
     }
-    if (repoChanged || changed.has("slashCommands")) {
-      this.argFetchSeq++;
-      this.argCtx = null;
-      this.argResults = [];
-      this.argIdx = 0;
-      this.showArgs = false;
+    if (repoChanged || changed.has("slashCommands") || changed.has("sending")) {
+      this.dismissCommands();
     }
+  }
+
+  private dismissCommands() {
+    this.argFetchSeq++;
+    this.showSlash = this.showArgs = false;
+    if (this.slashResults.length) this.slashResults = [];
+    if (this.argResults.length) this.argResults = [];
+    this.argCtx = null;
+  }
+
+  override disconnectedCallback() {
+    this.dismissCommands();
+    super.disconnectedCallback();
   }
 
   // Compare properties too: a response can settle before the next Lit update.
@@ -237,10 +237,9 @@ export class GcComposer extends LitElement {
     this.currentDraft = { text: draft?.text ?? "", attachments: [...files] };
     this.dragActive = false;
     this.dragDepth = 0;
-    this.argCtx = null;
-    this.argFetchSeq++;
+    this.dismissCommands();
     this.checkMentionSeq++;
-    this.showSlash = this.showArgs = this.showMentions = false;
+    this.showMentions = false;
     this.clearMentionPreview();
   }
 
@@ -268,9 +267,7 @@ export class GcComposer extends LitElement {
 
   private onInput(value: string) {
     this.input = value;
-    void this.checkMention();
-    this.checkSlash();
-    void this.checkArgContext();
+    void this.checkCompletions();
     this.emitInputChanged();
   }
 
@@ -283,83 +280,60 @@ export class GcComposer extends LitElement {
     });
   }
 
-  private async checkArgContext() {
+  private async checkCompletions() {
     const seq = ++this.argFetchSeq;
     const ta = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
     if (!ta) return;
     const pos = ta.selectionStart;
     const before = this.input.slice(0, pos);
-    const lineStart = before.lastIndexOf("\n") + 1;
-    const currentLine = before.slice(lineStart);
-    const ctx = matchActionArgContext(currentLine, this.slashCommands);
-    if (!ctx?.command.argCompletion || (ctx.command.command ?? ctx.command.trigger) !== "diff") {
-      this.argCtx = null;
-      this.argResults = [];
-      this.showArgs = false;
-      return;
-    }
-    // showSlash and showArgs are mutually exclusive — once we're in
-    // arg mode, the command-selection menu shouldn't be showing.
-    this.showSlash = false;
-    this.argCtx = ctx;
-    const { priorArgs, currentToken } = splitArgPartial(ctx.command.argCompletion, ctx.partial);
+    const currentLine = before.slice(before.lastIndexOf("\n") + 1);
+    const commands = this.slashCommands;
+    if (commands.length) this.checkSlash(currentLine);
+    const ctx = commands.length ? matchActionArgContext(currentLine, commands) : null;
+    // A configured argument provider owns its input, including @-prefixed tokens.
+    void this.checkMention(ctx ? undefined : before.match(/@([\w\-./]*)$/)?.[1]);
+    if (!ctx?.command.suggest || this.sending) return;
+    const args = splitArgPartial(ctx.command.argCompletion ?? "whole", ctx.partial);
     const isCurrentScope = this.repoScopeGuard();
-    const all = await (priorArgs.length
-      ? this.loadPathSuggestions(currentToken)
-      : this.loadDiffRefs());
-    if (seq !== this.argFetchSeq || !isCurrentScope()) return;
-    const q = currentToken.toLowerCase();
-    this.argResults = q
-      ? all.filter((s) => s.label.toLowerCase().includes(q) || s.value.toLowerCase().includes(q))
-      : all.slice(0, 20);
+    let all: readonly ArgSuggestion[];
+    try {
+      all = await ctx.command.suggest(args);
+    } catch {
+      return; // A failed suggestion lookup must not block editing.
+    }
+    if (
+      !this.isConnected ||
+      seq !== this.argFetchSeq ||
+      commands !== this.slashCommands ||
+      !isCurrentScope() ||
+      this.sending ||
+      ta.selectionStart !== pos ||
+      this.showMentions
+    )
+      return;
+    const q = args.currentToken.toLowerCase();
+    this.argCtx = ctx;
+    this.argResults = all
+      .filter((s) => s.label.toLowerCase().includes(q) || s.value.toLowerCase().includes(q))
+      .slice(0, 20);
     this.argIdx = 0;
     this.showArgs = this.argResults.length > 0;
   }
 
-  private async loadDiffRefs(): Promise<ArgSuggestion[]> {
-    if (this.fileMentionsDisabled) return [];
+  private async loadMentionDirectory(dirPath: string) {
+    if (this.fileMentionsDisabled || !this.repoHost) return;
     const isCurrentScope = this.repoScopeGuard();
-    if (this.refSuggestionCache) return this.refSuggestionCache;
-    if (!this.repoHost?.listBranches) return diffSuggestions();
     try {
-      const { branches, tags } = await this.repoHost.listBranches({ repoId: this.repoId });
-      if (!isCurrentScope()) return [];
-      this.refSuggestionCache = diffSuggestions(branches, tags);
-      return this.refSuggestionCache;
+      const resp = await this.repoHost.listTree({ repoId: this.repoId, path: dirPath });
+      if (!isCurrentScope()) return;
+      const prefix = dirPath ? dirPath + "/" : "";
+      this.dirCache.set(
+        dirPath,
+        resp.entries.map((e) => prefix + e.name + (e.type === EntryType.DIR ? "/" : "")),
+      );
     } catch {
-      return diffSuggestions();
+      if (isCurrentScope()) this.dirCache.set(dirPath, []);
     }
-  }
-
-  // Reuse the @-mention dirCache for listTree calls. Partial may be
-  // "web/", "web/src/f", or "" — we resolve the dirname and filter
-  // by the leaf prefix. The filter that runs in checkArgContext then
-  // further narrows against the FULL partial, which is fine because
-  // entry paths include the dirname prefix.
-  private async loadPathSuggestions(partial: string): Promise<ArgSuggestion[]> {
-    const lastSlash = partial.lastIndexOf("/");
-    const dirPath = lastSlash >= 0 ? partial.slice(0, lastSlash) : "";
-    if (this.fileMentionsDisabled || !this.repoHost) return [];
-    const isCurrentScope = this.repoScopeGuard();
-    if (!this.dirCache.has(dirPath)) {
-      try {
-        const resp = await this.repoHost.listTree({ repoId: this.repoId, path: dirPath });
-        if (!isCurrentScope()) return [];
-        const prefix = dirPath ? dirPath + "/" : "";
-        this.dirCache.set(
-          dirPath,
-          resp.entries.map((e) => prefix + e.name + (e.type === EntryType.DIR ? "/" : "")),
-        );
-      } catch {
-        if (!isCurrentScope()) return [];
-        this.dirCache.set(dirPath, []);
-      }
-    }
-    return (this.dirCache.get(dirPath) ?? []).map((p) => ({
-      value: p,
-      label: p,
-      description: p.endsWith("/") ? "directory" : "file",
-    }));
   }
 
   // Scroll the active item in a listbox into view after keyboard nav.
@@ -375,56 +349,27 @@ export class GcComposer extends LitElement {
 
   private acceptArgSuggestion(sugg: ArgSuggestion) {
     const ta = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
-    if (!ta || !this.argCtx) return;
-    const cmd = this.argCtx.command;
-    const mode = cmd.argCompletion ?? "whole";
-    const pos = ta.selectionStart;
-    const before = this.input.slice(0, pos);
-    const after = this.input.slice(pos);
-    const lineStart = before.lastIndexOf("\n") + 1;
-    const currentLine = before.slice(lineStart);
-
-    let newLine: string;
-    let newCaretInLine: number;
-    if (mode === "whole") {
-      // Replace everything after `/cmd ` (single arg, may contain spaces).
-      newLine = `/${cmd.trigger} ` + sugg.value;
-      newCaretInLine = newLine.length;
-    } else {
-      // "word" mode — replace just the current token (last whitespace-delimited
-      // fragment), preserving anything typed before it. For directory suggestions
-      // (trailing "/") we DON'T add a space so the user can keep drilling; for
-      // final values (refs, files) append a space so the cursor is
-      // parked where the next arg would start.
-      const lastSpace = currentLine.lastIndexOf(" ");
-      const head = currentLine.slice(0, lastSpace + 1);
-      const trailing = sugg.value.endsWith("/") ? "" : " ";
-      newLine = head + sugg.value + trailing;
-      newCaretInLine = newLine.length;
+    if (!ta || !this.argCtx || !this.argResults.includes(sugg)) return;
+    const { command, partial } = this.argCtx;
+    const before = this.input.slice(0, ta.selectionStart);
+    const line = before.slice(before.lastIndexOf("\n") + 1);
+    const context = matchActionArgContext(line, this.slashCommands);
+    if (context?.command !== command || context.partial !== partial) {
+      this.dismissCommands();
+      return;
     }
-
-    this.input = before.slice(0, lineStart) + newLine + after;
-    this.showArgs = false;
-    this.argResults = [];
-    this.argCtx = null;
+    const mode = command.argCompletion ?? "whole";
+    const { currentToken } = splitArgPartial(mode, partial);
+    const prefix = before.slice(0, before.length - currentToken.length);
+    const replacement = prefix + sugg.value + (mode === "word" ? " " : "");
+    this.input = replacement + this.input.slice(ta.selectionEnd);
     this.afterDraftRender(() => {
       ta.focus();
-      const newPos = lineStart + newCaretInLine;
-      ta.setSelectionRange(newPos, newPos);
-      // For directory drilldowns we re-open the arg menu so the user
-      // can keep typing; for final selections (files, refs),
-      // the caller decides whether to submit.
-      if (sugg.value.endsWith("/")) void this.checkArgContext();
+      ta.setSelectionRange(replacement.length, replacement.length);
     });
   }
 
-  private checkSlash() {
-    const ta = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
-    if (!ta) return;
-    const pos = ta.selectionStart;
-    const before = this.input.slice(0, pos);
-    const lineStart = before.lastIndexOf("\n") + 1;
-    const currentLine = before.slice(lineStart);
+  private checkSlash(currentLine: string) {
     // Only trigger on a slash token at the very start of a line (no
     // whitespace before). Once the user types a space, the command is "armed"
     // and the menu stays hidden until the line is edited back.
@@ -442,13 +387,11 @@ export class GcComposer extends LitElement {
 
   private openCommandHelp() {
     this.commandHelpQuery = "";
-    this.showSlash = false;
+    const commands = this.slashCommands;
     void this.updateComplete.then(() => {
+      if (!this.isConnected || commands !== this.slashCommands || this.sending) return;
       const dialog = this.renderRoot.querySelector<HTMLDialogElement>(".command-help");
       if (!dialog?.open) dialog?.showModal();
-      requestAnimationFrame(() =>
-        dialog?.querySelector<HTMLInputElement>(".command-help-search")?.focus(),
-      );
     });
   }
 
@@ -461,13 +404,14 @@ export class GcComposer extends LitElement {
   }
 
   private chooseHelpCommand(command: SlashCommand) {
+    if (!this.isConnected || this.sending || !this.slashCommands.includes(command)) return;
     this.input = `/${command.trigger} `;
     this.closeCommandHelp();
     this.afterDraftRender(() => {
       const textarea = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
       textarea?.focus();
       textarea?.setSelectionRange(this.input.length, this.input.length);
-      if (command.kind === "action") void this.checkArgContext();
+      if (command.suggest && this.slashCommands.includes(command)) void this.checkCompletions();
     });
   }
 
@@ -483,7 +427,7 @@ export class GcComposer extends LitElement {
       ) {
         continue;
       }
-      const category = command.category || "commands";
+      const category = command.category || "Commands";
       const entries = groups.get(category) ?? [];
       entries.push(command);
       groups.set(category, entries);
@@ -493,7 +437,7 @@ export class GcComposer extends LitElement {
 
   private acceptSlash(cmd: SlashCommand) {
     const ta = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
-    if (!ta) return;
+    if (!ta || !this.showSlash || !this.slashResults.includes(cmd)) return;
     const pos = ta.selectionStart;
     const before = this.input.slice(0, pos);
     const after = this.input.slice(pos);
@@ -505,43 +449,27 @@ export class GcComposer extends LitElement {
       ta.focus();
       const newPos = lineStart + replacement.length;
       ta.setSelectionRange(newPos, newPos);
-      // Programmatic input skips the input event, so arg-completion
-      // wouldn't otherwise engage until the user types a character.
-      // Kick it manually for action commands (transform commands like
-      // /diff don't currently have arg completion).
-      if (cmd.kind === "action") void this.checkArgContext();
+      if (cmd.suggest && this.slashCommands.includes(cmd)) void this.checkCompletions();
     });
   }
 
-  private async checkMention() {
+  private async checkMention(query: string | undefined) {
     const seq = ++this.checkMentionSeq;
-    const isCurrentScope = this.repoScopeGuard();
-    const ta = this.renderRoot.querySelector<HTMLTextAreaElement>("textarea");
-    if (!ta) return;
-    const pos = ta.selectionStart;
-    const before = this.input.slice(0, pos);
-    const atMatch = before.match(/@([\w\-./]*)$/);
-    if (this.fileMentionsDisabled || !atMatch) {
+    if (this.fileMentionsDisabled || query === undefined || !this.repoHost) {
       this.showMentions = false;
       this.mentionResults = [];
       this.clearMentionPreview();
       return;
     }
-    const query = atMatch[1];
+    const isCurrentScope = this.repoScopeGuard();
     const lastSlash = query.lastIndexOf("/");
     const dirPath = lastSlash >= 0 ? query.slice(0, lastSlash) : "";
     const filterPart = (lastSlash >= 0 ? query.slice(lastSlash + 1) : query).toLowerCase();
-    if (!this.repoHost) {
-      this.mentionResults = [];
-      this.showMentions = false;
-      this.clearMentionPreview();
-      return;
-    }
     if (!this.dirCache.has(dirPath)) {
       this.mentionResults = [];
       this.showMentions = false;
       this.clearMentionPreview();
-      await this.loadPathSuggestions(query);
+      await this.loadMentionDirectory(dirPath);
       if (seq !== this.checkMentionSeq || !isCurrentScope()) return;
     }
     this.mentionResults = (this.dirCache.get(dirPath) || [])
@@ -626,7 +554,7 @@ export class GcComposer extends LitElement {
         ta.focus();
         const newPos = atIdx + path.length + 1;
         ta.setSelectionRange(newPos, newPos);
-        void this.checkMention();
+        void this.checkCompletions();
       });
       return;
     }
@@ -639,7 +567,8 @@ export class GcComposer extends LitElement {
     });
   }
 
-  private onKeydown(e: KeyboardEvent, current: () => boolean) {
+  private onKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") this.argFetchSeq++;
     if (this.showMentions && this.mentionResults.length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -719,28 +648,9 @@ export class GcComposer extends LitElement {
         this.scrollActiveIntoView(".arg-list");
         return;
       }
-      if (e.key === "Tab") {
-        // Tab inserts the suggestion in place, composer stays open so
-        // the user can tweak (e.g. append more args).
+      if (e.key === "Tab" || e.key === "Enter") {
         e.preventDefault();
         this.acceptArgSuggestion(this.argResults[this.argIdx]);
-        return;
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const sugg = this.argResults[this.argIdx];
-        const cmd = this.argCtx?.command;
-        const isDir = sugg.value.endsWith("/");
-        // Auto-submit rule: action commands (single-shot side effect)
-        // submit immediately on Enter. Transform commands like /diff
-        // might still want more args (path after ref), so accept and
-        // keep editing. Directory suggestions never submit.
-        const autoSubmit = cmd?.kind === "action" && !isDir;
-        this.acceptArgSuggestion(sugg);
-        if (autoSubmit)
-          queueMicrotask(() => {
-            if (current()) this.submit();
-          });
         return;
       }
       if (e.key === "Escape") {
@@ -753,18 +663,19 @@ export class GcComposer extends LitElement {
 
   private submit() {
     if (this.sending) return;
-    // Help stays local; other actions bubble to the application instead of sending.
-    const action = parseSlashAction(this.input, this.slashCommands);
+    this.dismissCommands();
+    const text = this.input.trim();
+    const action = parseSlashAction(text, this.slashCommands);
     if (action) {
       this.input = "";
-      if (action.command === "help") {
-        this.openCommandHelp();
-      } else {
-        this.fire("gc:slash-action", { command: action.command, args: action.args });
-      }
+      this.fire("gc:slash-action", action);
       return;
     }
-    const text = transformSlashCommands(this.input, this.slashCommands).trim();
+    if (this.slashCommands.some((c) => c.kind === "help" && text === "/" + c.trigger)) {
+      this.input = "";
+      this.openCommandHelp();
+      return;
+    }
     const attachments = this.attachmentsDisabled ? [] : [...this.pendingAttachments];
     if (!text && attachments.length === 0) return;
     this.fire("gc:send", { text, attachments });
@@ -911,16 +822,6 @@ export class GcComposer extends LitElement {
       part="command-help"
       aria-labelledby="command-help-title"
       @close=${this.restoreComposerFocus}
-      @cancel=${(event: Event) => {
-        event.preventDefault();
-        this.closeCommandHelp();
-      }}
-      @keydown=${(event: KeyboardEvent) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.closeCommandHelp();
-      }}
       @click=${(event: MouseEvent) => {
         if (event.target === event.currentTarget) this.closeCommandHelp();
       }}
@@ -946,6 +847,7 @@ export class GcComposer extends LitElement {
           <label>
             <span aria-hidden="true">⌕</span>
             <input
+              autofocus
               class="command-help-search"
               part="command-help-search"
               type="search"
@@ -954,12 +856,6 @@ export class GcComposer extends LitElement {
               .value=${this.commandHelpQuery}
               @input=${(event: Event) =>
                 (this.commandHelpQuery = (event.target as HTMLInputElement).value)}
-              @keydown=${(event: KeyboardEvent) => {
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                event.stopPropagation();
-                this.closeCommandHelp();
-              }}
             />
           </label>
           <span
@@ -974,12 +870,11 @@ export class GcComposer extends LitElement {
                   part="command-help-group"
                 >
                   <header>
-                    <h3>${commandCategoryLabel(category)}</h3>
+                    <h3>${category}</h3>
                     <span>${commands.length}</span>
                   </header>
                   <div class="command-help-grid" part="command-help-grid">
                     ${commands.map((command) => {
-                      const description = splitCommandDescription(command.hint);
                       const label = splitCommandLabel(command.label);
                       return html`<button
                         type="button"
@@ -998,10 +893,7 @@ export class GcComposer extends LitElement {
                           ></code
                         >
                         <span class="command-help-copy" part="command-help-copy">
-                          <span>${description.summary}</span>
-                          ${description.triggers
-                            ? html`<small><b>Triggers</b> ${description.triggers}</small>`
-                            : nothing}
+                          ${command.hint}
                         </span>
                       </button>`;
                     })}
@@ -1041,7 +933,7 @@ export class GcComposer extends LitElement {
         if (event.key === "Enter") event.preventDefault();
         return;
       }
-      this.onKeydown(event, current);
+      this.onKeydown(event);
     };
     return html`
       <form
@@ -1196,20 +1088,7 @@ export class GcComposer extends LitElement {
                     part="slash-item arg-item ${i === this.argIdx ? "active" : ""}"
                     aria-selected=${i === this.argIdx ? "true" : "false"}
                     @click=${() => {
-                      // Mirror the keyboard-Enter rule: directories drill,
-                      // transform commands keep editing, only final action
-                      // picks auto-submit. Otherwise clicking a directory
-                      // during /diff completion would ship a half-formed
-                      // marker.
-                      const cmd = this.argCtx?.command;
-                      const isDir = s.value.endsWith("/");
-                      const autoSubmit = cmd?.kind === "action" && !isDir;
-                      if (!current()) return;
-                      this.acceptArgSuggestion(s);
-                      if (autoSubmit)
-                        queueMicrotask(() => {
-                          if (current()) this.submit();
-                        });
+                      if (current()) this.acceptArgSuggestion(s);
                     }}
                   >
                     <span class="arg-label" part="arg-label">${s.label}</span>
@@ -1249,7 +1128,7 @@ export class GcComposer extends LitElement {
           </div>
         </div>
       </form>
-      ${this.slashCommands.length ? this.renderCommandHelp() : nothing}
+      ${this.slashCommands.some((c) => c.kind === "help") ? this.renderCommandHelp() : nothing}
     `;
   }
 
@@ -1484,6 +1363,7 @@ export class GcComposer extends LitElement {
       text-align: left;
       cursor: pointer;
     }
+    .arg-label,
     .slash-label,
     .slash-hint,
     .slash-example {
@@ -1499,7 +1379,7 @@ export class GcComposer extends LitElement {
       padding: 0.08rem 0.35rem;
     }
     .arg-item {
-      grid-template-columns: max-content 1fr;
+      grid-template-columns: fit-content(70%) minmax(0, 1fr);
     }
     .command-help {
       width: min(92rem, calc(100vw - 2.5rem));
@@ -1605,15 +1485,6 @@ export class GcComposer extends LitElement {
       min-width: 0;
       gap: var(--space-1, 0.25rem);
     }
-    .command-help-copy small {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-    }
-    .command-help-copy b {
-      margin-right: 0.35rem;
-    }
     .command-help-empty {
       display: grid;
       min-height: 12rem;
@@ -1705,6 +1576,12 @@ export class GcComposer extends LitElement {
       .slash-example {
         display: none;
       }
+      .command-help-toolbar {
+        flex-wrap: wrap;
+      }
+      .command-help-toolbar label {
+        flex-basis: 12rem;
+      }
       .command-help {
         width: calc(100vw - 1rem);
         height: calc(100vh - 1rem);
@@ -1755,36 +1632,9 @@ function previewLanguage(extension?: string): string {
   return aliases[extension || ""] || extension || "plaintext";
 }
 
-function commandCategoryLabel(category: string): string {
-  const labels: Record<string, string> = {
-    web: "Web UI",
-    extension: "Extensions",
-    prompt: "Prompt templates",
-    skill: "Skills",
-    commands: "Commands",
-  };
-  return (
-    labels[category] ||
-    category.replace(
-      /(^|[-_])(\w)/g,
-      (_, space, letter) => `${space ? " " : ""}${String(letter).toUpperCase()}`,
-    )
-  );
-}
-
 function splitCommandLabel(label: string): { namespace: string; entity: string } {
   const match = label.match(/^(\/[^:]+:)(.+)$/);
   return match ? { namespace: match[1], entity: match[2] } : { namespace: "", entity: label };
-}
-
-function splitCommandDescription(description: string): { summary: string; triggers: string } {
-  const marker = description.search(/\s+Triggers:\s*/i);
-  if (marker < 0) return { summary: description, triggers: "" };
-  const matched = description.slice(marker).match(/^\s+Triggers:\s*/i)?.[0] ?? "";
-  return {
-    summary: description.slice(0, marker).trim(),
-    triggers: description.slice(marker + matched.length).trim(),
-  };
 }
 
 declare global {

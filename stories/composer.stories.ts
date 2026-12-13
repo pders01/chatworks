@@ -3,6 +3,7 @@ import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
 import { GcComposer } from "@jpahd/chatworks/composer";
 import { createStoryRepoHost } from "./support/story-host.js";
+import { gardenCommands } from "./support/garden-commands.js";
 import "./support/story-host.js";
 
 void GcComposer;
@@ -53,6 +54,7 @@ class StoryComposerFixture extends LitElement {
   override render() {
     return html`
       <cw-composer
+        .slashCommands=${gardenCommands}
         repo-id="storybook"
         .placeholder=${this.placeholder}
         .sending=${this.sending}
@@ -142,7 +144,7 @@ export const SlashDiscovery: Story = {
 };
 
 export const CommandsWithoutAttachments: Story = {
-  args: { value: "/diff ", attachmentsDisabled: true },
+  args: { value: "/plan ", attachmentsDisabled: true },
 };
 
 export const FileMention: Story = {

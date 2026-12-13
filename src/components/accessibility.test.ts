@@ -97,6 +97,9 @@ describe("component accessibility semantics", () => {
 
   test("exposes composer suggestions from its multiline textbox without nested controls", async () => {
     const composer = new GcComposer();
+    composer.slashCommands = [
+      { trigger: "plan", kind: "action", label: "/plan", hint: "Open plan", example: "/plan" },
+    ];
     document.body.append(composer);
     composer.setInput("/");
     await composer.updateComplete;

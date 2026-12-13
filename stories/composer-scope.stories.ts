@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { expect, fn, waitFor } from "storybook/test";
 import { html } from "lit";
-import { transformSlashCommands } from "@jpahd/chatworks/slash";
+import { gardenCommands } from "./support/garden-commands.js";
 import { GcComposer } from "@jpahd/chatworks/composer";
 import { EntryType, type FilePreview, type RepoHost } from "@jpahd/chatworks/host";
 import { CwStoryHost, createStoryRepoHost } from "./support/story-host.js";
@@ -88,6 +88,14 @@ export const ApplicationActions: Story = {
     const send = fn();
     composer.addEventListener("gc:send", send);
     composer.addEventListener("gc:slash-action", (event) => actions.push(event.detail));
+    composer.slashCommands = ["model", "profile"].map((trigger) => ({
+      trigger,
+      label: "/" + trigger,
+      kind: "action",
+      hint: "Choose " + trigger,
+      example: "/" + trigger + " garden",
+    }));
+    await composer.updateComplete;
     for (const command of ["/model garden", "/profile Local Garden"]) {
       await type(command);
       root.querySelector<HTMLButtonElement>(".send")!.click();
@@ -111,7 +119,6 @@ export const FileNamesOnly: Story = {
     const inherited = repo();
     await setRepo(inherited);
     composer.attachmentsDisabled = true;
-    composer.slashCommands = [];
     composer.repository = { listTree: async () => tree("notes.txt") };
     await composer.updateComplete;
     await type("@notes");
@@ -222,31 +229,113 @@ export const RestoreDraft: Story = {
   },
 };
 
-export const QualifiedDiffRefs: Story = {
+export const LiteralMessages: Story = {
   play: async ({ canvasElement }) => {
-    const { composer, textarea, root, setRepo, type } = await fixture(canvasElement);
-    const ref = { name: "main", commit: "a".repeat(40), committerTime: 0n, subject: "" };
-    const legacy = { ...ref, name: "old", fullRef: "" };
-    await setRepo({
-      ...repo(),
-      listBranches: async () => ({
-        branches: [{ ...ref, fullRef: "refs/heads/main" }, legacy, { ...ref, name: "topic/one" }],
-        tags: [{ ...ref, fullRef: "refs/tags/main" }, legacy],
-      }),
-    });
-    for (const [index, selector] of ["refs/heads/main", "refs/tags/main", "topic/one"].entries()) {
-      await type(index === 2 ? "/diff topic" : "/diff main");
-      const options = () => root.querySelectorAll<HTMLElement>("#arg-list [role=option]");
-      await waitFor(() => expect(options()).toHaveLength(index === 2 ? 1 : 2));
-      options()[index === 2 ? 0 : index].click();
-      await composer.updateComplete;
-      await expect(transformSlashCommands(textarea.value)).toBe(
-        `[[diff from=${selector} to=HEAD]]`,
-      );
+    const { composer, textarea, root, type, setRepo } = await fixture(canvasElement);
+    const host = repo();
+    await setRepo(host);
+    const messages: string[] = [];
+    composer.addEventListener("gc:send", (event) => messages.push(event.detail.text));
+    const action = fn();
+    composer.addEventListener("gc:slash-action", action);
+    const lines = [
+      "/",
+      "/help",
+      "/model garden",
+      "/profile Shared Garden",
+      "/diff main README.md",
+      "Try this:\n/diff main",
+    ];
+    for (const line of lines) {
+      await type(line);
+      expect(root.querySelector("dialog, [role=listbox]")).toBeNull();
+      textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
     }
-    await type("/diff ");
-    await waitFor(() => expect(root.querySelector("#arg-list")).not.toBeNull());
-    await expect(root.querySelector("#arg-list")!.textContent).not.toContain("old");
+    expect(messages).toEqual(lines);
+    expect(action).not.toHaveBeenCalled();
+    expect(host.listBranches).not.toHaveBeenCalled();
+    expect(host.listTree).not.toHaveBeenCalled();
+  },
+};
+
+export const CommandCompletion: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, textarea, root, type } = await fixture(canvasElement);
+    composer.slashCommands = gardenCommands;
+    await composer.updateComplete;
+    const actions: unknown[] = [];
+    const send = fn();
+    composer.addEventListener("gc:slash-action", (e) => actions.push(e.detail));
+    composer.addEventListener("gc:send", send);
+    const press = (key: string) =>
+      textarea.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true }));
+    await type("/pl");
+    press("Tab");
+    await waitFor(() => expect(root.querySelectorAll(".arg-item")).toHaveLength(2));
+    const list = root.querySelector(".arg-list")!.getBoundingClientRect();
+    const item = root.querySelector(".arg-item.active")!.getBoundingClientRect();
+    const label = root.querySelector(".arg-item.active .arg-label")!.getBoundingClientRect();
+    expect(label.width).toBeGreaterThan(0);
+    expect(label.left).toBeGreaterThanOrEqual(item.left);
+    expect(label.right).toBeLessThanOrEqual(item.right);
+    expect(item.left).toBeGreaterThanOrEqual(list.left);
+    expect(item.right).toBeLessThanOrEqual(list.right);
+    press("ArrowDown");
+    press("Enter");
+    await composer.updateComplete;
+    expect(textarea.value).toBe("/plan South Bed");
+    expect(actions).toEqual([]);
+    press("Enter");
+    expect(actions).toEqual([{ command: "plan", args: ["South Bed"] }]);
+    expect(send).not.toHaveBeenCalled();
+    await type("/ask when?");
+    press("Enter");
+    expect(send.mock.calls[0][0].detail.text).toBe("/ask when?");
+  },
+};
+
+export const CustomArgumentProvider: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, root, type, setRepo } = await fixture(canvasElement);
+    const host = repo();
+    await setRepo(host);
+    const label = "@garden-" + "north".repeat(40);
+    const suggest = fn(async ({ currentToken }: { currentToken: string }) => {
+      if (currentToken === "@missing") throw new Error("Unavailable");
+      return [{ label, value: "@garden" }];
+    });
+    composer.slashCommands = [{ ...gardenCommands[0], suggest }];
+    await composer.updateComplete;
+    await type("/plan @g");
+    await waitFor(() => expect(root.querySelector(".arg-label")).toHaveTextContent(label));
+    const list = root.querySelector(".arg-list")!;
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    await type("/plan @missing");
+    expect(suggest).toHaveBeenCalledTimes(2);
+    expect(root.querySelector("[role=listbox]")).toBeNull();
+    expect(host.listTree).not.toHaveBeenCalled();
+    expect(composer.draft.text).toBe("/plan @missing");
+    await type("Check @shared");
+    await waitFor(() => expect(root.querySelector(".mention-list")).not.toBeNull());
+    expect(host.listTree).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const CommandHelp: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, textarea, root, type } = await fixture(canvasElement);
+    composer.slashCommands = gardenCommands;
+    await composer.updateComplete;
+    await type("/commands");
+    root.querySelector<HTMLButtonElement>(".send")!.click();
+    const dialog = root.querySelector("dialog")!;
+    await waitFor(() => expect(dialog.open).toBe(true));
+    expect(root.activeElement).toBe(dialog.querySelector("input"));
+    expect(dialog.querySelectorAll(".command-help-item")).toHaveLength(3);
+    dialog.querySelector<HTMLButtonElement>(".command-help-item")!.click();
+    await waitFor(() => expect(root.activeElement).toBe(textarea));
+    expect(dialog.open).toBe(false);
+    expect(textarea.value).toBe("/plan ");
   },
 };
 
@@ -265,7 +354,7 @@ export const DisabledDraftAndAllocation: Story = {
     await expect(host.getFilePreview).not.toHaveBeenCalled();
     await expect(root.querySelector(".mention-picker, .arg-list")).toBeNull();
     await type("/");
-    await expect(root.querySelector(".slash-list")).not.toBeNull();
+    await expect(root.querySelector(".slash-list")).toBeNull();
 
     const files = new DataTransfer();
     files.items.add(new File(["notes"], "notes.txt", { type: "text/plain" }));
@@ -301,8 +390,6 @@ export const CachedScopeChanges: Story = {
     let host = repo();
     await setRepo(host);
     for (const change of ["repoId", "repoHost", "disabled"] as const) {
-      await type("/diff ");
-      await waitFor(() => expect(root.querySelector(".arg-list")).not.toBeNull());
       await type("Review @shared");
       await waitFor(() => expect(root.querySelector(".preview-code")).not.toBeNull());
       if (change === "repoId") composer.repoId = "another-session";
@@ -320,10 +407,7 @@ export const CachedScopeChanges: Story = {
         await composer.updateComplete;
       }
       const treeCalls = host.listTree.mock.calls.length;
-      const refCalls = host.listBranches.mock.calls.length;
       const previewCalls = host.getFilePreview.mock.calls.length;
-      await type("/diff ");
-      await waitFor(() => expect(host.listBranches).toHaveBeenCalledTimes(refCalls + 1));
       await type("Review @shared");
       await waitFor(() => expect(host.getFilePreview).toHaveBeenCalledTimes(previewCalls + 1));
       await expect(host.listTree).toHaveBeenCalledTimes(treeCalls + 1);
@@ -334,67 +418,57 @@ export const CachedScopeChanges: Story = {
 export const PendingCompletionScopeChanges: Story = {
   play: async ({ canvasElement }) => {
     const { composer, root, setRepo, type } = await fixture(canvasElement);
-    for (const text of ["@", "/diff HEAD ", "/diff "]) {
-      for (const fail of [false, true]) {
-        const oldTree = deferred<Awaited<ReturnType<RepoHost["listTree"]>>>();
-        const oldRefs = deferred<Awaited<ReturnType<RepoHost["listBranches"]>>>();
-        const oldHost = {
-          ...repo(),
-          listTree: fn(() => oldTree.promise),
-          listBranches: fn(() => oldRefs.promise),
-        };
-        await setRepo(oldHost);
-        await type(text);
-        await expect(
-          text === "/diff " ? oldHost.listBranches : oldHost.listTree,
-        ).toHaveBeenCalledTimes(1);
-        composer.repoId += ":next";
-        await composer.updateComplete;
-        const currentHost = repo();
-        await setRepo(currentHost);
-        await type(text);
-        await waitFor(() =>
-          expect(root.querySelector(text === "@" ? ".mention-list" : ".arg-list")).not.toBeNull(),
-        );
-        if (fail) {
-          if (text === "/diff ") oldRefs.reject(new Error("old scope failed"));
-          else oldTree.reject(new Error("old scope failed"));
-        } else {
-          oldTree.resolve(tree("obsolete.txt"));
-          oldRefs.resolve({
-            branches: [{ name: "obsolete-ref", commit: "old", committerTime: 0n, subject: "old" }],
-            tags: [],
-          });
-        }
-        // Drain the old response and all chained completion continuations.
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        await composer.updateComplete;
-        await type(text);
-        await expect(currentHost.listTree).toHaveBeenCalledTimes(text === "/diff " ? 0 : 1);
-        await expect(currentHost.listBranches).toHaveBeenCalledTimes(text === "/diff " ? 1 : 0);
-        await expect(root.textContent).not.toContain("obsolete.txt");
-        await expect(root.textContent).not.toContain("obsolete-ref");
-        if (text !== "/diff ") {
-          await waitFor(() =>
-            expect(
-              root.querySelector(text === "@" ? ".mention-list" : ".arg-list")?.textContent,
-            ).toContain("shared.txt"),
-          );
-        } else {
-          // Keep the selected ref visible and inside its highlight surface.
-          const list = root.querySelector(".arg-list")!.getBoundingClientRect();
-          const item = root.querySelector(".arg-item.active")!.getBoundingClientRect();
-          const label = root.querySelector(".arg-item.active .arg-label")!;
-          await expect(label.textContent).toBe("HEAD");
-          const bounds = label.getBoundingClientRect();
-          await expect(bounds.width).toBeGreaterThan(0);
-          await expect(bounds.left).toBeGreaterThanOrEqual(item.left);
-          await expect(bounds.right).toBeLessThanOrEqual(item.right);
-          await expect(item.left).toBeGreaterThanOrEqual(list.left);
-          await expect(item.right).toBeLessThanOrEqual(list.right);
-        }
-      }
+    for (const fail of [false, true]) {
+      const oldTree = deferred<Awaited<ReturnType<RepoHost["listTree"]>>>();
+      const oldHost = { ...repo(), listTree: fn(() => oldTree.promise) };
+      await setRepo(oldHost);
+      await type("@");
+      expect(oldHost.listTree).toHaveBeenCalledTimes(1);
+      composer.repoId += ":next";
+      await composer.updateComplete;
+      const currentHost = repo();
+      await setRepo(currentHost);
+      await type("@");
+      await waitFor(() => expect(root.querySelector(".mention-list")).not.toBeNull());
+      if (fail) oldTree.reject(new Error("old scope failed"));
+      else oldTree.resolve(tree("obsolete.txt"));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      await type("@");
+      expect(currentHost.listTree).toHaveBeenCalledTimes(1);
+      expect(root.textContent).not.toContain("obsolete.txt");
+      expect(root.querySelector(".mention-list")?.textContent).toContain("shared.txt");
     }
+  },
+};
+
+export const CommandScopeChanges: Story = {
+  play: async ({ canvasElement }) => {
+    const { composer, root, textarea, type } = await fixture(canvasElement);
+    const pending = deferred<{ label: string; value: string }[]>();
+    const suggest = fn(() => pending.promise);
+    composer.slashCommands = [{ ...gardenCommands[0], suggest, argCompletion: "word" }];
+    await composer.updateComplete;
+    await type("/plan spring be");
+    expect(suggest).toHaveBeenCalledWith({ priorArgs: ["spring"], currentToken: "be" });
+    composer.slashCommands = [{ ...gardenCommands[0], argCompletion: "word" }];
+    await composer.updateComplete;
+    await type("/plan spring be");
+    await waitFor(() => expect(root.querySelector(".arg-item")).toHaveTextContent("North Bed"));
+    pending.resolve([{ label: "obsolete bed", value: "obsolete" }]);
+    await pending.promise;
+    await composer.updateComplete;
+    expect(root.textContent).not.toContain("obsolete");
+    root.querySelector<HTMLElement>(".arg-item")!.click();
+    await composer.updateComplete;
+    expect(textarea.value).toBe("/plan spring North Bed ");
+    await type("/plan ");
+    await waitFor(() => expect(root.querySelector(".arg-item")).not.toBeNull());
+    const stale = root.querySelector<HTMLElement>(".arg-item")!;
+    composer.slashCommands = [];
+    stale.click();
+    await composer.updateComplete;
+    expect(textarea.value).toBe("/plan ");
+    expect(root.querySelector(".arg-list")).toBeNull();
   },
 };
 

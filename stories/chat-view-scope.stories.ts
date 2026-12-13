@@ -187,8 +187,8 @@ export const CallerControls: Story = {
     const actions: unknown[] = [];
     host.addEventListener("gc:slash-action", (event) => actions.push(event.detail));
     host.chatHost.sendMessage = fn(host.chatHost.sendMessage);
-    await submit("/model garden");
-    await submit("/profile Shared Garden");
+    expect(view.slashCommands).toEqual([]);
+    expect(composer.slashCommands).toEqual([]);
     view.slashCommands = [
       {
         trigger: "plan",
@@ -200,11 +200,7 @@ export const CallerControls: Story = {
     ];
     await view.updateComplete;
     await submit("/plan herbs");
-    expect(actions).toEqual([
-      { command: "model", args: ["garden"] },
-      { command: "profile", args: ["Shared Garden"] },
-      { command: "plan", args: ["herbs"] },
-    ]);
+    expect(actions).toEqual([{ command: "plan", args: ["herbs"] }]);
     expect(host.chatHost.sendMessage).not.toHaveBeenCalled();
     expect(config.getConfig).not.toHaveBeenCalled();
     expect(config.listProfiles).not.toHaveBeenCalled();

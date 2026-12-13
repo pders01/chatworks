@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
 import { GcComposer } from "@jpahd/chatworks/composer";
-import { createStoryLlmConfigHost, createStoryRepoHost } from "./support/story-host.js";
+import { createStoryRepoHost } from "./support/story-host.js";
 import "./support/story-host.js";
 
 void GcComposer;
@@ -106,7 +106,7 @@ const meta = {
     embeddedControls: false,
   },
   render: (args: ComposerArgs) => html`
-    <cw-story-host .repoHost=${createStoryRepoHost()} .llmConfigHost=${createStoryLlmConfigHost()}>
+    <cw-story-host .repoHost=${createStoryRepoHost()}>
       <div class="story-frame constrained centered">
         <section class="story-panel composer-stage">
           <div class="composer-stage-intro">

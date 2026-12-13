@@ -1,67 +1,9 @@
-import type { Branch, LlmConfigHost } from "../../host.js";
-import { buildAvailabilityContext, formatSources, isProviderAvailable } from "../../lib/catalog.js";
+import type { Branch } from "../../host.js";
 
 export interface ArgSuggestion {
   value: string;
   label: string;
   description?: string;
-}
-
-// These functions do not own any menu state or caches. The composer accepts results
-// only while the host, repository and active completion still match the request.
-export async function profileSuggestions(
-  host: Pick<LlmConfigHost, "listProfiles">,
-): Promise<ArgSuggestion[]> {
-  const resp = await host.listProfiles({});
-  return (resp.profiles ?? []).map((p) => ({
-    value: p.name,
-    label: p.name,
-    description: `${p.backend} · ${p.model || "backend default"}`,
-  }));
-}
-
-// Prefer a discovered local model to a duplicate catalog ID. Do not suggest
-// providers the current configuration cannot call.
-export async function modelSuggestions(
-  host: Pick<
-    LlmConfigHost,
-    "getProviderCatalog" | "discoverLocalEndpoints" | "listProfiles" | "getConfig"
-  >,
-): Promise<ArgSuggestion[]> {
-  const [catResp, localResp, profilesResp, configResp] = await Promise.all([
-    host.getProviderCatalog({}).catch(() => null),
-    host.discoverLocalEndpoints({}).catch(() => null),
-    host.listProfiles({}).catch(() => null),
-    host.getConfig({}).catch(() => null),
-  ]);
-  const ctx = buildAvailabilityContext(
-    localResp?.endpoints ?? [],
-    profilesResp?.profiles ?? [],
-    configResp?.entries ?? [],
-  );
-  const seen = new Set<string>();
-  const out: ArgSuggestion[] = [];
-  for (const ep of localResp?.endpoints ?? []) {
-    for (const id of ep.models ?? []) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      out.push({ value: id, label: id, description: `${ep.name} (local)` });
-    }
-  }
-  for (const prov of catResp?.providers ?? []) {
-    if (!isProviderAvailable(prov, ctx)) continue;
-    for (const m of prov.models ?? []) {
-      if (seen.has(m.id)) continue;
-      seen.add(m.id);
-      const sourceTag = formatSources(m.sources);
-      out.push({
-        value: m.id,
-        label: m.name || m.id,
-        description: sourceTag ? `${prov.name} · ${sourceTag}` : prov.name,
-      });
-    }
-  }
-  return out;
 }
 
 export function diffSuggestions(branches: Branch[] = [], tags: Branch[] = []): ArgSuggestion[] {

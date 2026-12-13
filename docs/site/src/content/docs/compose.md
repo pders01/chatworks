@@ -157,8 +157,10 @@ document.body.append(editor);
   previews. No preview method means no preview request.
 - **Commands:** omit the `slashCommands` assignment for the default set,
   or supply a subset from [`/slash`](/api/slash/overview/). Add
-  `listBranches` for branch and tag suggestions. Model and profile
-  completions use the separate configuration host.
+  `listBranches` for branch and tag suggestions. The composer emits
+  `gc:slash-action` for `/model` and `/profile` without looking up models,
+  profiles or endpoints. Handle `event.detail.command` and
+  `event.detail.args` in your application.
 - **Repository scope:** replace `repository` when switching clients and
   update `repoId` when switching scopes. Use `null` for no client or
   `undefined` to inherit one from context. An explicit client never

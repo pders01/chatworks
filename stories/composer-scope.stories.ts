@@ -4,11 +4,7 @@ import { html } from "lit";
 import { transformSlashCommands } from "@jpahd/chatworks/slash";
 import { GcComposer } from "@jpahd/chatworks/composer";
 import { EntryType, type FilePreview, type RepoHost } from "@jpahd/chatworks/host";
-import {
-  CwStoryHost,
-  createStoryRepoHost,
-  createStoryLlmConfigHost,
-} from "./support/story-host.js";
+import { CwStoryHost, createStoryRepoHost } from "./support/story-host.js";
 
 void GcComposer;
 void CwStoryHost;
@@ -80,24 +76,32 @@ async function fixture(canvas: HTMLElement) {
   return { composer, textarea, root, setRepo, type };
 }
 
-export const ConfigurationHostChanges: Story = {
+export const ApplicationActions: Story = {
   play: async ({ canvasElement }) => {
     const { composer, root, type } = await fixture(canvasElement);
-    const host = canvasElement.querySelector<CwStoryHost>("cw-story-host")!;
-    const configure = async (name: string) => {
-      const config = createStoryLlmConfigHost();
-      config.discoverLocalEndpoints = async () => ({
-        endpoints: [{ name, url: "http://localhost", models: [name] }],
-      });
-      host.llmConfigHost = config;
-      await host.updateComplete;
+    const config = canvasElement.querySelector<CwStoryHost>("cw-story-host")!.llmConfigHost;
+    config.discoverLocalEndpoints = fn(config.discoverLocalEndpoints);
+    config.getProviderCatalog = fn(config.getProviderCatalog);
+    config.getConfig = fn(config.getConfig);
+    config.listProfiles = fn(config.listProfiles);
+    const actions: unknown[] = [];
+    const send = fn();
+    composer.addEventListener("gc:send", send);
+    composer.addEventListener("gc:slash-action", (event) => actions.push(event.detail));
+    for (const command of ["/model garden", "/profile Local Garden"]) {
+      await type(command);
+      root.querySelector<HTMLButtonElement>(".send")!.click();
       await composer.updateComplete;
-      await type("/model ");
-      await waitFor(() => expect(root.querySelector("#arg-list")?.textContent).toContain(name));
-    };
-    await configure("previous-model");
-    await configure("current-model");
-    expect(root.querySelector("#arg-list")?.textContent).not.toContain("previous-model");
+    }
+    expect(actions).toEqual([
+      { command: "model", args: ["garden"] },
+      { command: "profile", args: ["Local Garden"] },
+    ]);
+    expect(send).not.toHaveBeenCalled();
+    expect(config.discoverLocalEndpoints).not.toHaveBeenCalled();
+    expect(config.getProviderCatalog).not.toHaveBeenCalled();
+    expect(config.getConfig).not.toHaveBeenCalled();
+    expect(config.listProfiles).not.toHaveBeenCalled();
   },
 };
 

@@ -195,7 +195,7 @@ const mockChat: ChatHost = {
 
 ## LlmConfigHost: configuration and discovery
 
-The connection wizard, composer model/profile completion and chat view
+The connection wizard and chat view
 use configuration and discovery capabilities. The host decides where
 configuration lives and which network operations are authorized.
 

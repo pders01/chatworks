@@ -8,14 +8,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { consume } from "@lit/context";
-import {
-  EntryType,
-  llmConfigHostContext,
-  repoHostContext,
-  type FilePreview,
-  type LlmConfigHost,
-  type RepoHost,
-} from "../../host.js";
+import { EntryType, repoHostContext, type FilePreview, type RepoHost } from "../../host.js";
 import { type ClientAttachment, fmtBytes, messageOf } from "../../lib/chat-types.js";
 import { highlight } from "../../lib/highlight.js";
 import {
@@ -34,12 +27,7 @@ import {
   type SlashCommand,
   type ActionArgContext,
 } from "../../lib/slash.js";
-import {
-  type ArgSuggestion,
-  diffSuggestions,
-  modelSuggestions,
-  profileSuggestions,
-} from "./composer-suggestions.js";
+import { type ArgSuggestion, diffSuggestions } from "./composer-suggestions.js";
 import { browserStyles } from "../../styles.js";
 import {
   messageField,
@@ -75,11 +63,6 @@ export class GcComposer extends LitElement {
   private get repoHost() {
     return this.repository === undefined ? this.contextRepo : this.repository;
   }
-
-  @consume({ context: llmConfigHostContext, subscribe: true })
-  @state()
-  private llmConfigHost?: LlmConfigHost;
-  private configScopeSeq = 0;
 
   @property({ type: String }) repoId = "";
   /** Suppress repository-backed mentions, previews, and path/ref completion reads. */
@@ -138,15 +121,12 @@ export class GcComposer extends LitElement {
   @state() private slashIdx = 0;
   @state() private commandHelpQuery = "";
 
-  // Arg-completion mode: engaged after the user types a space following
-  // an action command (e.g. `/model `). Cache results only within their host scope.
+  // Repository suggestions belong to the current editor scope.
   @state() private argCtx: ActionArgContext | null = null;
   @state() private argResults: ArgSuggestion[] = [];
   @state() private showArgs = false;
   @state() private argIdx = 0;
   private argFetchSeq = 0;
-  private modelSuggestionCache: ArgSuggestion[] | null = null;
-  private profileSuggestionCache: ArgSuggestion[] | null = null;
   private refSuggestionCache: ArgSuggestion[] | null = null;
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -164,11 +144,6 @@ export class GcComposer extends LitElement {
       changed.has("repository") ||
       (changed.has("contextRepo") && this.repository === undefined) ||
       changed.has("fileMentionsDisabled");
-    if (changed.has("llmConfigHost")) {
-      this.configScopeSeq++;
-      this.profileSuggestionCache = null;
-      this.modelSuggestionCache = null;
-    }
     if (repoChanged) {
       this.repoScopeSeq++;
       this.dirCache.clear();
@@ -179,7 +154,7 @@ export class GcComposer extends LitElement {
       this.showMentions = false;
       this.clearMentionPreview();
     }
-    if (repoChanged || changed.has("llmConfigHost") || changed.has("slashCommands")) {
+    if (repoChanged || changed.has("slashCommands")) {
       this.argFetchSeq++;
       this.argCtx = null;
       this.argResults = [];
@@ -317,7 +292,7 @@ export class GcComposer extends LitElement {
     const lineStart = before.lastIndexOf("\n") + 1;
     const currentLine = before.slice(lineStart);
     const ctx = matchActionArgContext(currentLine, this.slashCommands);
-    if (!ctx || !ctx.command.argCompletion) {
+    if (!ctx?.command.argCompletion || (ctx.command.command ?? ctx.command.trigger) !== "diff") {
       this.argCtx = null;
       this.argResults = [];
       this.showArgs = false;
@@ -329,11 +304,9 @@ export class GcComposer extends LitElement {
     this.argCtx = ctx;
     const { priorArgs, currentToken } = splitArgPartial(ctx.command.argCompletion, ctx.partial);
     const isCurrentScope = this.repoScopeGuard();
-    const all = await this.loadArgSuggestions(
-      ctx.command.command ?? ctx.command.trigger,
-      priorArgs,
-      currentToken,
-    );
+    const all = await (priorArgs.length
+      ? this.loadPathSuggestions(currentToken)
+      : this.loadDiffRefs());
     if (seq !== this.argFetchSeq || !isCurrentScope()) return;
     const q = currentToken.toLowerCase();
     this.argResults = q
@@ -341,44 +314,6 @@ export class GcComposer extends LitElement {
       : all.slice(0, 20);
     this.argIdx = 0;
     this.showArgs = this.argResults.length > 0;
-  }
-
-  private async loadArgSuggestions(
-    trigger: string,
-    priorArgs: string[],
-    currentToken: string,
-  ): Promise<ArgSuggestion[]> {
-    if (trigger === "profile" || trigger === "model") {
-      const host = this.llmConfigHost;
-      if (!host) return [];
-      const cached =
-        trigger === "profile" ? this.profileSuggestionCache : this.modelSuggestionCache;
-      if (cached) return cached;
-      const scope = this.configScopeSeq;
-      try {
-        const list = await (trigger === "profile"
-          ? profileSuggestions(host)
-          : modelSuggestions(host));
-        if (scope !== this.configScopeSeq || host !== this.llmConfigHost) return [];
-        if (trigger === "profile") this.profileSuggestionCache = list;
-        else this.modelSuggestionCache = list;
-        return list;
-      } catch {
-        return [];
-      }
-    }
-    if (trigger === "diff") {
-      // Arg 1 (first token): refs — branches, tags, plus common
-      // HEAD~N shortcuts so users can start a range without knowing
-      // branch names. Ranges (`A..B`) get treated as refs too — the
-      // transformer splits them later.
-      // Arg 2 (trailing): paths under the partial's dirname.
-      if (priorArgs.length === 0) {
-        return this.loadDiffRefs();
-      }
-      return this.loadPathSuggestions(currentToken);
-    }
-    return [];
   }
 
   private async loadDiffRefs(): Promise<ArgSuggestion[]> {
@@ -459,7 +394,7 @@ export class GcComposer extends LitElement {
       // "word" mode — replace just the current token (last whitespace-delimited
       // fragment), preserving anything typed before it. For directory suggestions
       // (trailing "/") we DON'T add a space so the user can keep drilling; for
-      // final values (refs, files, model IDs) append a space so the cursor is
+      // final values (refs, files) append a space so the cursor is
       // parked where the next arg would start.
       const lastSpace = currentLine.lastIndexOf(" ");
       const head = currentLine.slice(0, lastSpace + 1);
@@ -477,7 +412,7 @@ export class GcComposer extends LitElement {
       const newPos = lineStart + newCaretInLine;
       ta.setSelectionRange(newPos, newPos);
       // For directory drilldowns we re-open the arg menu so the user
-      // can keep typing; for final selections (files, refs, models),
+      // can keep typing; for final selections (files, refs),
       // the caller decides whether to submit.
       if (sugg.value.endsWith("/")) void this.checkArgContext();
     });
@@ -818,9 +753,7 @@ export class GcComposer extends LitElement {
 
   private submit() {
     if (this.sending) return;
-    // Action commands short-circuit the LLM send and fire an event
-    // for the parent to handle (switch model, activate profile, etc.).
-    // /help opens a local dialog rather than eventing up.
+    // Help stays local; other actions bubble to the application instead of sending.
     const action = parseSlashAction(this.input, this.slashCommands);
     if (action) {
       this.input = "";
@@ -1101,13 +1034,8 @@ export class GcComposer extends LitElement {
     const scope = this.fileScope;
     const sameDraft = () => this.isConnected && scope === this.fileScope;
     const commands = this.slashCommands;
-    const config = this.llmConfigHost;
     const current = () =>
-      sameDraft() &&
-      inScope() &&
-      commands === this.slashCommands &&
-      config === this.llmConfigHost &&
-      !this.sending;
+      sameDraft() && inScope() && commands === this.slashCommands && !this.sending;
     const handleKey = (event: KeyboardEvent) => {
       if (!current()) {
         if (event.key === "Enter") event.preventDefault();

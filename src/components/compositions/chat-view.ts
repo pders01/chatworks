@@ -861,3 +861,9 @@ export class GcChatView extends LitElement {
     }
   `;
 }
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "cw-chat-view": GcChatView;
+  }
+}

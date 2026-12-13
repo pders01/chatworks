@@ -2,8 +2,35 @@
 
 ## Unreleased
 
+### Before upgrading
+
+- **Check send approval and budgets.** `cw-chat-view` now calls
+  `ChatHost.sendMessage` directly for new messages, edits, retries and
+  regeneration. There is no confirmation prompt, cached consent or
+  `sessionMaxCostKey`. Enforce your policy before forwarding a request;
+  the Connect adapter does not prompt. Throw before yielding the first
+  chunk to preserve the draft and existing transcript.
+- **Check which commands must stay local.** Both `cw-composer` and
+  `cw-chat-view` default to `slashCommands = []`. Text such as `/model`,
+  `/profile`, `/help` and `/diff` can now reach your message host unchanged.
+  Register single-line local actions and handle `gc:slash-action`.
+  Use `help` to open the command list, `passthrough` for ordinary submission
+  and `suggest` for argument completion. The `/slash` entry dropped
+  `SLASH_COMMANDS`, `transformSlashCommands` and the `transform` kind.
+
 ### Removed
 
+- Removed `/focus`, the root focus helpers, `FocusMode`, `focusNonce` and
+  `gc:focus-changed`. The chat view no longer reads saved Focus or Zen state
+  or provides a Markdown export toolbar. Implement layout modes and transcript
+  export in your application.
+- Removed `ModelPricing`, `findModelPricing`, `estimateTokensFromChars` and
+  `estimateCostUsd` from `/catalog` and `estimateCost` from `/chat-types`.
+  Use reported token counts and supply a formatted `Turn.costLabel` if needed.
+- Removed unused `/events` declarations and detail types for `gc:open-file`,
+  `gc:view-commit`, `gc:ask-about`, `gc:view-file-history`, `gc:explain-in-chat`,
+  `gc:select-commit`, `gc:arm-commit` and `gc:navigate-browse`. Declare your
+  own navigation events if your application uses these names.
 - Removed `llmConfigHostContext` and `authHostContext`. Only chat and
   repository contexts are used by components. Import `LlmConfigHost`,
   `AuthHost` and their supporting types from
@@ -29,6 +56,12 @@
 
 ### Changed
 
+- The composer and chat view no longer discover or select models and
+  profiles. Supply your own picker in the `controls` slot and handle
+  configuration changes in your application.
+- Chat history and streamed replies display `[[diff …]]` markers literally.
+  To expand them in a custom renderer, call `renderMarkdown(text, resolver)`
+  from `/markdown` and authorize each repository read in your resolver.
 - `RepoHost` now requires only `listTree` and accepts optional `getFilePreview`,
   both directly on the composer and through `repoHostContext`. For repository
   discovery, branches, history, blame and diffs, use the adapter's
@@ -53,23 +86,22 @@
   `@jpahd/chatworks/adapters/connect-rpc`. Applications can still call
   `adapter.chatHost.summarizeActivity({ repoId })` explicitly.
 
-- Completed `RepoHost.listCommits` with optional path filtering and `hasMore`
-  pagination metadata, and added optional normalized `RepoHost.getBlame` line
-  attribution while keeping protocol types behind the Connect adapter.
+- `ConnectRepoHost.listCommits` supports optional path filtering and
+  `hasMore` pagination metadata. `ConnectRepoHost.getBlame` returns
+  normalized line attribution.
 - Reworked component defaults as an enhanced browser baseline with system fonts
   and colors, readable spacing, native-sized controls, visible focus, and modest
   standalone surfaces. Applications still own branding and product-shell
   composition through stable CSS parts.
-- Removed theme persistence and host palette injection from the settings API;
-  applications now own light/dark selection while Chatworks retains layout
-  preferences only.
+- Applications now own light/dark selection and document styling.
+  `cw-layout-preferences` emits edits without writing browser storage.
 - Replaced bundled Shiki presentation with escaped line-wrapped code by default.
   Applications can install a trusted syntax renderer explicitly through
   `setSyntaxHighlighter`; Shiki is no longer a runtime dependency.
-- Reduced file-mention preview height, made empty comboboxes explicit without a
-  sentinel value, and constrained the settings docs fixture to its canvas.
-- Deferred settings loading and workbench mounting until after their triggering
-  render, eliminating Lit `change-in-update` development warnings.
+- Reduced file-mention preview height and made empty comboboxes explicit
+  without a sentinel value.
+- Deferred workbench mounting until after the triggering render to avoid
+  Lit `change-in-update` development warnings.
 
 ### Fixed
 
@@ -109,9 +141,8 @@
 - A transport-independent workbench contract and board-style extension
   example in `docs/workbench.md`.
 - Storybook 10 component catalog with neutral light/dark schemes, accessibility
-  tooling, mock host services, interactive AI surfaces, guided connection
-  success/failure states, diff states, and a composed board/canvas workbench
-  example.
+  tooling, mock host services, interactive chat and diff examples, and a
+  composed board/canvas workbench example.
 - Package-local Storybook/Vitest browser coverage for every story in Chromium at
   desktop dark, desktop light, and mobile dark viewports, with axe component
   violations enforced in CI.

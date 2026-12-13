@@ -173,8 +173,6 @@ export interface ChatHost {
   renameSession(req: { sessionId: string; title: string }): Promise<unknown>;
   deleteSession(req: { sessionId: string }): Promise<unknown>;
   pinSession(req: { sessionId: string; pinned: boolean }): Promise<unknown>;
-  /** Optional application operation. No component requests an activity summary. */
-  summarizeActivity?(req: { repoId: string }): Promise<{ summary: string; suggestions: string[] }>;
 }
 
 // ── Lit context tokens ───────────────────────────────────────────

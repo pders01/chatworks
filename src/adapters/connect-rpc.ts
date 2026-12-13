@@ -214,9 +214,15 @@ export interface CreateConnectRpcHostsOptions {
   transport?: Transport;
 }
 
+/** Chat sessions and streaming, plus application-requested activity summaries. */
+export interface ConnectChatHost extends ChatHost {
+  /** May invoke a model. Chatworks components never request a summary. */
+  summarizeActivity(req: { repoId: string }): Promise<{ summary: string; suggestions: string[] }>;
+}
+
 export interface ConnectRpcHosts {
   repoHost: ConnectRepoHost;
-  chatHost: ChatHost & Required<Pick<ChatHost, "summarizeActivity">>;
+  chatHost: ConnectChatHost;
   /** For application settings and discovery. Do not provide to Chatworks components. */
   llmConfigHost: LlmConfigHost;
   /** For application sign-in and pairing. */
@@ -286,7 +292,7 @@ export function createConnectRpcHosts(opts: CreateConnectRpcHostsOptions = {}): 
     deleteSession: (req) => chatClient.deleteSession(req),
     pinSession: (req) => chatClient.pinSession(req),
     summarizeActivity: (req) => chatClient.summarizeActivity(req),
-  } satisfies ChatHost;
+  } satisfies ConnectChatHost;
 
   // The current wire contract serves LLM configuration through RepoService.
   const llmConfigHost = {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createRouterTransport } from "@connectrpc/connect";
 import { AuthService } from "../gen/gitchat/v1/auth_pb.js";
+import { ChatService } from "../gen/gitchat/v1/chat_pb.js";
 import { RepoService } from "../gen/gitchat/v1/repo_pb.js";
 import { createConnectRpcHosts } from "./connect-rpc.js";
 
@@ -36,6 +37,27 @@ describe("Connect-RPC host adapter", () => {
     }
     expect(reasons).toEqual(["timeout"]);
     expect(calls).toEqual(["getConfig", "whoami", "watchPairing:demo"]);
+  });
+
+  test("requests an activity summary only when the application asks for one", async () => {
+    const requests: string[] = [];
+    const transport = createRouterTransport((router) => {
+      router.service(ChatService, {
+        listSessions: () => ({ sessions: [] }),
+        summarizeActivity({ repoId }) {
+          requests.push(repoId);
+          return { summary: "Planted seeds", suggestions: ["Check moisture"] };
+        },
+      });
+    });
+    const { chatHost } = createConnectRpcHosts({ transport });
+    await chatHost.listSessions({ repoId: "garden" });
+    expect(requests).toEqual([]);
+
+    const { summary, suggestions } = await chatHost.summarizeActivity({ repoId: "garden" });
+    expect(requests).toEqual(["garden"]);
+    expect(summary).toBe("Planted seeds");
+    expect(suggestions).toEqual(["Check moisture"]);
   });
 
   test("keeps repository discovery and diff metadata on the adapter's file client", async () => {

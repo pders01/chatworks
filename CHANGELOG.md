@@ -49,7 +49,9 @@
 - Replace `cw-chat-dashboard` and its `gc:prefill-example` event with your own
   markup in the existing `cw-chat-view` `empty-state` slot. The view no longer
   registers a dashboard or loads activity for empty conversations.
-  `ChatHost.summarizeActivity` is optional; the Connect adapter still supplies it.
+  `summarizeActivity` moved from `ChatHost` to `ConnectChatHost` in
+  `@jpahd/chatworks/adapters/connect-rpc`. Applications can still call
+  `adapter.chatHost.summarizeActivity({ repoId })` explicitly.
 
 - Completed `RepoHost.listCommits` with optional path filtering and `hasMore`
   pagination metadata, and added optional normalized `RepoHost.getBlame` line

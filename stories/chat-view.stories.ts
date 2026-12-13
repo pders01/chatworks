@@ -49,12 +49,11 @@ export const Interactive: Story = {};
 
 export const CallerEmptyState: Story = {
   render: () => {
-    const chat = createStoryChatHost();
-    chat.summarizeActivity = fn(async () => ({ summary: "", suggestions: [] }));
-    // A richer client may also expose Git reads. The empty state needs none of them.
+    // Even when richer clients are available, the empty state needs no activity reads.
     const read = fn(async () => {
-      throw new Error("Unexpected repository read");
+      throw new Error("Unexpected activity read");
     });
+    const chat = { ...createStoryChatHost(), summarizeActivity: read };
     const repo = { listTree: read, getFilePreview: read, listCommits: read, listRepos: read };
     return html`<cw-story-host .chatHost=${chat} .repoHost=${repo}>
       <div style="height:680px;display:flex">
@@ -65,7 +64,7 @@ export const CallerEmptyState: Story = {
     </cw-story-host>`;
   },
   play: async ({ canvasElement }) => {
-    const { chatHost, repoHost } = canvasElement.querySelector("cw-story-host")!;
+    const { repoHost } = canvasElement.querySelector("cw-story-host")!;
     const view = canvasElement.querySelector<GcChatView>("cw-chat-view")!;
     const root = view.shadowRoot!;
     const message = view.querySelector("p")!;
@@ -77,8 +76,8 @@ export const CallerEmptyState: Story = {
     expect(message.checkVisibility()).toBe(false);
     sidebar.shadowRoot!.querySelector<HTMLButtonElement>(".new")!.click();
     await waitFor(() => expect(message.checkVisibility()).toBe(true));
+    // All activity methods above share this spy, including summarizeActivity.
     expect(repoHost.listTree).not.toHaveBeenCalled();
-    expect(chatHost.summarizeActivity).not.toHaveBeenCalled();
     message.remove();
     expect(root.querySelector('slot[name="empty-state"]')!.textContent).toBe("");
     view.append(message);

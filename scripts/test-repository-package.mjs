@@ -134,12 +134,15 @@ import { RepoService as legacy } from '@jpahd/chatworks/proto/repo';
 import { RepoService } from '@jpahd/git-chat-protocol/repo';
 import { createConnectRpcHosts, type ConnectRpcHosts, type ConnectRepoHost } from '@jpahd/chatworks/adapters/connect-rpc';
 export type {
-  Repo, Branch, CommitEntry, BlameLine, ChangedFile,
+  ConnectChatHost, Repo, Branch, CommitEntry, BlameLine, ChangedFile,
   AuthHost, PairedEvent, ExpiredEvent, WatchPairingResponse, LlmConfigHost,
   ConfigEntry, LLMProfile, CatalogProvider, CatalogModel, PricingQuote, LocalEndpoint
 } from '@jpahd/chatworks/adapters/connect-rpc';
 const adapter: ConnectRpcHosts = createConnectRpcHosts();
-void (() => adapter.chatHost.summarizeActivity({repoId:'packed'}));
+const host: ChatHost = adapter.chatHost;
+async function summarize(): Promise<{summary: string; suggestions: string[]}> {
+ return adapter.chatHost.summarizeActivity({repoId:'packed'});
+}
 const files: RepoHost = adapter.repoHost;
 async function inspect(host: ConnectRepoHost = adapter.repoHost) {
  const page = await host.listCommits({repoId:'packed',path:'source.ts',limit:25,offset:0});
@@ -152,7 +155,7 @@ const chat=new CwChatTurn(); chat.turn=turn;
 document.body.append(new CwAttachment(),chat,new CwThinkingDisclosure(),new CwToolEvent(),new SourceAnnotationPanel(),new PortableCommitsReader());
 if(legacy!==RepoService) throw new Error('Wire compatibility reexport is not canonical');
 void new WorkbenchRegistry(); void graph; void barrelGraph; void inspect; void repositoryUI;
-void (undefined as ChatHost|undefined); void (undefined as AnnotationClient|undefined);
+void (undefined as AnnotationClient|undefined);
 `;
   await writeFile(join(consumer.directory, "main.ts"), main);
   await writeFile(
@@ -490,6 +493,8 @@ const direct: ComposerRepository = files;
 document.createElement("cw-composer").repository = direct;
 // @ts-expect-error The composer host does not expose Git history operations.
 type HistoryRead = RepoHost["listCommits"];
+// @ts-expect-error Activity summaries are not part of the component chat host.
+type ActivitySummary = ChatHost["summarizeActivity"];
 // @ts-expect-error Authentication belongs to the explicit adapter.
 type RemovedAuth = import("@jpahd/chatworks/host").AuthHost;
 // @ts-expect-error Configuration must not leak through the root either.

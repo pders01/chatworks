@@ -139,9 +139,10 @@ To display your own content, put a direct child in the `empty-state` slot:
 ```
 
 The view doesn't request commits or an activity summary for the empty state.
-The Connect adapter still provides `summarizeActivity({ repoId })` for
-applications that explicitly request a summary. This can invoke a model.
-Other chat hosts can omit the method.
+Activity summaries are not part of `ChatHost`. If your application needs
+one, keep the adapter's `ConnectChatHost` reference and call
+`adapter.chatHost.summarizeActivity({ repoId })` explicitly. This can
+invoke a model.
 
 Submitting a message, editing, retrying or regenerating calls `ChatHost.sendMessage`
 directly. The chat view doesn't ask for confirmation or enforce a spending limit.
